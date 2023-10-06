@@ -24,14 +24,16 @@ private:
     vk::DispatchLoaderDynamic dldi;
 
     // device related variables
-    vk::PhysicalDevice physicalDevice {nullptr};
+    vk::PhysicalDevice physicalDevice{nullptr};
+    vk::Device device{nullptr};
+    vk::Queue graphicsQueue {nullptr};
 
     // glfw setup
     void build_glfw_window();
 
     // instance setup
     void make_instance();
-    
+
     // device setup
     void make_device();
 };

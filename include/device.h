@@ -177,4 +177,49 @@ namespace vkInit {
         return indices;
     }
 
+    vk::Device create_logical_device(const vk::PhysicalDevice &physicalDevice,
+                                     bool debug) {
+        QueueFamilyIndices indices = findQueueFamilies(physicalDevice, debug);
+        float queuePriority = 1.0f;
+
+        vk::DeviceQueueCreateInfo queueCreateInfo = vk::DeviceQueueCreateInfo(
+            vk::DeviceQueueCreateFlags(), indices.graphicsFamily.value(), 1,
+            &queuePriority);
+
+        vk::PhysicalDeviceFeatures deviceFeatures =
+            vk::PhysicalDeviceFeatures();
+
+        std::vector<const char *> enabledLayers;
+        if (debug) {
+            enabledLayers.push_back("VK_LAYER_KHRONOS_validation");
+        }
+
+        vk::DeviceCreateInfo deviceInfo = vk::DeviceCreateInfo(
+            vk::DeviceCreateFlags(),
+            1, // one queue
+            &queueCreateInfo, enabledLayers.size(), enabledLayers.data(),
+            0, // no extensions
+            nullptr, &deviceFeatures);
+
+        try {
+            vk::Device device = physicalDevice.createDevice(deviceInfo);
+            if (debug) {
+                std::cout << "GPU has been successfully abstracted!\n";
+            }
+            return device;
+        } catch (vk::SystemError err) {
+            if (debug) {
+                std::cout << "Device creation failed!\n";
+            }
+        }
+
+        return nullptr;
+    }
+
+    vk::Queue get_queue(vk::PhysicalDevice physicalDevice, vk::Device device,
+                        bool debug) {
+        QueueFamilyIndices indices = findQueueFamilies(physicalDevice, debug);
+        return device.getQueue(indices.graphicsFamily.value(), 0);
+    }
+
 }

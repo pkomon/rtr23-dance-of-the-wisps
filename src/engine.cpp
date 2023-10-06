@@ -1,7 +1,7 @@
 #include "engine.h"
+#include "device.h"
 #include "instance.h"
 #include "logging.h"
-#include "device.h"
 
 Engine::Engine() {
     if (debugMode) {
@@ -42,7 +42,7 @@ void Engine::build_glfw_window() {
 void Engine::make_instance() {
     instance = vkInit::make_instance(debugMode, "ID Tech 12");
     dldi = vk::DispatchLoaderDynamic(instance, vkGetInstanceProcAddr);
-    
+
     if (debugMode) {
         debugMessenger = vkInit::make_debug_messenger(instance, dldi);
     }
@@ -50,7 +50,8 @@ void Engine::make_instance() {
 
 void Engine::make_device() {
     physicalDevice = vkInit::choose_physical_device(instance, debugMode);
-    vkInit::findQueueFamilies(physicalDevice, debugMode);
+    device = vkInit::create_logical_device(physicalDevice, debugMode);
+    graphicsQueue = vkInit::get_queue(physicalDevice, device, debugMode);
 }
 
 Engine::~Engine() {
@@ -58,6 +59,7 @@ Engine::~Engine() {
         std::cout << "Goodbye see you!\n";
     }
 
+    device.destroy();
     instance.destroyDebugUtilsMessengerEXT(debugMessenger, nullptr, dldi);
     instance.destroy();
     glfwTerminate();
