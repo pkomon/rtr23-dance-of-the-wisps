@@ -144,7 +144,7 @@ namespace vkInit {
      * @returns a struct holding the queue family indices
      */
     QueueFamilyIndices findQueueFamilies(const vk::PhysicalDevice &device,
-                                         bool debug) {
+                                         vk::SurfaceKHR &surface, bool debug) {
         QueueFamilyIndices indices;
 
         std::vector<vk::QueueFamilyProperties> queueFamProps =
@@ -159,11 +159,18 @@ namespace vkInit {
         for (vk::QueueFamilyProperties queueFamProp : queueFamProps) {
             if (queueFamProp.queueFlags & vk::QueueFlagBits::eGraphics) {
                 indices.graphicsFamily = i;
-                indices.presentFamily = i; // should be ok
 
                 if (debug) {
                     std::cout << "Queue Family " << i << " is suitable for"
-                              << " graphics and presenting.\n";
+                              << " graphics.\n";
+                }
+            }
+
+            if (device.getSurfaceSupportKHR(i, surface)) {
+                indices.presentFamily = i;
+                if (debug) {
+                    std::cout << "Queue Family " << i << " is suitable for"
+                              << " presenting.\n";
                 }
             }
 
@@ -178,13 +185,22 @@ namespace vkInit {
     }
 
     vk::Device create_logical_device(const vk::PhysicalDevice &physicalDevice,
-                                     bool debug) {
-        QueueFamilyIndices indices = findQueueFamilies(physicalDevice, debug);
+                                     vk::SurfaceKHR &surface, bool debug) {
+        QueueFamilyIndices indices =
+            findQueueFamilies(physicalDevice, surface, debug);
+        std::vector<uint32_t> uniqueIndices;
+        uniqueIndices.push_back(indices.graphicsFamily.value());
+        if (indices.graphicsFamily.value() != indices.presentFamily.value()) {
+            uniqueIndices.push_back(indices.presentFamily.value());
+        }
+
         float queuePriority = 1.0f;
 
-        vk::DeviceQueueCreateInfo queueCreateInfo = vk::DeviceQueueCreateInfo(
-            vk::DeviceQueueCreateFlags(), indices.graphicsFamily.value(), 1,
-            &queuePriority);
+        std::vector<vk::DeviceQueueCreateInfo> queueCreateInfo;
+        for (uint32_t queueFamIdx : uniqueIndices) {
+            queueCreateInfo.push_back(vk::DeviceQueueCreateInfo(
+                vk::DeviceQueueCreateFlags(), queueFamIdx, 1, &queuePriority));
+        }
 
         vk::PhysicalDeviceFeatures deviceFeatures =
             vk::PhysicalDeviceFeatures();
@@ -195,11 +211,9 @@ namespace vkInit {
         }
 
         vk::DeviceCreateInfo deviceInfo = vk::DeviceCreateInfo(
-            vk::DeviceCreateFlags(),
-            1, // one queue
-            &queueCreateInfo, enabledLayers.size(), enabledLayers.data(),
-            0, // no extensions
-            nullptr, &deviceFeatures);
+            vk::DeviceCreateFlags(), queueCreateInfo.size(),
+            queueCreateInfo.data(), enabledLayers.size(), enabledLayers.data(),
+            0, nullptr, &deviceFeatures);
 
         try {
             vk::Device device = physicalDevice.createDevice(deviceInfo);
@@ -216,10 +230,15 @@ namespace vkInit {
         return nullptr;
     }
 
-    vk::Queue get_queue(vk::PhysicalDevice physicalDevice, vk::Device device,
-                        bool debug) {
-        QueueFamilyIndices indices = findQueueFamilies(physicalDevice, debug);
-        return device.getQueue(indices.graphicsFamily.value(), 0);
+    std::array<vk::Queue, 2> get_queues(vk::PhysicalDevice physicalDevice,
+                                       vk::Device device,
+                                       vk::SurfaceKHR &surface, bool debug) {
+        QueueFamilyIndices indices =
+            findQueueFamilies(physicalDevice, surface, debug);
+        return {{
+            device.getQueue(indices.graphicsFamily.value(), 0),
+            device.getQueue(indices.presentFamily.value(), 0),
+        }};
     }
 
 }
