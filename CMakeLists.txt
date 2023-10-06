@@ -59,7 +59,7 @@ else()
 endif()
 
 # Add any required preprocessor definitions here
-add_definitions(-DVK_USE_PLATFORM_WIN32_KHR)
+# add_definitions(-DVK_USE_PLATFORM_WIN32_KHR) # causes confusion on std::max and std::min and probably many more
 
 # vulkan-1 library for build Vulkan application.
 set(VULKAN_LIB_LIST "vulkan-1")
