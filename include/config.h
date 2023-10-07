@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vulkan/vulkan.hpp>
+#include <glfw/glfw3.h>
 #include <iostream>
 #include <vector>
 #include <set>
