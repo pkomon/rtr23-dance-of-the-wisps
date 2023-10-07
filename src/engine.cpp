@@ -2,6 +2,7 @@
 #include "device.h"
 #include "instance.h"
 #include "logging.h"
+#include "pipeline.h"
 #include "swapchain.h"
 
 Engine::Engine() {
@@ -12,6 +13,7 @@ Engine::Engine() {
     build_glfw_window();
     make_instance();
     make_device();
+    make_pipeline();
 }
 
 void Engine::build_glfw_window() {
@@ -75,10 +77,37 @@ void Engine::make_device() {
     swapchainExtent = bundle.extent;
 }
 
+void Engine::make_pipeline() {
+    // NOTE: this is ugly, but ok for now
+    auto currentPath =
+        std::filesystem::current_path();       // this should return src
+    auto rootPath = currentPath.parent_path(); // this should be root
+    std::string shadersPathStr{rootPath.u8string() + "\\shaders"};
+    std::string vertexFilePath = shadersPathStr + "\\vertex.spv";
+    std::string fragmentFilePath = shadersPathStr + "\\fragment.spv";
+
+    vkInit::GraphicsPipelineInBundle specification = {};
+    specification.device = device;
+    specification.vertexFilePath = vertexFilePath;
+    specification.fragmentFilePath = fragmentFilePath;
+    specification.swapchainExtent = swapchainExtent;
+    specification.swapchainImageFormat = swapchainFormat;
+
+    vkInit::GraphicsPipelineOutBundle output =
+        vkInit::make_graphics_pipeline(specification, debugMode);
+    layout = output.layout;
+    renderPass = output.renderPass;
+    pipeline = output.pipeline;
+}
+
 Engine::~Engine() {
     if (debugMode) {
         std::cout << "Goodbye see you!\n";
     }
+
+    device.destroyPipeline(pipeline);
+    device.destroyPipelineLayout(layout);
+    device.destroyRenderPass(renderPass);
 
     for (vkUtil::SwapChainFrame frame : swapchainFrames) {
         device.destroyImageView(frame.imageView);
