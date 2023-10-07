@@ -1,45 +1,27 @@
 #include "engine.h"
+#include "commands.h"
 #include "device.h"
+#include "framebuffer.h"
 #include "instance.h"
 #include "logging.h"
 #include "pipeline.h"
 #include "swapchain.h"
+#include "sync.h"
 
-Engine::Engine() {
+Engine::Engine(int width, int height, GLFWwindow *window, bool debugMode) {
+    this->width = width;
+    this->height = height;
+    this->window = window;
+    this->debugMode = debugMode;
+
     if (debugMode) {
         std::cout << "Making a graphics engine\n";
     }
 
-    build_glfw_window();
     make_instance();
     make_device();
     make_pipeline();
-}
-
-void Engine::build_glfw_window() {
-    // initialize glfw
-    glfwInit();
-
-    // no default rendering client, we'll hook vulkan up
-    // to the window later
-    glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-    // resizing breaks the swapchain, we'll disable it for now
-    glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
-
-    // GLFWwindow* glfwCreateWindow (int width, int height, const char *title,
-    // GLFWmonitor *monitor, GLFWwindow *share)
-    if (window =
-            glfwCreateWindow(width, height, "ID Tech 12", nullptr, nullptr)) {
-        if (debugMode) {
-            std::cout << "Successfully made a glfw window called \"ID Tech "
-                         "12\", width: "
-                      << width << ", height: " << height << '\n';
-        }
-    } else {
-        if (debugMode) {
-            std::cout << "GLFW window creation failed\n";
-        }
-    }
+    finalize_setup();
 }
 
 void Engine::make_instance() {
@@ -100,17 +82,138 @@ void Engine::make_pipeline() {
     pipeline = output.pipeline;
 }
 
+void Engine::finalize_setup() {
+    // 1. Framebuffers
+    vkInit::FrameBufferInput frameBufferInput;
+    frameBufferInput.device = device;
+    frameBufferInput.renderPass = renderPass;
+    frameBufferInput.swapchainExtent = swapchainExtent;
+    vkInit::make_framebuffers(frameBufferInput, swapchainFrames, debugMode);
+
+    // 2. Command pool
+    commandPool =
+        vkInit::make_command_pool(device, physicalDevice, surface, debugMode);
+
+    // 3. Command buffers
+    vkInit::CommandBufferInputChunk commandBufferInput = {device, commandPool,
+                                                          swapchainFrames};
+    mainCommandBuffer =
+        vkInit::make_command_buffers(commandBufferInput, debugMode);
+
+    // 4. synch structures
+    // 1 fench for the draw commands
+    // 2 semiphores image availability and render finished
+    inFlightFence = vkInit::make_fence(device, debugMode);
+    imageAvailable = vkInit::make_semaphore(device, debugMode);
+    renderFinished = vkInit::make_semaphore(device, debugMode);
+}
+
+void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
+                                  uint32_t imageIdx) {
+    vk::CommandBufferBeginInfo beginInfo = {};
+
+    try {
+        commandBuffer.begin(beginInfo);
+    } catch (vk::SystemError err) {
+        if (debugMode) {
+            std::cout << "Failed to begin recording command buffer"
+                      << std::endl;
+        }
+    }
+
+    vk::RenderPassBeginInfo renderPassInfo = {};
+    renderPassInfo.renderPass = renderPass;
+    renderPassInfo.framebuffer = swapchainFrames[imageIdx].frameBuffer;
+    renderPassInfo.renderArea.offset.x = 0;
+    renderPassInfo.renderArea.offset.y = 0;
+    renderPassInfo.renderArea.extent = swapchainExtent;
+    vk::ClearValue clearColor = {std::array<float, 4>{1.0f, 0.5f, 0.25f, 1.0f}};
+    renderPassInfo.clearValueCount = 1;
+    renderPassInfo.pClearValues = &clearColor;
+
+    commandBuffer.beginRenderPass(&renderPassInfo,
+                                  vk::SubpassContents::eInline);
+    commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
+    commandBuffer.draw(3, 1, 0, 0);
+    commandBuffer.endRenderPass();
+
+    try {
+        commandBuffer.end();
+    } catch (vk::SystemError err) {
+        if (debugMode) {
+            std::cout << "Failed to finish recording command buffer"
+                      << std::endl;
+        }
+    }
+}
+
+void Engine::render() {
+    // check if path clear (i.e. fence)
+    device.waitForFences(1, &inFlightFence, VK_TRUE, UINT64_MAX);
+    device.resetFences(1, &inFlightFence);
+
+    // grab image from swapchain
+    uint32_t imageIdx{
+        device
+            .acquireNextImageKHR(swapchain, UINT64_MAX, imageAvailable, nullptr)
+            .value};
+    vk::CommandBuffer commandBuffer = swapchainFrames[imageIdx].commandBuffer;
+    commandBuffer.reset();
+
+    // render to the image
+    record_draw_commands(commandBuffer, imageIdx);
+
+    vk::SubmitInfo submitInfo = {};
+    vk::Semaphore waitSemaphores[] = {imageAvailable};
+    vk::PipelineStageFlags waitStages[] = {
+        vk::PipelineStageFlagBits::eColorAttachmentOutput};
+    submitInfo.waitSemaphoreCount = 1;
+    submitInfo.pWaitSemaphores = waitSemaphores;
+    submitInfo.pWaitDstStageMask = waitStages;
+    submitInfo.commandBufferCount = 1;
+    submitInfo.pCommandBuffers = &commandBuffer;
+    vk::Semaphore signalSemaphores[] = {renderFinished};
+    submitInfo.signalSemaphoreCount = 1;
+    submitInfo.pSignalSemaphores = signalSemaphores;
+
+    try {
+        graphicsQueue.submit(submitInfo, inFlightFence);
+    } catch (vk::SystemError err) {
+        if (debugMode) {
+            std::cout << "Failed to submit draw command buffer" << std::endl;
+        }
+    }
+
+    // present to the screen (only after renderFinished)
+    vk::PresentInfoKHR presentInfo = {};
+    presentInfo.waitSemaphoreCount = 1;
+    presentInfo.pWaitSemaphores = signalSemaphores;
+    vk::SwapchainKHR swapchains[] = {swapchain};
+    presentInfo.swapchainCount = 1;
+    presentInfo.pSwapchains = swapchains;
+    presentInfo.pImageIndices = &imageIdx;
+
+    presentQueue.presentKHR(presentInfo);
+}
+
 Engine::~Engine() {
+    device.waitIdle();
+
     if (debugMode) {
         std::cout << "Goodbye see you!\n";
     }
 
+    device.destroyFence(inFlightFence);
+    device.destroySemaphore(imageAvailable);
+    device.destroySemaphore(renderFinished);
+    device.destroyCommandPool(commandPool);
     device.destroyPipeline(pipeline);
     device.destroyPipelineLayout(layout);
     device.destroyRenderPass(renderPass);
 
     for (vkUtil::SwapChainFrame frame : swapchainFrames) {
         device.destroyImageView(frame.imageView);
+        device.destroyFramebuffer(frame.frameBuffer);
     }
 
     device.destroySwapchainKHR(swapchain);

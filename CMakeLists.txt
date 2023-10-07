@@ -78,6 +78,7 @@ add_executable(
 	
     src/main.cpp
     src/engine.cpp
+	src/app.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC include)

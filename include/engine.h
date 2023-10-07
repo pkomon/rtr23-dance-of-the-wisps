@@ -5,18 +5,20 @@
 
 class Engine {
 public:
-    Engine();
+    Engine(int width, int height, GLFWwindow *window, bool debugMode);
 
     ~Engine();
 
+    void render();
+
 private:
     // whether to print debug messages in functions
-    bool debugMode = true;
+    bool debugMode;
 
     // glfw window parameters
-    int width{640};
-    int height{480};
-    GLFWwindow *window{nullptr};
+    int width;
+    int height;
+    GLFWwindow *window;
 
     // vulkan instance related variables
     vk::Instance instance{nullptr};
@@ -39,8 +41,13 @@ private:
     vk::RenderPass renderPass;
     vk::Pipeline pipeline;
 
-    // glfw setup
-    void build_glfw_window();
+    // command related variables
+    vk::CommandPool commandPool;
+    vk::CommandBuffer mainCommandBuffer;
+
+    // synchronization related variables
+    vk::Fence inFlightFence;
+    vk::Semaphore imageAvailable, renderFinished;
 
     // instance setup
     void make_instance();
@@ -50,4 +57,9 @@ private:
 
     // pipeline setup
     void make_pipeline();
+
+    void finalize_setup();
+
+    void record_draw_commands(vk::CommandBuffer commandBuffer,
+                              uint32_t imageIdx);
 };

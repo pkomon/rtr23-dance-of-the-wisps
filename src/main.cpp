@@ -1,9 +1,9 @@
-#include "engine.h"
+#include "app.h"
 
 int main() {
-    Engine* graphicsEngine = new Engine();
-
-    delete graphicsEngine;
+    App* app = new App(640, 480, true);
+    app->run();
+    delete app;
 
     return 0;
 }
