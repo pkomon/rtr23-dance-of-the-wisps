@@ -46,8 +46,7 @@ private:
     vk::CommandBuffer mainCommandBuffer;
 
     // synchronization related variables
-    vk::Fence inFlightFence;
-    vk::Semaphore imageAvailable, renderFinished;
+    int maxFramesInFlight, frameNumber;
 
     // instance setup
     void make_instance();

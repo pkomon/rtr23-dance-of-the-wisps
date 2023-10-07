@@ -57,6 +57,8 @@ void Engine::make_device() {
     swapchainFrames = bundle.frames;
     swapchainFormat = bundle.format;
     swapchainExtent = bundle.extent;
+    maxFramesInFlight = static_cast<int>(swapchainFrames.size());
+    frameNumber = 0;
 }
 
 void Engine::make_pipeline() {
@@ -103,9 +105,11 @@ void Engine::finalize_setup() {
     // 4. synch structures
     // 1 fench for the draw commands
     // 2 semiphores image availability and render finished
-    inFlightFence = vkInit::make_fence(device, debugMode);
-    imageAvailable = vkInit::make_semaphore(device, debugMode);
-    renderFinished = vkInit::make_semaphore(device, debugMode);
+    for (vkUtil::SwapChainFrame &frame : swapchainFrames) {
+        frame.inFlight = vkInit::make_fence(device, debugMode);
+        frame.imageAvailable = vkInit::make_semaphore(device, debugMode);
+        frame.renderFinished = vkInit::make_semaphore(device, debugMode);
+    }
 }
 
 void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
@@ -149,22 +153,27 @@ void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
 
 void Engine::render() {
     // check if path clear (i.e. fence)
-    device.waitForFences(1, &inFlightFence, VK_TRUE, UINT64_MAX);
-    device.resetFences(1, &inFlightFence);
+    device.waitForFences(1, &swapchainFrames[frameNumber].inFlight, VK_TRUE,
+                         UINT64_MAX);
+    device.resetFences(1, &swapchainFrames[frameNumber].inFlight);
 
     // grab image from swapchain
     uint32_t imageIdx{
         device
-            .acquireNextImageKHR(swapchain, UINT64_MAX, imageAvailable, nullptr)
+            .acquireNextImageKHR(swapchain, UINT64_MAX,
+                                 swapchainFrames[frameNumber].imageAvailable,
+                                 nullptr)
             .value};
-    vk::CommandBuffer commandBuffer = swapchainFrames[imageIdx].commandBuffer;
+    vk::CommandBuffer commandBuffer =
+        swapchainFrames[frameNumber].commandBuffer;
     commandBuffer.reset();
 
     // render to the image
     record_draw_commands(commandBuffer, imageIdx);
 
     vk::SubmitInfo submitInfo = {};
-    vk::Semaphore waitSemaphores[] = {imageAvailable};
+    vk::Semaphore waitSemaphores[] = {
+        swapchainFrames[frameNumber].imageAvailable};
     vk::PipelineStageFlags waitStages[] = {
         vk::PipelineStageFlagBits::eColorAttachmentOutput};
     submitInfo.waitSemaphoreCount = 1;
@@ -172,12 +181,13 @@ void Engine::render() {
     submitInfo.pWaitDstStageMask = waitStages;
     submitInfo.commandBufferCount = 1;
     submitInfo.pCommandBuffers = &commandBuffer;
-    vk::Semaphore signalSemaphores[] = {renderFinished};
+    vk::Semaphore signalSemaphores[] = {
+        swapchainFrames[frameNumber].renderFinished};
     submitInfo.signalSemaphoreCount = 1;
     submitInfo.pSignalSemaphores = signalSemaphores;
 
     try {
-        graphicsQueue.submit(submitInfo, inFlightFence);
+        graphicsQueue.submit(submitInfo, swapchainFrames[frameNumber].inFlight);
     } catch (vk::SystemError err) {
         if (debugMode) {
             std::cout << "Failed to submit draw command buffer" << std::endl;
@@ -194,6 +204,9 @@ void Engine::render() {
     presentInfo.pImageIndices = &imageIdx;
 
     presentQueue.presentKHR(presentInfo);
+
+    // limiting to maxFramesInFlight
+    frameNumber = (frameNumber + 1) % maxFramesInFlight;
 }
 
 Engine::~Engine() {
@@ -203,9 +216,6 @@ Engine::~Engine() {
         std::cout << "Goodbye see you!\n";
     }
 
-    device.destroyFence(inFlightFence);
-    device.destroySemaphore(imageAvailable);
-    device.destroySemaphore(renderFinished);
     device.destroyCommandPool(commandPool);
     device.destroyPipeline(pipeline);
     device.destroyPipelineLayout(layout);
@@ -214,6 +224,9 @@ Engine::~Engine() {
     for (vkUtil::SwapChainFrame frame : swapchainFrames) {
         device.destroyImageView(frame.imageView);
         device.destroyFramebuffer(frame.frameBuffer);
+        device.destroyFence(frame.inFlight);
+        device.destroySemaphore(frame.imageAvailable);
+        device.destroySemaphore(frame.renderFinished);
     }
 
     device.destroySwapchainKHR(swapchain);
