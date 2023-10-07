@@ -81,6 +81,7 @@ add_executable(
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC include)
+target_include_directories(${PROJECT_NAME} PUBLIC shaders)
 target_link_libraries(${PROJECT_NAME} glfw)
 
 # Link the debug and release libraries to the project
