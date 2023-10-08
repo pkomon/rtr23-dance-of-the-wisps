@@ -3,7 +3,7 @@
 #include "config.h"
 #include "frame.h"
 #include "scene.h"
-#include "triangle_mesh.h" // this can be a class declaration and include at cpp
+#include "vertex_menagerie.h"
 
 class Engine {
 public:
@@ -51,7 +51,7 @@ private:
     int maxFramesInFlight, frameNumber;
 
     // Assets
-    TriangleMesh *triangleMesh;
+    VertexMenagerie *meshes;
 
     // instance setup
     void make_instance();

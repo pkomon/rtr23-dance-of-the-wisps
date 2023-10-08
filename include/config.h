@@ -11,6 +11,7 @@
 #include <fstream>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <unordered_map>
 
 struct BufferInput {
     size_t size;
@@ -22,4 +23,12 @@ struct BufferInput {
 struct Buffer {
     vk::Buffer vkBuffer;
     vk::DeviceMemory bufferMemory;
+};
+
+/**
+ * @brief Supported Mesh types. See also VertexMenagerie to see how mesh data is
+ * passed to vertex buffers.
+ */
+enum class MeshTypes {
+    TRIANGLE
 };

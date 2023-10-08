@@ -154,11 +154,19 @@ void Engine::finalize_setup() {
 }
 
 void Engine::make_assets() {
-    triangleMesh = new TriangleMesh(device, physicalDevice);
+    meshes = new VertexMenagerie();
+
+    // x y r g b (i.e. position 2 floats, color 3 floats)
+    std::vector<float> vertices = {{0.0f, -0.05f, 0.0f, 1.0f, 0.0f, 0.05f,
+                                    0.05f, 0.0f, 1.0f, 0.0f, -0.05f, 0.05f,
+                                    0.0f, 1.0f, 0.0f}};
+    MeshTypes type = MeshTypes::TRIANGLE;
+    meshes->consume(type, vertices);
+    meshes->finalize(device, physicalDevice);
 }
 
 void Engine::prepare_scene(vk::CommandBuffer commandBuffer) {
-    vk::Buffer vertexBuffers[] = {triangleMesh->vertexBuffer.vkBuffer};
+    vk::Buffer vertexBuffers[] = {meshes->vertexBuffer.vkBuffer};
     vk::DeviceSize offsets[] = {0};
     commandBuffer.bindVertexBuffers(0, 1, vertexBuffers, offsets);
 }
@@ -191,6 +199,8 @@ void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
     commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
 
     prepare_scene(commandBuffer);
+    int firstVertex = meshes->offsets.find(MeshTypes::TRIANGLE)->second;
+    int vertexCount = meshes->sizes.find(MeshTypes::TRIANGLE)->second;
 
     for (glm::vec3 position : scene->trianglePositions) {
         glm::mat4 model = glm::translate(glm::mat4(1.0f), position);
@@ -199,7 +209,7 @@ void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
         commandBuffer.pushConstants(pipelineLayout,
                                     vk::ShaderStageFlagBits::eVertex, 0,
                                     sizeof(objectData), &objectData);
-        commandBuffer.draw(3, 1, 0, 0);
+        commandBuffer.draw(vertexCount, 1, firstVertex, 0);
     }
     commandBuffer.endRenderPass();
 
@@ -315,7 +325,7 @@ Engine::~Engine() {
     device.destroyPipelineLayout(pipelineLayout);
     device.destroyRenderPass(renderPass);
     cleanup_swapchain();
-    delete triangleMesh;
+    delete meshes;
     device.destroy();
     instance.destroySurfaceKHR(surface);
     instance.destroyDebugUtilsMessengerEXT(debugMessenger, nullptr, dldi);

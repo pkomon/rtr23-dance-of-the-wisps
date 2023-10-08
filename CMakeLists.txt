@@ -84,7 +84,7 @@ add_executable(
 	src/app.cpp
 	src/scene.cpp
 	src/memory.cpp
-	src/triangle_mesh.cpp
+	src/vertex_menagerie.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC include)
