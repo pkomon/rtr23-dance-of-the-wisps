@@ -7,6 +7,9 @@ set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 add_subdirectory(ext/glfw)
 
+set(glm_DIR ext/glm/cmake/glm) # if necessary
+find_package(glm REQUIRED)
+
 
 # Finding Vulkan starts
 # Following CMake lines for finding Vulkan are taken from: https://github.com/PacktPublishing/Learning-Vulkan/blob/master/Chapter%2003/HandShake/CMakeLists.txt
@@ -79,11 +82,14 @@ add_executable(
     src/main.cpp
     src/engine.cpp
 	src/app.cpp
+	src/scene.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC include)
 target_include_directories(${PROJECT_NAME} PUBLIC shaders)
 target_link_libraries(${PROJECT_NAME} glfw)
+target_link_libraries(${PROJECT_NAME} glm::glm)
+
 
 # Link the debug and release libraries to the project
 target_link_libraries( ${PROJECT_NAME} ${VULKAN_LIB_LIST} )

@@ -79,7 +79,7 @@ void Engine::make_pipeline() {
 
     vkInit::GraphicsPipelineOutBundle output =
         vkInit::make_graphics_pipeline(specification, debugMode);
-    layout = output.layout;
+    pipelineLayout = output.layout;
     renderPass = output.renderPass;
     pipeline = output.pipeline;
 }
@@ -113,7 +113,7 @@ void Engine::finalize_setup() {
 }
 
 void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
-                                  uint32_t imageIdx) {
+                                  uint32_t imageIdx, Scene *scene) {
     vk::CommandBufferBeginInfo beginInfo = {};
 
     try {
@@ -138,7 +138,16 @@ void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
     commandBuffer.beginRenderPass(&renderPassInfo,
                                   vk::SubpassContents::eInline);
     commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
-    commandBuffer.draw(3, 1, 0, 0);
+
+    for (glm::vec3 position : scene->trianglePositions) {
+        glm::mat4 model = glm::translate(glm::mat4(1.0f), position);
+        vkUtil::ObjectData objectData;
+        objectData.model = model;
+        commandBuffer.pushConstants(pipelineLayout,
+                                    vk::ShaderStageFlagBits::eVertex, 0,
+                                    sizeof(objectData), &objectData);
+        commandBuffer.draw(3, 1, 0, 0);
+    }
     commandBuffer.endRenderPass();
 
     try {
@@ -151,7 +160,7 @@ void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
     }
 }
 
-void Engine::render() {
+void Engine::render(Scene *scene) {
     // check if path clear (i.e. fence)
     device.waitForFences(1, &swapchainFrames[frameNumber].inFlight, VK_TRUE,
                          UINT64_MAX);
@@ -169,7 +178,7 @@ void Engine::render() {
     commandBuffer.reset();
 
     // render to the image
-    record_draw_commands(commandBuffer, imageIdx);
+    record_draw_commands(commandBuffer, imageIdx, scene);
 
     vk::SubmitInfo submitInfo = {};
     vk::Semaphore waitSemaphores[] = {
@@ -218,7 +227,7 @@ Engine::~Engine() {
 
     device.destroyCommandPool(commandPool);
     device.destroyPipeline(pipeline);
-    device.destroyPipelineLayout(layout);
+    device.destroyPipelineLayout(pipelineLayout);
     device.destroyRenderPass(renderPass);
 
     for (vkUtil::SwapChainFrame frame : swapchainFrames) {

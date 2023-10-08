@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "frame.h"
+#include "scene.h"
 
 class Engine {
 public:
@@ -9,7 +10,7 @@ public:
 
     ~Engine();
 
-    void render();
+    void render(Scene *scene);
 
 private:
     // whether to print debug messages in functions
@@ -37,7 +38,7 @@ private:
     vk::Extent2D swapchainExtent;
 
     // pipeline related variables
-    vk::PipelineLayout layout;
+    vk::PipelineLayout pipelineLayout;
     vk::RenderPass renderPass;
     vk::Pipeline pipeline;
 
@@ -60,5 +61,5 @@ private:
     void finalize_setup();
 
     void record_draw_commands(vk::CommandBuffer commandBuffer,
-                              uint32_t imageIdx);
+                              uint32_t imageIdx, Scene *scene);
 };
