@@ -11,7 +11,7 @@
             "program": "${workspaceFolder}/build/Debug/VulkanTutorial.exe",
             "args": [],
             "stopAtEntry": false,
-            "cwd": "${fileDirname}",
+            "cwd": "${workspaceFolder}",
             "environment": [],
             "console": "externalTerminal"
         },
@@ -22,7 +22,7 @@
             "program": "${workspaceFolder}/build/Release/VulkanTutorial.exe",
             "args": [],
             "stopAtEntry": false,
-            "cwd": "${fileDirname}",
+            "cwd": "${workspaceFolder}",
             "environment": [],
             "console": "externalTerminal"
         },

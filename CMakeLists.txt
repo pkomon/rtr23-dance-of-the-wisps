@@ -83,6 +83,8 @@ add_executable(
     src/engine.cpp
 	src/app.cpp
 	src/scene.cpp
+	src/memory.cpp
+	src/triangle_mesh.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC include)

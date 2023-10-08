@@ -3,6 +3,7 @@
 #include "config.h"
 #include "frame.h"
 #include "scene.h"
+#include "triangle_mesh.h" // this can be a class declaration and include at cpp
 
 class Engine {
 public:
@@ -49,6 +50,9 @@ private:
     // synchronization related variables
     int maxFramesInFlight, frameNumber;
 
+    // Assets
+    TriangleMesh *triangleMesh;
+
     // instance setup
     void make_instance();
 
@@ -64,6 +68,10 @@ private:
     void finalize_setup();
     void make_framebuffers();
     void make_frame_sync_objects();
+
+    // asset setup
+    void make_assets();
+    void prepare_scene(vk::CommandBuffer commandBuffer);
 
     void record_draw_commands(vk::CommandBuffer commandBuffer,
                               uint32_t imageIdx, Scene *scene);

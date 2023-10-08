@@ -1,8 +1,9 @@
 #pragma once
 
 #include "config.h"
-#include "shaders.h"
+#include "mesh.h"
 #include "render_structs.h"
+#include "shaders.h"
 
 namespace vkInit {
     struct GraphicsPipelineInBundle {
@@ -94,10 +95,16 @@ namespace vkInit {
 
         // 1. Vertex Input
         // what are the buffers and attributes
+        vk::VertexInputBindingDescription bindingDesc =
+            vkMesh::getVertexInputBindingDescription();
+        std::array<vk::VertexInputAttributeDescription, 2> attribDescs =
+            vkMesh::getVertexInputAttributeDescription();
         vk::PipelineVertexInputStateCreateInfo vertexInputInfo = {};
         vertexInputInfo.flags = vk::PipelineVertexInputStateCreateFlags();
-        vertexInputInfo.vertexBindingDescriptionCount = 0;
-        vertexInputInfo.vertexAttributeDescriptionCount = 0;
+        vertexInputInfo.vertexBindingDescriptionCount = 1;
+        vertexInputInfo.pVertexBindingDescriptions = &bindingDesc;
+        vertexInputInfo.vertexAttributeDescriptionCount = 2;
+        vertexInputInfo.pVertexAttributeDescriptions = attribDescs.data();
         pipelineInfo.pVertexInputState = &vertexInputInfo;
 
         // 2. Input Assembly
