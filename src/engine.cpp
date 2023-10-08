@@ -64,9 +64,8 @@ void Engine::make_device() {
 void Engine::make_pipeline() {
     // NOTE: this is ugly, but ok for now
     auto currentPath =
-        std::filesystem::current_path();       // this should return src
-    auto rootPath = currentPath.parent_path(); // this should be root
-    std::string shadersPathStr{rootPath.u8string() + "\\shaders"};
+        std::filesystem::current_path(); // this should return src
+    std::string shadersPathStr{currentPath.u8string() + "\\shaders"};
     std::string vertexFilePath = shadersPathStr + "\\vertex.spv";
     std::string fragmentFilePath = shadersPathStr + "\\fragment.spv";
 
