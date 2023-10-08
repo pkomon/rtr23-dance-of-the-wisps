@@ -51,6 +51,11 @@ void Engine::make_device() {
         vkInit::get_queues(physicalDevice, device, surface, debugMode);
     graphicsQueue = queues[0];
     presentQueue = queues[1];
+    make_swapchain();
+    frameNumber = 0;
+}
+
+void Engine::make_swapchain() {
     vkInit::SwapChainBundle bundle = vkInit::create_swapchain(
         device, physicalDevice, surface, width, height, debugMode);
     swapchain = bundle.swapchain;
@@ -58,7 +63,27 @@ void Engine::make_device() {
     swapchainFormat = bundle.format;
     swapchainExtent = bundle.extent;
     maxFramesInFlight = static_cast<int>(swapchainFrames.size());
-    frameNumber = 0;
+}
+
+void Engine::recreate_swapchain() {
+    // stall the windowing library until we have valid width
+    width = 0, height = 0;
+    while (width == 0 || height == 0) {
+        glfwGetFramebufferSize(window, &width, &height);
+        glfwWaitEvents();
+    }
+
+    device.waitIdle();
+
+    cleanup_swapchain();
+    make_swapchain();
+    make_framebuffers();
+    make_frame_sync_objects();
+
+    // recreate command buffers for each frame
+    vkInit::CommandBufferInputChunk commandBufferInput = {device, commandPool,
+                                                          swapchainFrames};
+    vkInit::make_frame_command_buffers(commandBufferInput, debugMode);
 }
 
 void Engine::make_pipeline() {
@@ -83,13 +108,27 @@ void Engine::make_pipeline() {
     pipeline = output.pipeline;
 }
 
-void Engine::finalize_setup() {
-    // 1. Framebuffers
+void Engine::make_framebuffers() {
     vkInit::FrameBufferInput frameBufferInput;
     frameBufferInput.device = device;
     frameBufferInput.renderPass = renderPass;
     frameBufferInput.swapchainExtent = swapchainExtent;
     vkInit::make_framebuffers(frameBufferInput, swapchainFrames, debugMode);
+}
+
+void Engine::make_frame_sync_objects() {
+    // 1 fench for the draw commands
+    // 2 semiphores image availability and render finished
+    for (vkUtil::SwapChainFrame &frame : swapchainFrames) {
+        frame.inFlight = vkInit::make_fence(device, debugMode);
+        frame.imageAvailable = vkInit::make_semaphore(device, debugMode);
+        frame.renderFinished = vkInit::make_semaphore(device, debugMode);
+    }
+}
+
+void Engine::finalize_setup() {
+    // 1. Framebuffers
+    make_framebuffers();
 
     // 2. Command pool
     commandPool =
@@ -99,16 +138,11 @@ void Engine::finalize_setup() {
     vkInit::CommandBufferInputChunk commandBufferInput = {device, commandPool,
                                                           swapchainFrames};
     mainCommandBuffer =
-        vkInit::make_command_buffers(commandBufferInput, debugMode);
+        vkInit::make_command_buffer(commandBufferInput, debugMode);
+    vkInit::make_frame_command_buffers(commandBufferInput, debugMode);
 
     // 4. synch structures
-    // 1 fench for the draw commands
-    // 2 semiphores image availability and render finished
-    for (vkUtil::SwapChainFrame &frame : swapchainFrames) {
-        frame.inFlight = vkInit::make_fence(device, debugMode);
-        frame.imageAvailable = vkInit::make_semaphore(device, debugMode);
-        frame.renderFinished = vkInit::make_semaphore(device, debugMode);
-    }
+    make_frame_sync_objects();
 }
 
 void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
@@ -166,12 +200,22 @@ void Engine::render(Scene *scene) {
     device.resetFences(1, &swapchainFrames[frameNumber].inFlight);
 
     // grab image from swapchain
-    uint32_t imageIdx{
-        device
-            .acquireNextImageKHR(swapchain, UINT64_MAX,
-                                 swapchainFrames[frameNumber].imageAvailable,
-                                 nullptr)
-            .value};
+    uint32_t imageIdx;
+    try {
+        vk::ResultValue acquireImg = device.acquireNextImageKHR(
+            swapchain, UINT64_MAX, swapchainFrames[frameNumber].imageAvailable,
+            nullptr);
+        imageIdx = acquireImg.value;
+    } catch (vk::OutOfDateKHRError err) {
+        recreate_swapchain();
+        return;
+    } catch (vk::IncompatibleDisplayKHRError error) {
+        recreate_swapchain();
+        return;
+    } catch (vk::SystemError err) {
+        std::cout << "Failed to acquire swapchain image!" << std::endl;
+    }
+
     vk::CommandBuffer commandBuffer =
         swapchainFrames[frameNumber].commandBuffer;
     commandBuffer.reset();
@@ -211,10 +255,32 @@ void Engine::render(Scene *scene) {
     presentInfo.pSwapchains = swapchains;
     presentInfo.pImageIndices = &imageIdx;
 
-    presentQueue.presentKHR(presentInfo);
+    vk::Result presentResult;
+    try {
+        presentResult = presentQueue.presentKHR(presentInfo);
+    } catch (vk::OutOfDateKHRError err) {
+        presentResult = vk::Result::eErrorOutOfDateKHR;
+    }
+
+    if (presentResult == vk::Result::eErrorOutOfDateKHR ||
+        presentResult == vk::Result::eSuboptimalKHR) {
+        recreate_swapchain();
+        return;
+    }
 
     // limiting to maxFramesInFlight
     frameNumber = (frameNumber + 1) % maxFramesInFlight;
+}
+
+void Engine::cleanup_swapchain() {
+    for (vkUtil::SwapChainFrame frame : swapchainFrames) {
+        device.destroyImageView(frame.imageView);
+        device.destroyFramebuffer(frame.frameBuffer);
+        device.destroyFence(frame.inFlight);
+        device.destroySemaphore(frame.imageAvailable);
+        device.destroySemaphore(frame.renderFinished);
+    }
+    device.destroySwapchainKHR(swapchain);
 }
 
 Engine::~Engine() {
@@ -229,15 +295,8 @@ Engine::~Engine() {
     device.destroyPipelineLayout(pipelineLayout);
     device.destroyRenderPass(renderPass);
 
-    for (vkUtil::SwapChainFrame frame : swapchainFrames) {
-        device.destroyImageView(frame.imageView);
-        device.destroyFramebuffer(frame.frameBuffer);
-        device.destroyFence(frame.inFlight);
-        device.destroySemaphore(frame.imageAvailable);
-        device.destroySemaphore(frame.renderFinished);
-    }
+    cleanup_swapchain();
 
-    device.destroySwapchainKHR(swapchain);
     device.destroy();
     instance.destroySurfaceKHR(surface);
     instance.destroyDebugUtilsMessengerEXT(debugMessenger, nullptr, dldi);

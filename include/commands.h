@@ -33,8 +33,40 @@ namespace vkInit {
         return nullptr;
     }
 
-    vk::CommandBuffer make_command_buffers(CommandBufferInputChunk inputChunk,
-                                           bool debug) {
+    /**
+     * @brief makes only the main command buffer
+     */
+    vk::CommandBuffer make_command_buffer(CommandBufferInputChunk inputChunk,
+                                          bool debug) {
+        vk::CommandBufferAllocateInfo allocInfo = {};
+        allocInfo.commandPool = inputChunk.commandPool;
+        allocInfo.level = vk::CommandBufferLevel::ePrimary;
+        allocInfo.commandBufferCount = 1;
+
+        try {
+            vk::CommandBuffer commandBuffer =
+                inputChunk.device.allocateCommandBuffers(allocInfo)[0];
+
+            if (debug) {
+                std::cout << "Allocated main command buffer" << std::endl;
+            }
+
+            return commandBuffer;
+        } catch (vk::SystemError err) {
+            if (debug) {
+                std::cout << "Failed to create main command buffer"
+                          << std::endl;
+            }
+        }
+
+        return nullptr;
+    }
+
+    /**
+     * @brief makes a command buffer for each frame
+     */
+    void make_frame_command_buffers(CommandBufferInputChunk inputChunk,
+                                    bool debug) {
         vk::CommandBufferAllocateInfo allocInfo = {};
         allocInfo.commandPool = inputChunk.commandPool;
         allocInfo.level = vk::CommandBufferLevel::ePrimary;
@@ -56,24 +88,6 @@ namespace vkInit {
                 }
             }
         }
-
-        try {
-            vk::CommandBuffer commandBuffer =
-                inputChunk.device.allocateCommandBuffers(allocInfo)[0];
-
-            if (debug) {
-                std::cout << "Allocated main command buffer" << std::endl;
-            }
-
-            return commandBuffer;
-        } catch (vk::SystemError err) {
-            if (debug) {
-                std::cout << "Failed to create main command buffer"
-                          << std::endl;
-            }
-        }
-
-        return nullptr;
     }
 
 }
