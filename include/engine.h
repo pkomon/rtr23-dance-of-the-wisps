@@ -50,6 +50,10 @@ private:
     // synchronization related variables
     int maxFramesInFlight, frameNumber;
 
+    // Descriptor objects
+    vk::DescriptorSetLayout descriptorSetLayout;
+    vk::DescriptorPool descriptorPool;
+
     // Assets
     VertexMenagerie *meshes;
 
@@ -63,15 +67,17 @@ private:
     void cleanup_swapchain();
 
     // pipeline setup
+    void make_descriptor_set_layout();
     void make_pipeline();
 
     void finalize_setup();
     void make_framebuffers();
-    void make_frame_sync_objects();
+    void make_frame_resources();
 
     // asset setup
     void make_assets();
     void prepare_scene(vk::CommandBuffer commandBuffer);
+    void prepare_frame(uint32_t imageIdx);
 
     void record_draw_commands(vk::CommandBuffer commandBuffer,
                               uint32_t imageIdx, Scene *scene);

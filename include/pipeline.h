@@ -12,6 +12,7 @@ namespace vkInit {
         std::string fragmentFilePath;
         vk::Extent2D swapchainExtent;
         vk::Format swapchainImageFormat;
+        vk::DescriptorSetLayout descriptorSetLayout;
     };
 
     struct GraphicsPipelineOutBundle {
@@ -20,11 +21,13 @@ namespace vkInit {
         vk::Pipeline pipeline;
     };
 
-    vk::PipelineLayout make_pipeline_layout(vk::Device device, bool debug) {
+    vk::PipelineLayout make_pipeline_layout(vk::Device device,
+                                            vk::DescriptorSetLayout layout,
+                                            bool debug) {
         vk::PipelineLayoutCreateInfo layoutInfo;
         layoutInfo.flags = vk::PipelineLayoutCreateFlags();
-        layoutInfo.setLayoutCount = 0;
-
+        layoutInfo.setLayoutCount = 1;
+        layoutInfo.pSetLayouts = &layout;
         layoutInfo.pushConstantRangeCount = 1;
         vk::PushConstantRange pushConstantInfo;
         pushConstantInfo.offset = 0;
@@ -205,8 +208,8 @@ namespace vkInit {
         if (debug) {
             std::cout << "Create Pipeline Layout." << std::endl;
         }
-        vk::PipelineLayout layout =
-            make_pipeline_layout(specification.device, debug);
+        vk::PipelineLayout layout = make_pipeline_layout(
+            specification.device, specification.descriptorSetLayout, debug);
         pipelineInfo.layout = layout;
 
         // Render pass

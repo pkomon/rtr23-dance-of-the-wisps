@@ -1,5 +1,6 @@
 #include "engine.h"
 #include "commands.h"
+#include "descriptor.h"
 #include "device.h"
 #include "framebuffer.h"
 #include "instance.h"
@@ -20,6 +21,7 @@ Engine::Engine(int width, int height, GLFWwindow *window, bool debugMode) {
 
     make_instance();
     make_device();
+    make_descriptor_set_layout();
     make_pipeline();
     finalize_setup();
     make_assets();
@@ -79,12 +81,24 @@ void Engine::recreate_swapchain() {
     cleanup_swapchain();
     make_swapchain();
     make_framebuffers();
-    make_frame_sync_objects();
+    make_frame_resources();
 
     // recreate command buffers for each frame
     vkInit::CommandBufferInputChunk commandBufferInput = {device, commandPool,
                                                           swapchainFrames};
     vkInit::make_frame_command_buffers(commandBufferInput, debugMode);
+}
+
+void Engine::make_descriptor_set_layout() {
+    vkInit::DescriptorSetLayoutData bindings;
+    bindings.count = 1;
+    bindings.indices.push_back(0);
+    bindings.types.push_back(vk::DescriptorType::eUniformBuffer);
+    bindings.counts.push_back(1);
+    bindings.stages.push_back(vk::ShaderStageFlagBits::eVertex);
+
+    descriptorSetLayout =
+        vkInit::make_descriptor_set_layout(device, bindings, debugMode);
 }
 
 void Engine::make_pipeline() {
@@ -108,6 +122,7 @@ void Engine::make_pipeline() {
     specification.fragmentFilePath = fragmentFilePath;
     specification.swapchainExtent = swapchainExtent;
     specification.swapchainImageFormat = swapchainFormat;
+    specification.descriptorSetLayout = descriptorSetLayout;
 
     vkInit::GraphicsPipelineOutBundle output =
         vkInit::make_graphics_pipeline(specification, debugMode);
@@ -124,13 +139,24 @@ void Engine::make_framebuffers() {
     vkInit::make_framebuffers(frameBufferInput, swapchainFrames, debugMode);
 }
 
-void Engine::make_frame_sync_objects() {
-    // 1 fench for the draw commands
-    // 2 semiphores image availability and render finished
+void Engine::make_frame_resources() {
+    vkInit::DescriptorSetLayoutData bindings;
+    bindings.count = 1;
+    bindings.types.push_back(vk::DescriptorType::eUniformBuffer);
+    descriptorPool = vkInit::make_descriptor_pool(
+        device, static_cast<uint32_t>(swapchainFrames.size()), bindings,
+        debugMode);
+
     for (vkUtil::SwapChainFrame &frame : swapchainFrames) {
+        // 1 fench for the draw commands
+        // 2 semiphores image availability and render finished
         frame.inFlight = vkInit::make_fence(device, debugMode);
         frame.imageAvailable = vkInit::make_semaphore(device, debugMode);
         frame.renderFinished = vkInit::make_semaphore(device, debugMode);
+
+        frame.make_camera_data_resources(device, physicalDevice);
+        frame.descriptorSet = vkInit::allocate_descriptor_set(
+            device, descriptorPool, descriptorSetLayout, debugMode);
     }
 }
 
@@ -150,7 +176,7 @@ void Engine::finalize_setup() {
     vkInit::make_frame_command_buffers(commandBufferInput, debugMode);
 
     // 4. synch structures
-    make_frame_sync_objects();
+    make_frame_resources();
 }
 
 void Engine::make_assets() {
@@ -174,6 +200,29 @@ void Engine::prepare_scene(vk::CommandBuffer commandBuffer) {
     vk::Buffer vertexBuffers[] = {meshes->vertexBuffer.vkBuffer};
     vk::DeviceSize offsets[] = {0};
     commandBuffer.bindVertexBuffers(0, 1, vertexBuffers, offsets);
+}
+
+void Engine::prepare_frame(uint32_t imageIdx) {
+    glm::vec3 eye = {1.0f, 0.0f, -1.0f};
+    glm::vec3 center = {0.0f, 0.0f, 0.0f};
+    glm::vec3 up = {0.0f, 0.0f, -1.0f};
+    glm::mat4 view = glm::lookAt(eye, center, up);
+
+    glm::mat4 projection =
+        glm::perspective(glm::radians(45.0f),
+                         static_cast<float>(swapchainExtent.width) /
+                             static_cast<float>(swapchainExtent.height),
+                         0.1f, 10.0f);
+    projection[1][1] *= -1; // difference between openGL vs vulkan coord. sys.
+
+    swapchainFrames[imageIdx].cameraData.view = view;
+    swapchainFrames[imageIdx].cameraData.projection = projection;
+    swapchainFrames[imageIdx].cameraData.viewProjection = projection * view;
+
+    memcpy(swapchainFrames[imageIdx].cameraDataWriteLocation,
+           &(swapchainFrames[imageIdx].cameraData), sizeof(vkUtil::CameraData));
+
+    swapchainFrames[imageIdx].write_descriptor_set(device);
 }
 
 void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
@@ -201,6 +250,10 @@ void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
 
     commandBuffer.beginRenderPass(&renderPassInfo,
                                   vk::SubpassContents::eInline);
+    commandBuffer.bindDescriptorSets(
+        vk::PipelineBindPoint::eGraphics, pipelineLayout, 0,
+        swapchainFrames[imageIdx].descriptorSet, nullptr);
+
     commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
 
     prepare_scene(commandBuffer);
@@ -254,6 +307,8 @@ void Engine::render(Scene *scene) {
     vk::CommandBuffer commandBuffer =
         swapchainFrames[frameNumber].commandBuffer;
     commandBuffer.reset();
+
+    prepare_frame(imageIdx);
 
     // render to the image
     record_draw_commands(commandBuffer, imageIdx, scene);
@@ -314,8 +369,13 @@ void Engine::cleanup_swapchain() {
         device.destroyFence(frame.inFlight);
         device.destroySemaphore(frame.imageAvailable);
         device.destroySemaphore(frame.renderFinished);
+        device.unmapMemory(frame.cameraDataBuffer.bufferMemory);
+        device.freeMemory(frame.cameraDataBuffer.bufferMemory);
+        device.destroyBuffer(frame.cameraDataBuffer.vkBuffer);
     }
+
     device.destroySwapchainKHR(swapchain);
+    device.destroyDescriptorPool(descriptorPool);
 }
 
 Engine::~Engine() {
@@ -330,6 +390,7 @@ Engine::~Engine() {
     device.destroyPipelineLayout(pipelineLayout);
     device.destroyRenderPass(renderPass);
     cleanup_swapchain();
+    device.destroyDescriptorSetLayout(descriptorSetLayout);
     delete meshes;
     device.destroy();
     instance.destroySurfaceKHR(surface);
