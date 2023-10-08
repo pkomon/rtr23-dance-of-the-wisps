@@ -19,20 +19,31 @@ void VertexMenagerie::consume(MeshTypes type, std::vector<float> vertexData) {
     offset += vertexCount;
 }
 
-void VertexMenagerie::finalize(vk::Device logicalDevice,
-                               vk::PhysicalDevice physicalDevice) {
-    this->logicalDevice = logicalDevice;
+void VertexMenagerie::finalize(FinalizationData finalizationData) {
+    this->logicalDevice = finalizationData.logicalDevice;
 
     BufferInput bufferInput;
-    bufferInput.logicalDevice = logicalDevice;
-    bufferInput.physicalDevice = physicalDevice;
+    bufferInput.logicalDevice = finalizationData.logicalDevice;
+    bufferInput.physicalDevice = finalizationData.physicalDevice;
     bufferInput.size = sizeof(float) * vertexData.size();
-    bufferInput.usage = vk::BufferUsageFlagBits::eVertexBuffer;
+    bufferInput.usage = vk::BufferUsageFlagBits::eTransferSrc;
+    bufferInput.memoryProperties = vk::MemoryPropertyFlagBits::eHostVisible |
+                                   vk::MemoryPropertyFlagBits::eHostCoherent;
 
-    vertexBuffer = vkUtil::createBuffer(bufferInput);
-
-    void *memoryLocation =
-        logicalDevice.mapMemory(vertexBuffer.bufferMemory, 0, bufferInput.size);
+    // temporary for data transfer
+    Buffer stagingBuffer = vkUtil::createBuffer(bufferInput);
+    void *memoryLocation = logicalDevice.mapMemory(stagingBuffer.bufferMemory,
+                                                   0, bufferInput.size);
     memcpy(memoryLocation, vertexData.data(), bufferInput.size);
-    logicalDevice.unmapMemory(vertexBuffer.bufferMemory);
+    logicalDevice.unmapMemory(stagingBuffer.bufferMemory);
+
+    // high performance buffer
+    bufferInput.usage = vk::BufferUsageFlagBits::eTransferDst |
+                        vk::BufferUsageFlagBits::eVertexBuffer;
+    bufferInput.memoryProperties = vk::MemoryPropertyFlagBits::eDeviceLocal;
+    vertexBuffer = vkUtil::createBuffer(bufferInput);
+    vkUtil::copyBuffer(stagingBuffer, vertexBuffer, bufferInput.size,
+                       finalizationData.queue, finalizationData.commandBuffer);
+    logicalDevice.destroyBuffer(stagingBuffer.vkBuffer);
+    logicalDevice.freeMemory(stagingBuffer.bufferMemory);
 }

@@ -162,7 +162,12 @@ void Engine::make_assets() {
                                     0.0f, 1.0f, 0.0f}};
     MeshTypes type = MeshTypes::TRIANGLE;
     meshes->consume(type, vertices);
-    meshes->finalize(device, physicalDevice);
+    FinalizationData finalizationData;
+    finalizationData.logicalDevice = device;
+    finalizationData.physicalDevice = physicalDevice;
+    finalizationData.queue = graphicsQueue;
+    finalizationData.commandBuffer = mainCommandBuffer;
+    meshes->finalize(finalizationData);
 }
 
 void Engine::prepare_scene(vk::CommandBuffer commandBuffer) {

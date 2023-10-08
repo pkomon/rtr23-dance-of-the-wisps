@@ -8,4 +8,6 @@ namespace vkUtil {
                                  uint32_t supportedMemoryIndices,
                                  vk::MemoryPropertyFlags requestedProps);
     void allocatedBufferMemory(Buffer &buffer, const BufferInput &input);
+    void copyBuffer(Buffer &srcBuffer, Buffer &dstBuffer, vk::DeviceSize size,
+                    vk::Queue queue, vk::CommandBuffer commandBuffer);
 }
