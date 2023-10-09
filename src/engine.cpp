@@ -91,9 +91,17 @@ void Engine::recreate_swapchain() {
 
 void Engine::make_descriptor_set_layout() {
     vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = 1;
+    bindings.count = 2;
+
+    // camera data
     bindings.indices.push_back(0);
     bindings.types.push_back(vk::DescriptorType::eUniformBuffer);
+    bindings.counts.push_back(1);
+    bindings.stages.push_back(vk::ShaderStageFlagBits::eVertex);
+
+    // object data model transforms
+    bindings.indices.push_back(1);
+    bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
     bindings.counts.push_back(1);
     bindings.stages.push_back(vk::ShaderStageFlagBits::eVertex);
 
@@ -154,7 +162,7 @@ void Engine::make_frame_resources() {
         frame.imageAvailable = vkInit::make_semaphore(device, debugMode);
         frame.renderFinished = vkInit::make_semaphore(device, debugMode);
 
-        frame.make_camera_data_resources(device, physicalDevice);
+        frame.make_descriptor_resources(device, physicalDevice);
         frame.descriptorSet = vkInit::allocate_descriptor_set(
             device, descriptorPool, descriptorSetLayout, debugMode);
     }
@@ -202,7 +210,10 @@ void Engine::prepare_scene(vk::CommandBuffer commandBuffer) {
     commandBuffer.bindVertexBuffers(0, 1, vertexBuffers, offsets);
 }
 
-void Engine::prepare_frame(uint32_t imageIdx) {
+void Engine::prepare_frame(uint32_t imageIdx, Scene *scene) {
+    vkUtil::SwapChainFrame &frame = swapchainFrames[imageIdx];
+
+    // camera related preperation
     glm::vec3 eye = {1.0f, 0.0f, -1.0f};
     glm::vec3 center = {0.0f, 0.0f, 0.0f};
     glm::vec3 up = {0.0f, 0.0f, -1.0f};
@@ -215,14 +226,22 @@ void Engine::prepare_frame(uint32_t imageIdx) {
                          0.1f, 10.0f);
     projection[1][1] *= -1; // difference between openGL vs vulkan coord. sys.
 
-    swapchainFrames[imageIdx].cameraData.view = view;
-    swapchainFrames[imageIdx].cameraData.projection = projection;
-    swapchainFrames[imageIdx].cameraData.viewProjection = projection * view;
+    frame.cameraData.view = view;
+    frame.cameraData.projection = projection;
+    frame.cameraData.viewProjection = projection * view;
 
-    memcpy(swapchainFrames[imageIdx].cameraDataWriteLocation,
-           &(swapchainFrames[imageIdx].cameraData), sizeof(vkUtil::CameraData));
+    memcpy(frame.cameraDataWriteLocation, &(frame.cameraData),
+           sizeof(vkUtil::CameraData));
 
-    swapchainFrames[imageIdx].write_descriptor_set(device);
+    // model transform related preperation
+    size_t i = 0;
+    for (glm::vec3 &position : scene->trianglePositions) {
+        frame.modelTransforms[i++] = glm::translate(glm::mat4(1.0f), position);
+    }
+    memcpy(frame.modelBufferWriteLocation, frame.modelTransforms.data(),
+           i * sizeof(glm::mat4));
+
+    frame.write_descriptor_set(device);
 }
 
 void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
@@ -250,25 +269,21 @@ void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
 
     commandBuffer.beginRenderPass(&renderPassInfo,
                                   vk::SubpassContents::eInline);
+    commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
     commandBuffer.bindDescriptorSets(
         vk::PipelineBindPoint::eGraphics, pipelineLayout, 0,
         swapchainFrames[imageIdx].descriptorSet, nullptr);
 
-    commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
-
     prepare_scene(commandBuffer);
+
     int firstVertex = meshes->offsets.find(MeshTypes::TRIANGLE)->second;
     int vertexCount = meshes->sizes.find(MeshTypes::TRIANGLE)->second;
+    uint32_t startInstance = 0;
+    uint32_t instanceCount =
+        static_cast<uint32_t>(scene->trianglePositions.size());
+    commandBuffer.draw(vertexCount, instanceCount, firstVertex, startInstance);
+    startInstance += instanceCount;
 
-    for (glm::vec3 position : scene->trianglePositions) {
-        glm::mat4 model = glm::translate(glm::mat4(1.0f), position);
-        vkUtil::ObjectData objectData;
-        objectData.model = model;
-        commandBuffer.pushConstants(pipelineLayout,
-                                    vk::ShaderStageFlagBits::eVertex, 0,
-                                    sizeof(objectData), &objectData);
-        commandBuffer.draw(vertexCount, 1, firstVertex, 0);
-    }
     commandBuffer.endRenderPass();
 
     try {
@@ -308,7 +323,7 @@ void Engine::render(Scene *scene) {
         swapchainFrames[frameNumber].commandBuffer;
     commandBuffer.reset();
 
-    prepare_frame(imageIdx);
+    prepare_frame(imageIdx, scene);
 
     // render to the image
     record_draw_commands(commandBuffer, imageIdx, scene);
@@ -372,6 +387,9 @@ void Engine::cleanup_swapchain() {
         device.unmapMemory(frame.cameraDataBuffer.bufferMemory);
         device.freeMemory(frame.cameraDataBuffer.bufferMemory);
         device.destroyBuffer(frame.cameraDataBuffer.vkBuffer);
+        device.unmapMemory(frame.modelBuffer.bufferMemory);
+        device.freeMemory(frame.modelBuffer.bufferMemory);
+        device.destroyBuffer(frame.modelBuffer.vkBuffer);
     }
 
     device.destroySwapchainKHR(swapchain);

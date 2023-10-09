@@ -77,7 +77,7 @@ private:
     // asset setup
     void make_assets();
     void prepare_scene(vk::CommandBuffer commandBuffer);
-    void prepare_frame(uint32_t imageIdx);
+    void prepare_frame(uint32_t imageIdx, Scene *scene);
 
     void record_draw_commands(vk::CommandBuffer commandBuffer,
                               uint32_t imageIdx, Scene *scene);
