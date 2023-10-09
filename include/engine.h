@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "frame.h"
+#include "image.h"
 #include "scene.h"
 #include "vertex_menagerie.h"
 
@@ -51,11 +52,14 @@ private:
     int maxFramesInFlight, frameNumber;
 
     // Descriptor objects
-    vk::DescriptorSetLayout descriptorSetLayout;
-    vk::DescriptorPool descriptorPool;
+    vk::DescriptorSetLayout frameSetLayout;
+    vk::DescriptorPool frameDescriptorPool;
+    vk::DescriptorSetLayout meshSetLayout;
+    vk::DescriptorPool meshDescriptorPool;
 
     // Assets
     VertexMenagerie *meshes;
+    std::unordered_map<MeshTypes, vkImage::Texture *> meshTypeToTexture;
 
     // instance setup
     void make_instance();
@@ -67,7 +71,7 @@ private:
     void cleanup_swapchain();
 
     // pipeline setup
-    void make_descriptor_set_layout();
+    void make_descriptor_set_layouts();
     void make_pipeline();
 
     void finalize_setup();
@@ -76,8 +80,11 @@ private:
 
     // asset setup
     void make_assets();
+
     void prepare_scene(vk::CommandBuffer commandBuffer);
     void prepare_frame(uint32_t imageIdx, Scene *scene);
+    void render_objects(vk::CommandBuffer commandBuffer, MeshTypes meshType,
+                        uint32_t &startInstance, uint32_t instanceCount);
 
     void record_draw_commands(vk::CommandBuffer commandBuffer,
                               uint32_t imageIdx, Scene *scene);

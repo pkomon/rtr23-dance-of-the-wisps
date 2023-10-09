@@ -80,21 +80,26 @@ add_executable(
     ${PROJECT_NAME}
 	
     src/main.cpp
+	src/descriptor.cpp
     src/engine.cpp
 	src/app.cpp
 	src/scene.cpp
 	src/memory.cpp
 	src/vertex_menagerie.cpp
+	src/image.cpp
+	src/single_time_commands.cpp
 )
+
+include_directories(ext/stb)
 
 target_include_directories(${PROJECT_NAME} PUBLIC include)
 target_include_directories(${PROJECT_NAME} PUBLIC src/shaders)
+
 target_link_libraries(${PROJECT_NAME} glfw)
 target_link_libraries(${PROJECT_NAME} glm::glm)
 
-
 # Link the debug and release libraries to the project
-target_link_libraries( ${PROJECT_NAME} ${VULKAN_LIB_LIST} )
+target_link_libraries(${PROJECT_NAME} ${VULKAN_LIB_LIST})
 
 # Define C++ version to be used for building the project
 set_property(TARGET ${PROJECT_NAME} PROPERTY CXX_STANDARD 17)

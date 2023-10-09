@@ -21,7 +21,7 @@ Engine::Engine(int width, int height, GLFWwindow *window, bool debugMode) {
 
     make_instance();
     make_device();
-    make_descriptor_set_layout();
+    make_descriptor_set_layouts();
     make_pipeline();
     finalize_setup();
     make_assets();
@@ -89,10 +89,11 @@ void Engine::recreate_swapchain() {
     vkInit::make_frame_command_buffers(commandBufferInput, debugMode);
 }
 
-void Engine::make_descriptor_set_layout() {
+void Engine::make_descriptor_set_layouts() {
     vkInit::DescriptorSetLayoutData bindings;
     bindings.count = 2;
 
+    // Frame descriptor
     // camera data
     bindings.indices.push_back(0);
     bindings.types.push_back(vk::DescriptorType::eUniformBuffer);
@@ -105,7 +106,19 @@ void Engine::make_descriptor_set_layout() {
     bindings.counts.push_back(1);
     bindings.stages.push_back(vk::ShaderStageFlagBits::eVertex);
 
-    descriptorSetLayout =
+    frameSetLayout =
+        vkInit::make_descriptor_set_layout(device, bindings, debugMode);
+
+    // Mesh descriptor
+    bindings.count = 1;
+
+    // texture
+    bindings.indices[0] = 0;
+    bindings.types[0] = vk::DescriptorType::eCombinedImageSampler;
+    bindings.counts[0] = 1;
+    bindings.stages[0] = vk::ShaderStageFlagBits::eFragment;
+
+    meshSetLayout =
         vkInit::make_descriptor_set_layout(device, bindings, debugMode);
 }
 
@@ -130,7 +143,7 @@ void Engine::make_pipeline() {
     specification.fragmentFilePath = fragmentFilePath;
     specification.swapchainExtent = swapchainExtent;
     specification.swapchainImageFormat = swapchainFormat;
-    specification.descriptorSetLayout = descriptorSetLayout;
+    specification.descriptorSetLayouts = {frameSetLayout, meshSetLayout};
 
     vkInit::GraphicsPipelineOutBundle output =
         vkInit::make_graphics_pipeline(specification, debugMode);
@@ -151,7 +164,7 @@ void Engine::make_frame_resources() {
     vkInit::DescriptorSetLayoutData bindings;
     bindings.count = 1;
     bindings.types.push_back(vk::DescriptorType::eUniformBuffer);
-    descriptorPool = vkInit::make_descriptor_pool(
+    frameDescriptorPool = vkInit::make_descriptor_pool(
         device, static_cast<uint32_t>(swapchainFrames.size()), bindings,
         debugMode);
 
@@ -164,7 +177,7 @@ void Engine::make_frame_resources() {
 
         frame.make_descriptor_resources(device, physicalDevice);
         frame.descriptorSet = vkInit::allocate_descriptor_set(
-            device, descriptorPool, descriptorSetLayout, debugMode);
+            device, frameDescriptorPool, frameSetLayout);
     }
 }
 
@@ -190,10 +203,11 @@ void Engine::finalize_setup() {
 void Engine::make_assets() {
     meshes = new VertexMenagerie();
 
-    // x y r g b (i.e. position 2 floats, color 3 floats)
-    std::vector<float> vertices = {{0.0f, -0.05f, 0.0f, 1.0f, 0.0f, 0.05f,
-                                    0.05f, 0.0f, 1.0f, 0.0f, -0.05f, 0.05f,
-                                    0.0f, 1.0f, 0.0f}};
+    // x y r g b u v (i.e. position 2 floats, color 3 floats, tex. coord. 2
+    // floats)
+    std::vector<float> vertices = {
+        {0.0f, -0.1f, 0.0f, 1.0f,  0.0f, 0.5f, 0.0f, 0.1f, 0.1f, 0.0f, 1.0f,
+         0.0f, 1.0f,  1.0f, -0.1f, 0.1f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f}};
     MeshTypes type = MeshTypes::TRIANGLE;
     meshes->consume(type, vertices);
     FinalizationData finalizationData;
@@ -202,6 +216,35 @@ void Engine::make_assets() {
     finalizationData.queue = graphicsQueue;
     finalizationData.commandBuffer = mainCommandBuffer;
     meshes->finalize(finalizationData);
+
+    // textures
+    auto currentPath = std::filesystem::current_path(); // this should be root
+    std::string texturesPathStr{currentPath.u8string() + "\\textures"};
+    std::string faceJpgStr {"\\face.jpg"};
+
+    std::string triangleTexturePathStr {texturesPathStr + faceJpgStr};
+    std::unordered_map<MeshTypes, const char *> filenames = {
+        {MeshTypes::TRIANGLE, triangleTexturePathStr.data()}};
+
+    // make a descriptor pool
+    vkInit::DescriptorSetLayoutData bindings;
+    bindings.count = 1;
+    bindings.types.push_back(vk::DescriptorType::eCombinedImageSampler);
+    meshDescriptorPool = vkInit::make_descriptor_pool(
+        device, static_cast<uint32_t>(filenames.size()), bindings, debugMode);
+
+    vkImage::TextureInputBundle textureInfo;
+    textureInfo.commandBuffer = mainCommandBuffer;
+    textureInfo.queue = graphicsQueue;
+    textureInfo.logicalDevice = device;
+    textureInfo.physicalDevice = physicalDevice;
+    textureInfo.layout = meshSetLayout;
+    textureInfo.descriptorPool = meshDescriptorPool;
+
+    for (const auto &[object, fileName] : filenames) {
+        textureInfo.fileName = fileName;
+        meshTypeToTexture[object] = new vkImage::Texture(textureInfo);
+    }
 }
 
 void Engine::prepare_scene(vk::CommandBuffer commandBuffer) {
@@ -276,13 +319,11 @@ void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
 
     prepare_scene(commandBuffer);
 
-    int firstVertex = meshes->offsets.find(MeshTypes::TRIANGLE)->second;
-    int vertexCount = meshes->sizes.find(MeshTypes::TRIANGLE)->second;
     uint32_t startInstance = 0;
     uint32_t instanceCount =
         static_cast<uint32_t>(scene->trianglePositions.size());
-    commandBuffer.draw(vertexCount, instanceCount, firstVertex, startInstance);
-    startInstance += instanceCount;
+    render_objects(commandBuffer, MeshTypes::TRIANGLE, startInstance,
+                   instanceCount);
 
     commandBuffer.endRenderPass();
 
@@ -393,7 +434,16 @@ void Engine::cleanup_swapchain() {
     }
 
     device.destroySwapchainKHR(swapchain);
-    device.destroyDescriptorPool(descriptorPool);
+    device.destroyDescriptorPool(frameDescriptorPool);
+}
+
+void Engine::render_objects(vk::CommandBuffer commandBuffer, MeshTypes meshType,
+                            uint32_t &startInstance, uint32_t instanceCount) {
+    int firstVertex = meshes->offsets.find(meshType)->second;
+    int vertexCount = meshes->sizes.find(meshType)->second;
+    meshTypeToTexture[meshType]->use(commandBuffer, pipelineLayout);
+    commandBuffer.draw(vertexCount, instanceCount, firstVertex, startInstance);
+    startInstance += instanceCount;
 }
 
 Engine::~Engine() {
@@ -408,8 +458,15 @@ Engine::~Engine() {
     device.destroyPipelineLayout(pipelineLayout);
     device.destroyRenderPass(renderPass);
     cleanup_swapchain();
-    device.destroyDescriptorSetLayout(descriptorSetLayout);
+    device.destroyDescriptorSetLayout(frameSetLayout);
     delete meshes;
+
+    for (const auto &[meshType, texture] : meshTypeToTexture) {
+        delete texture;
+    }
+    device.destroyDescriptorSetLayout(meshSetLayout);
+    device.destroyDescriptorPool(meshDescriptorPool);
+
     device.destroy();
     instance.destroySurfaceKHR(surface);
     instance.destroyDebugUtilsMessengerEXT(debugMessenger, nullptr, dldi);

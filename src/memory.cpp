@@ -1,4 +1,5 @@
 #include "memory.h"
+#include "single_time_commands.h"
 
 Buffer vkUtil::createBuffer(BufferInput input) {
     vk::BufferCreateInfo bufferInfo;
@@ -52,10 +53,7 @@ void vkUtil::allocatedBufferMemory(Buffer &buffer, const BufferInput &input) {
 void vkUtil::copyBuffer(Buffer &srcBuffer, Buffer &dstBuffer,
                         vk::DeviceSize size, vk::Queue queue,
                         vk::CommandBuffer commandBuffer) {
-    commandBuffer.reset();
-    vk::CommandBufferBeginInfo beginInfo;
-    beginInfo.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit;
-    commandBuffer.begin(beginInfo);
+    start_job(commandBuffer);
 
     vk::BufferCopy copyRegion;
     copyRegion.srcOffset = 0;
@@ -64,10 +62,5 @@ void vkUtil::copyBuffer(Buffer &srcBuffer, Buffer &dstBuffer,
     commandBuffer.copyBuffer(srcBuffer.vkBuffer, dstBuffer.vkBuffer, 1,
                              &copyRegion);
 
-    commandBuffer.end();
-    vk::SubmitInfo submitInfo;
-    submitInfo.commandBufferCount = 1;
-    submitInfo.pCommandBuffers = &commandBuffer;
-    queue.submit(1, &submitInfo, nullptr);
-    queue.waitIdle();
+    end_job(commandBuffer, queue);
 }

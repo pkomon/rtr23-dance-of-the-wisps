@@ -11,7 +11,7 @@ void VertexMenagerie::consume(MeshTypes type, std::vector<float> vertexData) {
     for (float attribute : vertexData) {
         this->vertexData.push_back(attribute);
     }
-    int vertexCount = static_cast<int>(vertexData.size() / 5);
+    int vertexCount = static_cast<int>(vertexData.size() / 7); // x y r g b u v
 
     offsets.insert(std::make_pair(type, offset));
     sizes.insert(std::make_pair(type, vertexCount));

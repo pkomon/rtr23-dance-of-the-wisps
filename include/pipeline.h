@@ -12,7 +12,7 @@ namespace vkInit {
         std::string fragmentFilePath;
         vk::Extent2D swapchainExtent;
         vk::Format swapchainImageFormat;
-        vk::DescriptorSetLayout descriptorSetLayout;
+        std::vector<vk::DescriptorSetLayout> descriptorSetLayouts;
     };
 
     struct GraphicsPipelineOutBundle {
@@ -21,14 +21,15 @@ namespace vkInit {
         vk::Pipeline pipeline;
     };
 
-    vk::PipelineLayout make_pipeline_layout(vk::Device device,
-                                            vk::DescriptorSetLayout layout,
-                                            bool debug) {
+    vk::PipelineLayout make_pipeline_layout(
+        vk::Device device,
+        std::vector<vk::DescriptorSetLayout> descriptorSetLayouts, bool debug) {
         vk::PipelineLayoutCreateInfo layoutInfo;
         layoutInfo.flags = vk::PipelineLayoutCreateFlags();
 
-        layoutInfo.setLayoutCount = 1;
-        layoutInfo.pSetLayouts = &layout;
+        layoutInfo.setLayoutCount =
+            static_cast<uint32_t>(descriptorSetLayouts.size());
+        layoutInfo.pSetLayouts = descriptorSetLayouts.data();
 
         layoutInfo.pushConstantRangeCount = 0;
 
@@ -97,13 +98,14 @@ namespace vkInit {
         // what are the buffers and attributes
         vk::VertexInputBindingDescription bindingDesc =
             vkMesh::getVertexInputBindingDescription();
-        std::array<vk::VertexInputAttributeDescription, 2> attribDescs =
+        std::vector<vk::VertexInputAttributeDescription> attribDescs =
             vkMesh::getVertexInputAttributeDescription();
         vk::PipelineVertexInputStateCreateInfo vertexInputInfo = {};
         vertexInputInfo.flags = vk::PipelineVertexInputStateCreateFlags();
         vertexInputInfo.vertexBindingDescriptionCount = 1;
         vertexInputInfo.pVertexBindingDescriptions = &bindingDesc;
-        vertexInputInfo.vertexAttributeDescriptionCount = 2;
+        vertexInputInfo.vertexAttributeDescriptionCount =
+            static_cast<uint32_t>(attribDescs.size());
         vertexInputInfo.pVertexAttributeDescriptions = attribDescs.data();
         pipelineInfo.pVertexInputState = &vertexInputInfo;
 
@@ -206,7 +208,7 @@ namespace vkInit {
             std::cout << "Create Pipeline Layout." << std::endl;
         }
         vk::PipelineLayout layout = make_pipeline_layout(
-            specification.device, specification.descriptorSetLayout, debug);
+            specification.device, specification.descriptorSetLayouts, debug);
         pipelineInfo.layout = layout;
 
         // Render pass

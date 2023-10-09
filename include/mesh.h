@@ -7,15 +7,21 @@ namespace vkMesh {
     vk::VertexInputBindingDescription getVertexInputBindingDescription() {
         vk::VertexInputBindingDescription bindingDesc;
         bindingDesc.binding = 0;
-        bindingDesc.stride = 5 * sizeof(float); // x y r g b
+        bindingDesc.stride = 7 * sizeof(float); // x y r g b u v
         bindingDesc.inputRate = vk::VertexInputRate::eVertex;
 
         return bindingDesc;
     }
 
-    std::array<vk::VertexInputAttributeDescription, 2>
+    std::vector<vk::VertexInputAttributeDescription>
     getVertexInputAttributeDescription() {
-        std::array<vk::VertexInputAttributeDescription, 2> attributes;
+        std::vector<vk::VertexInputAttributeDescription> attributes;
+
+        
+        vk::VertexInputAttributeDescription dummyDesc;
+        attributes.push_back(dummyDesc);
+        attributes.push_back(dummyDesc);
+        attributes.push_back(dummyDesc);
 
         // Position
         attributes[0].binding = 0;
@@ -29,6 +35,12 @@ namespace vkMesh {
         attributes[1].format = vk::Format::eR32G32B32Sfloat;
         // remember: first two floats are for position
         attributes[1].offset = 2 * sizeof(float);
+
+        // TextureCoord
+        attributes[2].binding = 0;
+        attributes[2].location = 2;
+        attributes[2].format = vk::Format::eR32G32Sfloat;
+        attributes[2].offset = 5 * sizeof(float);
 
         return attributes;
     }
