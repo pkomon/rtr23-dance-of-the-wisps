@@ -15,15 +15,18 @@ public:
     VertexMenagerie();
     ~VertexMenagerie();
 
-    void consume(MeshTypes type, std::vector<float> vertexData);
+    void consume(MeshTypes type, std::vector<float> vertexData,
+                 std::vector<uint32_t> indexData);
     void finalize(FinalizationData finalizationData);
 
     Buffer vertexBuffer;
-    std::unordered_map<MeshTypes, int> offsets;
-    std::unordered_map<MeshTypes, int> sizes;
+    Buffer indexBuffer;
+    std::unordered_map<MeshTypes, int> firstIndices;
+    std::unordered_map<MeshTypes, int> indexCounts;
 
 private:
-    int offset;
+    int indexOffset;
     vk::Device logicalDevice;
     std::vector<float> vertexData;
+    std::vector<uint32_t> indexData;
 };

@@ -205,11 +205,14 @@ void Engine::make_assets() {
 
     // x y r g b u v (i.e. position 2 floats, color 3 floats, tex. coord. 2
     // floats)
-    std::vector<float> vertices = {
-        {0.0f, -0.1f, 0.0f, 1.0f,  0.0f, 0.5f, 0.0f, 0.1f, 0.1f, 0.0f, 1.0f,
-         0.0f, 1.0f,  1.0f, -0.1f, 0.1f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f}};
+    std::vector<float> vertices = {{
+        0.0f,  -0.1f, 0.0f, 1.0f, 0.0f, 0.5f, 0.0f, // 0
+        0.1f,  0.1f,  0.0f, 1.0f, 0.0f, 1.0f, 1.0f, // 1
+        -0.1f, 0.1f,  0.0f, 1.0f, 0.0f, 0.0f, 1.0f  // 2
+    }};
+    std::vector<uint32_t> indices = {{0, 1, 2}};
     MeshTypes type = MeshTypes::TRIANGLE;
-    meshes->consume(type, vertices);
+    meshes->consume(type, vertices, indices);
     FinalizationData finalizationData;
     finalizationData.logicalDevice = device;
     finalizationData.physicalDevice = physicalDevice;
@@ -220,9 +223,9 @@ void Engine::make_assets() {
     // textures
     auto currentPath = std::filesystem::current_path(); // this should be root
     std::string texturesPathStr{currentPath.u8string() + "\\textures"};
-    std::string faceJpgStr {"\\face.jpg"};
+    std::string faceJpgStr{"\\face.jpg"};
 
-    std::string triangleTexturePathStr {texturesPathStr + faceJpgStr};
+    std::string triangleTexturePathStr{texturesPathStr + faceJpgStr};
     std::unordered_map<MeshTypes, const char *> filenames = {
         {MeshTypes::TRIANGLE, triangleTexturePathStr.data()}};
 
@@ -251,6 +254,8 @@ void Engine::prepare_scene(vk::CommandBuffer commandBuffer) {
     vk::Buffer vertexBuffers[] = {meshes->vertexBuffer.vkBuffer};
     vk::DeviceSize offsets[] = {0};
     commandBuffer.bindVertexBuffers(0, 1, vertexBuffers, offsets);
+    commandBuffer.bindIndexBuffer(meshes->indexBuffer.vkBuffer, 0,
+                                  vk::IndexType::eUint32);
 }
 
 void Engine::prepare_frame(uint32_t imageIdx, Scene *scene) {
@@ -439,10 +444,11 @@ void Engine::cleanup_swapchain() {
 
 void Engine::render_objects(vk::CommandBuffer commandBuffer, MeshTypes meshType,
                             uint32_t &startInstance, uint32_t instanceCount) {
-    int firstVertex = meshes->offsets.find(meshType)->second;
-    int vertexCount = meshes->sizes.find(meshType)->second;
+    int indexCount = meshes->indexCounts.find(meshType)->second;
+    int firstIndex = meshes->firstIndices.find(meshType)->second;
     meshTypeToTexture[meshType]->use(commandBuffer, pipelineLayout);
-    commandBuffer.draw(vertexCount, instanceCount, firstVertex, startInstance);
+    commandBuffer.drawIndexed(indexCount, instanceCount, firstIndex, 0,
+                              startInstance);
     startInstance += instanceCount;
 }
 
