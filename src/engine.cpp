@@ -66,6 +66,15 @@ void Engine::make_swapchain() {
     swapchainFormat = bundle.format;
     swapchainExtent = bundle.extent;
     maxFramesInFlight = static_cast<int>(swapchainFrames.size());
+
+    for (vkUtil::SwapChainFrame &frame : swapchainFrames) {
+        frame.logicalDevice = device;
+        frame.physicalDevice = physicalDevice;
+        frame.width = swapchainExtent.width;
+        frame.height = swapchainExtent.height;
+
+        frame.make_depth_resources();
+    }
 }
 
 void Engine::recreate_swapchain() {
@@ -143,6 +152,7 @@ void Engine::make_pipeline() {
     specification.fragmentFilePath = fragmentFilePath;
     specification.swapchainExtent = swapchainExtent;
     specification.swapchainImageFormat = swapchainFormat;
+    specification.depthFormat = swapchainFrames[0].depthFormat;
     specification.descriptorSetLayouts = {frameSetLayout, meshSetLayout};
 
     vkInit::GraphicsPipelineOutBundle output =
@@ -175,7 +185,7 @@ void Engine::make_frame_resources() {
         frame.imageAvailable = vkInit::make_semaphore(device, debugMode);
         frame.renderFinished = vkInit::make_semaphore(device, debugMode);
 
-        frame.make_descriptor_resources(device, physicalDevice);
+        frame.make_descriptor_resources();
         frame.descriptorSet = vkInit::allocate_descriptor_set(
             device, frameDescriptorPool, frameSetLayout);
     }
@@ -207,8 +217,8 @@ void Engine::make_assets() {
     // floats)
     std::vector<float> vertices = {{
         0.0f,  -0.1f, 0.0f, 1.0f, 0.0f, 0.5f, 0.0f, // 0
-        0.1f,  0.1f,  0.0f, 1.0f, 0.0f, 1.0f, 1.0f, // 1
-        -0.1f, 0.1f,  0.0f, 1.0f, 0.0f, 0.0f, 1.0f  // 2
+        0.1f,  0.1f,  1.0f, 0.0f, 0.0f, 1.0f, 1.0f, // 1
+        -0.1f, 0.1f,  0.0f, 0.0f, 1.0f, 0.0f, 1.0f  // 2
     }};
     std::vector<uint32_t> indices = {{0, 1, 2}};
     MeshTypes type = MeshTypes::TRIANGLE;
@@ -289,7 +299,7 @@ void Engine::prepare_frame(uint32_t imageIdx, Scene *scene) {
     memcpy(frame.modelBufferWriteLocation, frame.modelTransforms.data(),
            i * sizeof(glm::mat4));
 
-    frame.write_descriptor_set(device);
+    frame.write_descriptor_set();
 }
 
 void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
@@ -311,9 +321,13 @@ void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
     renderPassInfo.renderArea.offset.x = 0;
     renderPassInfo.renderArea.offset.y = 0;
     renderPassInfo.renderArea.extent = swapchainExtent;
-    vk::ClearValue clearColor = {std::array<float, 4>{1.0f, 0.5f, 0.25f, 1.0f}};
-    renderPassInfo.clearValueCount = 1;
-    renderPassInfo.pClearValues = &clearColor;
+
+    vk::ClearValue clearColor = {std::array<float, 4>{0.0f, 0.0f, 0.0f, 1.0f}};
+    vk::ClearValue clearDepth;
+    clearDepth.depthStencil = vk::ClearDepthStencilValue({1.0f, 0});
+    std::vector<vk::ClearValue> clearValues = {{clearColor, clearDepth}};
+    renderPassInfo.clearValueCount = clearValues.size();
+    renderPassInfo.pClearValues = clearValues.data();
 
     commandBuffer.beginRenderPass(&renderPassInfo,
                                   vk::SubpassContents::eInline);
@@ -424,18 +438,8 @@ void Engine::render(Scene *scene) {
 }
 
 void Engine::cleanup_swapchain() {
-    for (vkUtil::SwapChainFrame frame : swapchainFrames) {
-        device.destroyImageView(frame.imageView);
-        device.destroyFramebuffer(frame.frameBuffer);
-        device.destroyFence(frame.inFlight);
-        device.destroySemaphore(frame.imageAvailable);
-        device.destroySemaphore(frame.renderFinished);
-        device.unmapMemory(frame.cameraDataBuffer.bufferMemory);
-        device.freeMemory(frame.cameraDataBuffer.bufferMemory);
-        device.destroyBuffer(frame.cameraDataBuffer.vkBuffer);
-        device.unmapMemory(frame.modelBuffer.bufferMemory);
-        device.freeMemory(frame.modelBuffer.bufferMemory);
-        device.destroyBuffer(frame.modelBuffer.vkBuffer);
+    for (vkUtil::SwapChainFrame &frame : swapchainFrames) {
+        frame.destroy();
     }
 
     device.destroySwapchainKHR(swapchain);

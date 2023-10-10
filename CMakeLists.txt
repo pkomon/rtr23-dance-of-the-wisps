@@ -88,6 +88,7 @@ add_executable(
 	src/vertex_menagerie.cpp
 	src/image.cpp
 	src/single_time_commands.cpp
+	src/frame.cpp
 )
 
 include_directories(ext/stb)

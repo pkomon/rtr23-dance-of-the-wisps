@@ -21,6 +21,7 @@ vkImage::Texture::Texture(TextureInputBundle inputBundle) {
     imgInput.physicalDevice = physicalDevice;
     imgInput.height = height;
     imgInput.width = width;
+    imgInput.format = vk::Format::eR8G8B8A8Unorm;
     imgInput.tiling = vk::ImageTiling::eOptimal;
     imgInput.usage =
         vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled;
@@ -97,7 +98,8 @@ void vkImage::Texture::populate() {
 
 void vkImage::Texture::make_view() {
     imageView =
-        make_image_view(logicalDevice, image, vk::Format::eR8G8B8A8Unorm);
+        make_image_view(logicalDevice, image, vk::Format::eR8G8B8A8Unorm,
+                        vk::ImageAspectFlagBits::eColor);
 }
 
 void vkImage::Texture::make_sampler() {
@@ -154,7 +156,7 @@ vk::Image vkImage::make_image(ImageInputBundle input) {
     imageInfo.extent = vk::Extent3D(input.width, input.height, 1);
     imageInfo.mipLevels = 1;
     imageInfo.arrayLayers = 1;
-    imageInfo.format = vk::Format::eR8G8B8A8Unorm;
+    imageInfo.format = input.format;
     imageInfo.tiling = input.tiling;
     imageInfo.initialLayout = vk::ImageLayout::eUndefined;
     imageInfo.usage = input.usage;
@@ -259,7 +261,8 @@ void vkImage::copy_buffer_to_image(BufferImageCopyJob job) {
 }
 
 vk::ImageView vkImage::make_image_view(vk::Device logicalDevice,
-                                       vk::Image image, vk::Format format) {
+                                       vk::Image image, vk::Format format,
+                                       vk::ImageAspectFlags aspectFlags) {
     vk::ImageViewCreateInfo createInfo = {};
     createInfo.image = image;
     createInfo.viewType = vk::ImageViewType::e2D;
@@ -267,7 +270,7 @@ vk::ImageView vkImage::make_image_view(vk::Device logicalDevice,
     createInfo.components.g = vk::ComponentSwizzle::eIdentity;
     createInfo.components.b = vk::ComponentSwizzle::eIdentity;
     createInfo.components.a = vk::ComponentSwizzle::eIdentity;
-    createInfo.subresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
+    createInfo.subresourceRange.aspectMask = aspectFlags;
     createInfo.subresourceRange.baseMipLevel = 0;
     createInfo.subresourceRange.levelCount = 1;
     createInfo.subresourceRange.baseArrayLayer = 0;
@@ -275,4 +278,28 @@ vk::ImageView vkImage::make_image_view(vk::Device logicalDevice,
     createInfo.format = format;
 
     return logicalDevice.createImageView(createInfo);
+}
+
+vk::Format
+vkImage::find_supported_format(vk::PhysicalDevice physicalDevice,
+                               const std::vector<vk::Format> &candidates,
+                               vk::ImageTiling tiling,
+                               vk::FormatFeatureFlags features) {
+    for (const vk::Format &format : candidates) {
+        vk::FormatProperties props = physicalDevice.getFormatProperties(format);
+
+        if (tiling == vk::ImageTiling::eLinear &&
+            (props.linearTilingFeatures & features) == features) {
+            return format;
+        }
+
+        if (tiling == vk::ImageTiling::eOptimal &&
+            (props.optimalTilingFeatures & features) == features) {
+            return format;
+        }
+
+        throw std::runtime_error("Unable to find suitable format");
+    }
+
+    throw std::runtime_error("Unable to find suitable format");
 }

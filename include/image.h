@@ -22,6 +22,7 @@ namespace vkImage {
         vk::ImageTiling tiling;
         vk::ImageUsageFlags usage;
         vk::MemoryPropertyFlags memoryProperties;
+        vk::Format format;
     };
 
     struct ImageLayoutTransitionJob {
@@ -85,6 +86,11 @@ namespace vkImage {
     void copy_buffer_to_image(BufferImageCopyJob job);
 
     vk::ImageView make_image_view(vk::Device logicalDevice, vk::Image image,
-                                  vk::Format format);
+                                  vk::Format format,
+                                  vk::ImageAspectFlags aspectFlags);
 
+    vk::Format find_supported_format(vk::PhysicalDevice physicalDevice,
+                                     const std::vector<vk::Format> &candidates,
+                                     vk::ImageTiling tiling,
+                                     vk::FormatFeatureFlags features);
 }
