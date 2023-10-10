@@ -89,6 +89,8 @@ add_executable(
 	src/image.cpp
 	src/single_time_commands.cpp
 	src/frame.cpp
+	src/config.cpp
+	src/obj_mesh.cpp
 )
 
 include_directories(ext/stb)
@@ -103,5 +105,5 @@ target_link_libraries(${PROJECT_NAME} glm::glm)
 target_link_libraries(${PROJECT_NAME} ${VULKAN_LIB_LIST})
 
 # Define C++ version to be used for building the project
-set_property(TARGET ${PROJECT_NAME} PROPERTY CXX_STANDARD 17)
+set_property(TARGET ${PROJECT_NAME} PROPERTY CXX_STANDARD 20)
 set_property(TARGET ${PROJECT_NAME} PROPERTY CXX_STANDARD_REQUIRED ON)

@@ -12,7 +12,7 @@ VertexMenagerie::~VertexMenagerie() {
 void VertexMenagerie::consume(MeshTypes type, std::vector<float> vertexData,
                               std::vector<uint32_t> indexData) {
 
-    int vertexCount = static_cast<int>(vertexData.size() / 7); // x y r g b u v
+    int vertexCount = static_cast<int>(vertexData.size() / 8); // x y z r g b u v
     int indexCount = static_cast<int>(indexData.size());
     int lastIndex = static_cast<int>(this->indexData.size());
 
@@ -88,4 +88,6 @@ void VertexMenagerie::finalize(FinalizationData finalizationData) {
     // destroy staging buffer
     logicalDevice.destroyBuffer(stagingBuffer.vkBuffer);
     logicalDevice.freeMemory(stagingBuffer.bufferMemory);
+
+    vertexData.clear();
 }

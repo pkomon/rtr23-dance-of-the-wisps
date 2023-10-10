@@ -5,6 +5,7 @@
 #include "framebuffer.h"
 #include "instance.h"
 #include "logging.h"
+#include "obj_mesh.h"
 #include "pipeline.h"
 #include "swapchain.h"
 #include "sync.h"
@@ -134,7 +135,8 @@ void Engine::make_descriptor_set_layouts() {
 void Engine::make_pipeline() {
     // NOTE: this is ugly, but ok for now
     auto currentPath = std::filesystem::current_path(); // this should be root
-    std::string shadersPathStr{currentPath.u8string() + "\\src\\shaders"};
+    std::string shadersPathStr{currentPath.string() +
+                               std::string("\\src\\shaders")};
     if (!std::filesystem::is_directory(
             std::filesystem::status(shadersPathStr))) {
         std::string msg = "Please run the application from the project root,";
@@ -213,16 +215,25 @@ void Engine::finalize_setup() {
 void Engine::make_assets() {
     meshes = new VertexMenagerie();
 
-    // x y r g b u v (i.e. position 2 floats, color 3 floats, tex. coord. 2
-    // floats)
-    std::vector<float> vertices = {{
-        0.0f,  -0.1f, 0.0f, 1.0f, 0.0f, 0.5f, 0.0f, // 0
-        0.1f,  0.1f,  1.0f, 0.0f, 0.0f, 1.0f, 1.0f, // 1
-        -0.1f, 0.1f,  0.0f, 0.0f, 1.0f, 0.0f, 1.0f  // 2
-    }};
-    std::vector<uint32_t> indices = {{0, 1, 2}};
-    MeshTypes type = MeshTypes::TRIANGLE;
-    meshes->consume(type, vertices, indices);
+    const auto rootPath =
+        std::filesystem::current_path(); // this should be root
+    std::string modelsPathStr{rootPath.string() + std::string("\\models")};
+
+    std::unordered_map<MeshTypes, std::vector<std::string>> modelFileNames = {
+        {MeshTypes::GROUND,
+         {modelsPathStr + "\\ground.obj", modelsPathStr + "\\ground.mtl"}},
+        {MeshTypes::GIRL,
+         {modelsPathStr + "\\girl.obj", modelsPathStr + "\\girl.mtl"}},
+        {MeshTypes::SKULL,
+         {modelsPathStr + "\\skull.obj", modelsPathStr + "\\skull.mtl"}},
+    };
+
+    for (std::pair<MeshTypes, std::vector<std::string>> pair : modelFileNames) {
+        vkMesh::ObjMesh model(pair.second[0].data(), pair.second[1].data(),
+                              glm::mat4(1.0f));
+        meshes->consume(pair.first, model.vertices, model.indices);
+    }
+
     FinalizationData finalizationData;
     finalizationData.logicalDevice = device;
     finalizationData.physicalDevice = physicalDevice;
@@ -231,13 +242,15 @@ void Engine::make_assets() {
     meshes->finalize(finalizationData);
 
     // textures
-    auto currentPath = std::filesystem::current_path(); // this should be root
-    std::string texturesPathStr{currentPath.u8string() + "\\textures"};
-    std::string faceJpgStr{"\\face.jpg"};
+    std::string texturesPathStr{rootPath.string() + std::string("\\textures")};
+    std::string groundPathStr{texturesPathStr + std::string("\\ground.jpg")};
+    std::string nonePathStr{texturesPathStr + std::string("\\none.png")};
+    std::string skullPathStr{texturesPathStr + std::string("\\skull.png")};
 
-    std::string triangleTexturePathStr{texturesPathStr + faceJpgStr};
     std::unordered_map<MeshTypes, const char *> filenames = {
-        {MeshTypes::TRIANGLE, triangleTexturePathStr.data()}};
+        {MeshTypes::GROUND, groundPathStr.data()},
+        {MeshTypes::GIRL, nonePathStr.data()},
+        {MeshTypes::SKULL, skullPathStr.data()}};
 
     // make a descriptor pool
     vkInit::DescriptorSetLayoutData bindings;
@@ -272,16 +285,16 @@ void Engine::prepare_frame(uint32_t imageIdx, Scene *scene) {
     vkUtil::SwapChainFrame &frame = swapchainFrames[imageIdx];
 
     // camera related preperation
-    glm::vec3 eye = {1.0f, 0.0f, -1.0f};
-    glm::vec3 center = {0.0f, 0.0f, 0.0f};
-    glm::vec3 up = {0.0f, 0.0f, -1.0f};
+    glm::vec3 eye = {0.0f, 0.0f, 1.0f};
+    glm::vec3 center = {1.0f, 0.0f, 1.0f};
+    glm::vec3 up = {0.0f, 0.0f, 1.0f};
     glm::mat4 view = glm::lookAt(eye, center, up);
 
     glm::mat4 projection =
         glm::perspective(glm::radians(45.0f),
                          static_cast<float>(swapchainExtent.width) /
                              static_cast<float>(swapchainExtent.height),
-                         0.1f, 10.0f);
+                         0.1f, 100.0f);
     projection[1][1] *= -1; // difference between openGL vs vulkan coord. sys.
 
     frame.cameraData.view = view;
@@ -293,8 +306,12 @@ void Engine::prepare_frame(uint32_t imageIdx, Scene *scene) {
 
     // model transform related preperation
     size_t i = 0;
-    for (glm::vec3 &position : scene->trianglePositions) {
-        frame.modelTransforms[i++] = glm::translate(glm::mat4(1.0f), position);
+    for (std::pair<MeshTypes, std::vector<glm::vec3>> pair :
+         scene->meshTypeToPositions) {
+        for (glm::vec3 &position : pair.second) {
+            frame.modelTransforms[i++] =
+                glm::translate(glm::mat4(1.0f), position);
+        }
     }
     memcpy(frame.modelBufferWriteLocation, frame.modelTransforms.data(),
            i * sizeof(glm::mat4));
@@ -339,10 +356,11 @@ void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
     prepare_scene(commandBuffer);
 
     uint32_t startInstance = 0;
-    uint32_t instanceCount =
-        static_cast<uint32_t>(scene->trianglePositions.size());
-    render_objects(commandBuffer, MeshTypes::TRIANGLE, startInstance,
-                   instanceCount);
+    for (std::pair<MeshTypes, std::vector<glm::vec3>> pair :
+         scene->meshTypeToPositions) {
+        render_objects(commandBuffer, pair.first, startInstance,
+                       pair.second.size());
+    }
 
     commandBuffer.endRenderPass();
 

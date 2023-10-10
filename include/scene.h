@@ -6,5 +6,5 @@ class Scene {
 public:
     Scene();
 
-    std::vector<glm::vec3> trianglePositions;
+    std::unordered_map<MeshTypes, std::vector<glm::vec3>> meshTypeToPositions;
 };

@@ -9,9 +9,11 @@
 #include <optional>
 #include <filesystem>
 #include <fstream>
+#include <unordered_map>
+
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
-#include <unordered_map>
+#define GLM_FORCE_DEPTH_ZERO_TO_ONE
 
 struct BufferInput {
     size_t size;
@@ -29,7 +31,13 @@ struct Buffer {
 /**
  * @brief Supported Mesh types. See also VertexMenagerie to see how mesh data is
  * passed to vertex buffers.
+ * TODO: This will be refactored accordingly. This hard coding is ridicolous.
+ * Done for the sake of tutorial.
  */
 enum class MeshTypes {
-    TRIANGLE
+    GROUND,
+    GIRL,
+    SKULL
 };
+
+std::vector<std::string> split(std::string line, std::string delimiter);

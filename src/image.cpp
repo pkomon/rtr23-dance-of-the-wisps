@@ -52,7 +52,7 @@ vkImage::Texture::~Texture() {
 void vkImage::Texture::load() {
     pixels = stbi_load(fileName, &width, &height, &channels, STBI_rgb_alpha);
     if (!pixels) {
-        std::cerr << "Failed to load: " << fileName << std::endl;
+        std::cerr << "Failed to load: " << std::string(fileName) << std::endl;
     }
 }
 
