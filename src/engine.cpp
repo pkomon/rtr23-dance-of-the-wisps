@@ -1,14 +1,15 @@
 #include "engine.h"
-#include "commands.h"
-#include "descriptor.h"
-#include "device.h"
-#include "framebuffer.h"
 #include "instance.h"
-#include "logging.h"
-#include "obj_mesh.h"
-#include "pipeline.h"
+#include "device.h"
 #include "swapchain.h"
+#include "pipeline.h"
+#include "framebuffer.h"
+#include "commands.h"
 #include "sync.h"
+#include "descriptor.h"
+#include "mesh.h"
+#include "obj_mesh.h"
+#include "logging.h"
 
 Engine::Engine(int width, int height, GLFWwindow *window, bool debugMode) {
     this->width = width;
@@ -148,17 +149,19 @@ void Engine::make_pipeline() {
     std::string vertexFilePath = shadersPathStr + "\\vertex.spv";
     std::string fragmentFilePath = shadersPathStr + "\\fragment.spv";
 
-    vkInit::GraphicsPipelineInBundle specification = {};
-    specification.device = device;
-    specification.vertexFilePath = vertexFilePath;
-    specification.fragmentFilePath = fragmentFilePath;
-    specification.swapchainExtent = swapchainExtent;
-    specification.swapchainImageFormat = swapchainFormat;
-    specification.depthFormat = swapchainFrames[0].depthFormat;
-    specification.descriptorSetLayouts = {frameSetLayout, meshSetLayout};
+    vkInit::PipelineBuilder pipelineBuilder(device);
+    pipelineBuilder.specify_vertex_format(
+        vkMesh::getVertexInputBindingDescription(),
+        vkMesh::getVertexInputAttributeDescription());
+    pipelineBuilder.specify_vertex_shader(vertexFilePath.data());
+    pipelineBuilder.specify_fragment_shader(fragmentFilePath.data());
+    pipelineBuilder.specify_swapchain_extent(swapchainExtent);
+    pipelineBuilder.specify_depth_attachment(swapchainFrames[0].depthFormat, 1);
+    pipelineBuilder.add_descriptor_set_layout(frameSetLayout);
+    pipelineBuilder.add_descriptor_set_layout(meshSetLayout);
+    pipelineBuilder.add_color_attachment(swapchainFormat, 0);
+    vkInit::GraphicsPipelineOutBundle output = pipelineBuilder.build();
 
-    vkInit::GraphicsPipelineOutBundle output =
-        vkInit::make_graphics_pipeline(specification, debugMode);
     pipelineLayout = output.layout;
     renderPass = output.renderPass;
     pipeline = output.pipeline;
@@ -494,13 +497,14 @@ Engine::~Engine() {
     device.destroyRenderPass(renderPass);
     cleanup_swapchain();
     device.destroyDescriptorSetLayout(frameSetLayout);
+    device.destroyDescriptorSetLayout(meshSetLayout);
+    device.destroyDescriptorPool(meshDescriptorPool);
+
     delete meshes;
 
     for (const auto &[meshType, texture] : meshTypeToTexture) {
         delete texture;
     }
-    device.destroyDescriptorSetLayout(meshSetLayout);
-    device.destroyDescriptorPool(meshDescriptorPool);
 
     device.destroy();
     instance.destroySurfaceKHR(surface);

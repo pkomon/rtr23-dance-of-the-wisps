@@ -90,9 +90,6 @@ void vkUtil::SwapChainFrame::write_descriptor_set() {
 }
 
 void vkUtil::SwapChainFrame::destroy() {
-    logicalDevice.destroyImage(depthBuffer);
-    logicalDevice.freeMemory(depthBufferMemory);
-    logicalDevice.destroyImageView(depthBufferView);
 
     logicalDevice.destroyImageView(imageView);
     logicalDevice.destroyFramebuffer(frameBuffer);
@@ -107,4 +104,8 @@ void vkUtil::SwapChainFrame::destroy() {
     logicalDevice.unmapMemory(modelBuffer.bufferMemory);
     logicalDevice.freeMemory(modelBuffer.bufferMemory);
     logicalDevice.destroyBuffer(modelBuffer.vkBuffer);
+
+    logicalDevice.destroyImage(depthBuffer);
+    logicalDevice.freeMemory(depthBufferMemory);
+    logicalDevice.destroyImageView(depthBufferView);
 }

@@ -91,6 +91,8 @@ add_executable(
 	src/frame.cpp
 	src/config.cpp
 	src/obj_mesh.cpp
+	src/pipeline.cpp
+	src/shaders.cpp
 )
 
 include_directories(ext/stb)
