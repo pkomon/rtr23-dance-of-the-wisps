@@ -228,9 +228,16 @@ void Engine::make_assets() {
          {modelsPathStr + "\\skull.obj", modelsPathStr + "\\skull.mtl"}},
     };
 
+    std::unordered_map<MeshTypes, glm::mat4> preTransforms = {
+        {MeshTypes::GROUND, glm::mat4(1.0f)},
+        {MeshTypes::GIRL, glm::rotate(glm::mat4(1.0f), glm::radians(180.0f),
+                                      glm::vec3(0.0f, 0.0f, 1.0f))},
+        {MeshTypes::SKULL, glm::mat4(1.0f)},
+    };
+
     for (std::pair<MeshTypes, std::vector<std::string>> pair : modelFileNames) {
         vkMesh::ObjMesh model(pair.second[0].data(), pair.second[1].data(),
-                              glm::mat4(1.0f));
+                              preTransforms[pair.first]);
         meshes->consume(pair.first, model.vertices, model.indices);
     }
 

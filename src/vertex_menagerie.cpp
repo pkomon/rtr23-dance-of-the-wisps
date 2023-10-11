@@ -12,7 +12,8 @@ VertexMenagerie::~VertexMenagerie() {
 void VertexMenagerie::consume(MeshTypes type, std::vector<float> vertexData,
                               std::vector<uint32_t> indexData) {
 
-    int vertexCount = static_cast<int>(vertexData.size() / 8); // x y z r g b u v
+    int vertexCount =
+        static_cast<int>(vertexData.size() / 11); // x y z r g b u v nx ny nz
     int indexCount = static_cast<int>(indexData.size());
     int lastIndex = static_cast<int>(this->indexData.size());
 

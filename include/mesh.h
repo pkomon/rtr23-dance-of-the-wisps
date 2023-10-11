@@ -7,7 +7,7 @@ namespace vkMesh {
     vk::VertexInputBindingDescription getVertexInputBindingDescription() {
         vk::VertexInputBindingDescription bindingDesc;
         bindingDesc.binding = 0;
-        bindingDesc.stride = 8 * sizeof(float); // x y z r g b u v
+        bindingDesc.stride = 11 * sizeof(float); // x y z r g b u v nx ny nz
         bindingDesc.inputRate = vk::VertexInputRate::eVertex;
 
         return bindingDesc;
@@ -19,6 +19,7 @@ namespace vkMesh {
 
         
         vk::VertexInputAttributeDescription dummyDesc;
+        attributes.push_back(dummyDesc);
         attributes.push_back(dummyDesc);
         attributes.push_back(dummyDesc);
         attributes.push_back(dummyDesc);
@@ -41,6 +42,12 @@ namespace vkMesh {
         attributes[2].location = 2;
         attributes[2].format = vk::Format::eR32G32Sfloat;
         attributes[2].offset = 6 * sizeof(float);
+
+        // Normals
+        attributes[3].binding = 0;
+        attributes[3].location = 3;
+        attributes[3].format = vk::Format::eR32G32B32Sfloat;
+        attributes[3].offset = 8 * sizeof(float);
 
         return attributes;
     }
