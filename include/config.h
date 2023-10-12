@@ -40,4 +40,9 @@ enum class MeshTypes {
     SKULL
 };
 
+enum class PipelineTypes {
+    SKY,
+    STANDARD,
+};
+
 std::vector<std::string> split(std::string line, std::string delimiter);

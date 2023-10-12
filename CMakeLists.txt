@@ -93,6 +93,8 @@ add_executable(
 	src/obj_mesh.cpp
 	src/pipeline.cpp
 	src/shaders.cpp
+	src/texture.cpp
+	src/cubemap.cpp
 )
 
 include_directories(ext/stb)

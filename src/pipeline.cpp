@@ -55,12 +55,18 @@ void vkInit::PipelineBuilder::specify_vertex_format(
         this->attributeDescriptions.data();
 }
 
+void vkInit::PipelineBuilder::specify_overwrite(bool overwrite) {
+    this->overwrite = overwrite;
+}
+
 void vkInit::PipelineBuilder::reset_shader_modules() {
     if (vertexShader) {
         device.destroyShaderModule(vertexShader);
+        vertexShader = nullptr;
     }
     if (fragmentShader) {
         device.destroyShaderModule(fragmentShader);
+        fragmentShader = nullptr;
     }
     shaderStages.clear();
 }
@@ -69,6 +75,7 @@ void vkInit::PipelineBuilder::specify_vertex_shader(const char *filename) {
 
     if (vertexShader) {
         device.destroyShaderModule(vertexShader);
+        vertexShader = nullptr;
     }
 
     std::cout << "Create vertex shader module" << std::endl;
@@ -82,6 +89,7 @@ void vkInit::PipelineBuilder::specify_fragment_shader(const char *filename) {
 
     if (fragmentShader) {
         device.destroyShaderModule(fragmentShader);
+        fragmentShader = nullptr;
     }
 
     std::cout << "Create fragment shader module" << std::endl;
@@ -122,7 +130,9 @@ void vkInit::PipelineBuilder::specify_depth_attachment(
     attachmentDescriptions.insert(
         {attachment_index,
          make_renderpass_attachment(
-             depthFormat, vk::ImageLayout::eDepthStencilAttachmentOptimal)});
+             depthFormat, vk::ImageLayout::eUndefined,
+             vk::ImageLayout::eDepthStencilAttachmentOptimal,
+             vk::AttachmentLoadOp::eClear, vk::AttachmentStoreOp::eDontCare)});
     attachmentReferences.insert(
         {attachment_index,
          make_attachment_reference(
@@ -133,9 +143,22 @@ void vkInit::PipelineBuilder::specify_depth_attachment(
 void vkInit::PipelineBuilder::add_color_attachment(const vk::Format &format,
                                                    uint32_t attachment_index) {
 
+    vk::AttachmentLoadOp loadOp = vk::AttachmentLoadOp::eDontCare;
+    if (overwrite) {
+        loadOp = vk::AttachmentLoadOp::eLoad;
+    }
+    vk::AttachmentStoreOp storeOp = vk::AttachmentStoreOp::eStore;
+
+    vk::ImageLayout initLayout = vk::ImageLayout::eUndefined;
+    if (overwrite) {
+        initLayout = vk::ImageLayout::ePresentSrcKHR;
+    }
+    vk::ImageLayout finalLayout = vk::ImageLayout::ePresentSrcKHR;
+
     attachmentDescriptions.insert(
         {attachment_index,
-         make_renderpass_attachment(format, vk::ImageLayout::ePresentSrcKHR)});
+         make_renderpass_attachment(format, initLayout, finalLayout, loadOp,
+                                    storeOp)});
     attachmentReferences.insert(
         {attachment_index,
          make_attachment_reference(attachment_index,
@@ -143,17 +166,19 @@ void vkInit::PipelineBuilder::add_color_attachment(const vk::Format &format,
 }
 
 vk::AttachmentDescription vkInit::PipelineBuilder::make_renderpass_attachment(
-    const vk::Format &format, vk::ImageLayout finalLayout) {
+    const vk::Format &format, vk::ImageLayout initLayout,
+    vk::ImageLayout finalLayout, vk::AttachmentLoadOp loadOp,
+    vk::AttachmentStoreOp storeOp) {
 
     vk::AttachmentDescription attachment = {};
     attachment.flags = vk::AttachmentDescriptionFlags();
     attachment.format = format;
     attachment.samples = vk::SampleCountFlagBits::e1;
-    attachment.loadOp = vk::AttachmentLoadOp::eClear;
-    attachment.storeOp = vk::AttachmentStoreOp::eStore;
+    attachment.loadOp = loadOp;
+    attachment.storeOp = storeOp;
     attachment.stencilLoadOp = vk::AttachmentLoadOp::eDontCare;
     attachment.stencilStoreOp = vk::AttachmentStoreOp::eDontCare;
-    attachment.initialLayout = vk::ImageLayout::eUndefined;
+    attachment.initialLayout = initLayout;
     attachment.finalLayout = finalLayout;
 
     return attachment;
@@ -376,7 +401,13 @@ vk::SubpassDescription vkInit::PipelineBuilder::make_subpass(
     if (attachments[0].layout == vk::ImageLayout::ePresentSrcKHR) {
         std::cout << "Present" << std::endl;
     }
-    subpass.pDepthStencilAttachment = &attachments[1];
+
+    if (attachments.size() > 1) {
+        subpass.pDepthStencilAttachment = &attachments[1];
+    } else {
+        // e.g. Sky
+        subpass.pDepthStencilAttachment = nullptr;
+    }
 
     return subpass;
 }

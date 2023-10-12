@@ -1,15 +1,16 @@
 #include "engine.h"
-#include "instance.h"
-#include "device.h"
-#include "swapchain.h"
-#include "pipeline.h"
-#include "framebuffer.h"
 #include "commands.h"
-#include "sync.h"
 #include "descriptor.h"
+#include "device.h"
+#include "framebuffer.h"
+#include "instance.h"
+#include "logging.h"
 #include "mesh.h"
 #include "obj_mesh.h"
-#include "logging.h"
+#include "pipeline.h"
+#include "swapchain.h"
+#include "sync.h"
+#include "texture.h"
 
 Engine::Engine(int width, int height, GLFWwindow *window, bool debugMode) {
     this->width = width;
@@ -101,15 +102,23 @@ void Engine::recreate_swapchain() {
 }
 
 void Engine::make_descriptor_set_layouts() {
-    vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = 2;
-
     // Frame descriptor
-    // camera data
+    vkInit::DescriptorSetLayoutData bindings;
+
+    // Sky: camera vector data
+    bindings.count = 1;
     bindings.indices.push_back(0);
     bindings.types.push_back(vk::DescriptorType::eUniformBuffer);
     bindings.counts.push_back(1);
     bindings.stages.push_back(vk::ShaderStageFlagBits::eVertex);
+
+    typeToFrameSetLayout[PipelineTypes::SKY] =
+        vkInit::make_descriptor_set_layout(device, bindings, debugMode);
+
+    // Standard: camera matrix data
+    // binding indices, types, counts and stages for uniform buffer is identical
+    // to the sky hence only changing binding count to 2
+    bindings.count = 2;
 
     // object data model transforms
     bindings.indices.push_back(1);
@@ -117,7 +126,7 @@ void Engine::make_descriptor_set_layouts() {
     bindings.counts.push_back(1);
     bindings.stages.push_back(vk::ShaderStageFlagBits::eVertex);
 
-    frameSetLayout =
+    typeToFrameSetLayout[PipelineTypes::STANDARD] =
         vkInit::make_descriptor_set_layout(device, bindings, debugMode);
 
     // Mesh descriptor
@@ -129,7 +138,9 @@ void Engine::make_descriptor_set_layouts() {
     bindings.counts[0] = 1;
     bindings.stages[0] = vk::ShaderStageFlagBits::eFragment;
 
-    meshSetLayout =
+    typeToMeshSetLayout[PipelineTypes::SKY] =
+        vkInit::make_descriptor_set_layout(device, bindings, debugMode);
+    typeToMeshSetLayout[PipelineTypes::STANDARD] =
         vkInit::make_descriptor_set_layout(device, bindings, debugMode);
 }
 
@@ -146,10 +157,35 @@ void Engine::make_pipeline() {
         throw std::runtime_error(msg);
     }
 
+    std::string skyVertexFilePath = shadersPathStr + "\\sky_vertex.spv";
+    std::string skyFragmentFilePath = shadersPathStr + "\\sky_fragment.spv";
     std::string vertexFilePath = shadersPathStr + "\\vertex.spv";
     std::string fragmentFilePath = shadersPathStr + "\\fragment.spv";
 
+    // Building Pipeline...
     vkInit::PipelineBuilder pipelineBuilder(device);
+
+    // Sky pipeline
+    pipelineBuilder.specify_overwrite(false);
+    pipelineBuilder.specify_vertex_shader(skyVertexFilePath.data());
+    pipelineBuilder.specify_fragment_shader(skyFragmentFilePath.data());
+    pipelineBuilder.specify_swapchain_extent(swapchainExtent);
+    pipelineBuilder.clear_depth_attachment();
+    pipelineBuilder.add_descriptor_set_layout(
+        typeToFrameSetLayout[PipelineTypes::SKY]);
+    pipelineBuilder.add_descriptor_set_layout(
+        typeToMeshSetLayout[PipelineTypes::SKY]);
+    pipelineBuilder.add_color_attachment(swapchainFormat, 0);
+
+    vkInit::GraphicsPipelineOutBundle output = pipelineBuilder.build();
+    typeToPipelineLayout[PipelineTypes::SKY] = output.layout;
+    typeToRenderPass[PipelineTypes::SKY] = output.renderPass;
+    typeToPipeline[PipelineTypes::SKY] = output.pipeline;
+
+    pipelineBuilder.reset();
+
+    // Standard pipeline
+    pipelineBuilder.specify_overwrite(true);
     pipelineBuilder.specify_vertex_format(
         vkMesh::getVertexInputBindingDescription(),
         vkMesh::getVertexInputAttributeDescription());
@@ -157,20 +193,22 @@ void Engine::make_pipeline() {
     pipelineBuilder.specify_fragment_shader(fragmentFilePath.data());
     pipelineBuilder.specify_swapchain_extent(swapchainExtent);
     pipelineBuilder.specify_depth_attachment(swapchainFrames[0].depthFormat, 1);
-    pipelineBuilder.add_descriptor_set_layout(frameSetLayout);
-    pipelineBuilder.add_descriptor_set_layout(meshSetLayout);
+    pipelineBuilder.add_descriptor_set_layout(
+        typeToFrameSetLayout[PipelineTypes::STANDARD]);
+    pipelineBuilder.add_descriptor_set_layout(
+        typeToMeshSetLayout[PipelineTypes::STANDARD]);
     pipelineBuilder.add_color_attachment(swapchainFormat, 0);
-    vkInit::GraphicsPipelineOutBundle output = pipelineBuilder.build();
 
-    pipelineLayout = output.layout;
-    renderPass = output.renderPass;
-    pipeline = output.pipeline;
+    output = pipelineBuilder.build();
+    typeToPipelineLayout[PipelineTypes::STANDARD] = output.layout;
+    typeToRenderPass[PipelineTypes::STANDARD] = output.renderPass;
+    typeToPipeline[PipelineTypes::STANDARD] = output.pipeline;
 }
 
 void Engine::make_framebuffers() {
     vkInit::FrameBufferInput frameBufferInput;
     frameBufferInput.device = device;
-    frameBufferInput.renderPass = renderPass;
+    frameBufferInput.typeToRenderPass = typeToRenderPass;
     frameBufferInput.swapchainExtent = swapchainExtent;
     vkInit::make_framebuffers(frameBufferInput, swapchainFrames, debugMode);
 }
@@ -180,7 +218,7 @@ void Engine::make_frame_resources() {
     bindings.count = 1;
     bindings.types.push_back(vk::DescriptorType::eUniformBuffer);
     frameDescriptorPool = vkInit::make_descriptor_pool(
-        device, static_cast<uint32_t>(swapchainFrames.size()), bindings,
+        device, static_cast<uint32_t>(swapchainFrames.size() * 2), bindings,
         debugMode);
 
     for (vkUtil::SwapChainFrame &frame : swapchainFrames) {
@@ -191,8 +229,18 @@ void Engine::make_frame_resources() {
         frame.renderFinished = vkInit::make_semaphore(device, debugMode);
 
         frame.make_descriptor_resources();
-        frame.descriptorSet = vkInit::allocate_descriptor_set(
-            device, frameDescriptorPool, frameSetLayout);
+
+        frame.typeToDescriptorSet[PipelineTypes::SKY] =
+            vkInit::allocate_descriptor_set(
+                device, frameDescriptorPool,
+                typeToFrameSetLayout[PipelineTypes::SKY]);
+
+        frame.typeToDescriptorSet[PipelineTypes::STANDARD] =
+            vkInit::allocate_descriptor_set(
+                device, frameDescriptorPool,
+                typeToFrameSetLayout[PipelineTypes::STANDARD]);
+
+        frame.record_write_operations();
     }
 }
 
@@ -257,30 +305,44 @@ void Engine::make_assets() {
     std::string nonePathStr{texturesPathStr + std::string("\\none.png")};
     std::string skullPathStr{texturesPathStr + std::string("\\skull.png")};
 
-    std::unordered_map<MeshTypes, const char *> filenames = {
-        {MeshTypes::GROUND, groundPathStr.data()},
-        {MeshTypes::GIRL, nonePathStr.data()},
-        {MeshTypes::SKULL, skullPathStr.data()}};
+    std::unordered_map<MeshTypes, std::vector<const char *>> typeToFileNames = {
+        {MeshTypes::GROUND, {groundPathStr.data()}},
+        {MeshTypes::GIRL, {nonePathStr.data()}},
+        {MeshTypes::SKULL, {skullPathStr.data()}}};
 
     // make a descriptor pool
     vkInit::DescriptorSetLayoutData bindings;
     bindings.count = 1;
     bindings.types.push_back(vk::DescriptorType::eCombinedImageSampler);
-    meshDescriptorPool = vkInit::make_descriptor_pool(
-        device, static_cast<uint32_t>(filenames.size()), bindings, debugMode);
+    uint32_t descPoolSize =
+        static_cast<uint32_t>(typeToFileNames.size()) + 1; // +1 for the sky
+    meshDescriptorPool =
+        vkInit::make_descriptor_pool(device, descPoolSize, bindings, debugMode);
 
     vkImage::TextureInputBundle textureInfo;
     textureInfo.commandBuffer = mainCommandBuffer;
     textureInfo.queue = graphicsQueue;
     textureInfo.logicalDevice = device;
     textureInfo.physicalDevice = physicalDevice;
-    textureInfo.layout = meshSetLayout;
+    textureInfo.layout = typeToMeshSetLayout[PipelineTypes::STANDARD];
     textureInfo.descriptorPool = meshDescriptorPool;
 
-    for (const auto &[object, fileName] : filenames) {
-        textureInfo.fileName = fileName;
+    for (const auto &[object, fileNames] : typeToFileNames) {
+        textureInfo.fileNames = fileNames;
         meshTypeToTexture[object] = new vkImage::Texture(textureInfo);
     }
+
+    textureInfo.layout = typeToMeshSetLayout[PipelineTypes::SKY];
+    auto skyFront = texturesPathStr + std::string("\\sky_front.png");
+    auto skyBack = texturesPathStr + std::string("\\sky_back.png");
+    auto skyLeft = texturesPathStr + std::string("\\sky_left.png");
+    auto skyRight = texturesPathStr + std::string("\\sky_right.png");
+    auto skyBottom = texturesPathStr + std::string("\\sky_bottom.png");
+    auto skyTop = texturesPathStr + std::string("\\sky_top.png");
+    textureInfo.fileNames = {{skyFront.data(), skyBack.data(), skyLeft.data(),
+                              skyRight.data(), skyBottom.data(),
+                              skyTop.data()}};
+    cubeMap = new vkImage::CubeMap(textureInfo);
 }
 
 void Engine::prepare_scene(vk::CommandBuffer commandBuffer) {
@@ -295,6 +357,17 @@ void Engine::prepare_frame(uint32_t imageIdx, Scene *scene) {
     vkUtil::SwapChainFrame &frame = swapchainFrames[imageIdx];
 
     // camera related preperation
+    glm::vec4 forwards = {1.0f, 0.0f, 0.0f, 0.0f};
+    glm::vec4 right = {0.0f, -1.0f, 0.0f, 0.0f};
+    glm::vec4 vecUp = {0.0f, 0.0f, 1.0f, 0.0f};
+
+    frame.camVectorData.forwards = forwards;
+    frame.camVectorData.right = right;
+    frame.camVectorData.up = vecUp;
+
+    memcpy(frame.camVectorDataWriteLocation, &(frame.camVectorData),
+           sizeof(vkUtil::CameraVectors));
+
     glm::vec3 eye = {0.0f, 0.0f, 1.0f};
     glm::vec3 center = {1.0f, 0.0f, 1.0f};
     glm::vec3 up = {0.0f, 0.0f, 1.0f};
@@ -307,12 +380,12 @@ void Engine::prepare_frame(uint32_t imageIdx, Scene *scene) {
                          0.1f, 100.0f);
     projection[1][1] *= -1; // difference between openGL vs vulkan coord. sys.
 
-    frame.cameraData.view = view;
-    frame.cameraData.projection = projection;
-    frame.cameraData.viewProjection = projection * view;
+    frame.camMatrixData.view = view;
+    frame.camMatrixData.projection = projection;
+    frame.camMatrixData.viewProjection = projection * view;
 
-    memcpy(frame.cameraDataWriteLocation, &(frame.cameraData),
-           sizeof(vkUtil::CameraData));
+    memcpy(frame.camMatrixDataWriteLocation, &(frame.camMatrixData),
+           sizeof(vkUtil::CameraMatrices));
 
     // model transform related preperation
     size_t i = 0;
@@ -329,22 +402,44 @@ void Engine::prepare_frame(uint32_t imageIdx, Scene *scene) {
     frame.write_descriptor_set();
 }
 
-void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
-                                  uint32_t imageIdx, Scene *scene) {
-    vk::CommandBufferBeginInfo beginInfo = {};
-
-    try {
-        commandBuffer.begin(beginInfo);
-    } catch (vk::SystemError err) {
-        if (debugMode) {
-            std::cout << "Failed to begin recording command buffer"
-                      << std::endl;
-        }
-    }
+void Engine::record_draw_commands_sky(vk::CommandBuffer commandBuffer,
+                                      uint32_t imageIdx, Scene *scene) {
 
     vk::RenderPassBeginInfo renderPassInfo = {};
-    renderPassInfo.renderPass = renderPass;
-    renderPassInfo.framebuffer = swapchainFrames[imageIdx].frameBuffer;
+    renderPassInfo.renderPass = typeToRenderPass[PipelineTypes::SKY];
+    renderPassInfo.framebuffer =
+        swapchainFrames[imageIdx].typeToFrameBuffer[PipelineTypes::SKY];
+    renderPassInfo.renderArea.offset.x = 0;
+    renderPassInfo.renderArea.offset.y = 0;
+    renderPassInfo.renderArea.extent = swapchainExtent;
+
+    vk::ClearValue clearColor = {std::array<float, 4>{0.0f, 0.0f, 0.0f, 1.0f}};
+    std::vector<vk::ClearValue> clearValues = {{clearColor}};
+    renderPassInfo.clearValueCount = clearValues.size();
+    renderPassInfo.pClearValues = clearValues.data();
+
+    commandBuffer.beginRenderPass(&renderPassInfo,
+                                  vk::SubpassContents::eInline);
+    commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics,
+                               typeToPipeline[PipelineTypes::SKY]);
+    commandBuffer.bindDescriptorSets(
+        vk::PipelineBindPoint::eGraphics,
+        typeToPipelineLayout[PipelineTypes::SKY], 0,
+        swapchainFrames[imageIdx].typeToDescriptorSet[PipelineTypes::SKY],
+        nullptr);
+
+    cubeMap->use(commandBuffer, typeToPipelineLayout[PipelineTypes::SKY]);
+    commandBuffer.draw(6, 1, 0, 0);
+    commandBuffer.endRenderPass();
+}
+
+void Engine::record_draw_commands_standard(vk::CommandBuffer commandBuffer,
+                                           uint32_t imageIdx, Scene *scene) {
+
+    vk::RenderPassBeginInfo renderPassInfo = {};
+    renderPassInfo.renderPass = typeToRenderPass[PipelineTypes::STANDARD];
+    renderPassInfo.framebuffer =
+        swapchainFrames[imageIdx].typeToFrameBuffer[PipelineTypes::STANDARD];
     renderPassInfo.renderArea.offset.x = 0;
     renderPassInfo.renderArea.offset.y = 0;
     renderPassInfo.renderArea.extent = swapchainExtent;
@@ -358,10 +453,13 @@ void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
 
     commandBuffer.beginRenderPass(&renderPassInfo,
                                   vk::SubpassContents::eInline);
-    commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics, pipeline);
+    commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics,
+                               typeToPipeline[PipelineTypes::STANDARD]);
     commandBuffer.bindDescriptorSets(
-        vk::PipelineBindPoint::eGraphics, pipelineLayout, 0,
-        swapchainFrames[imageIdx].descriptorSet, nullptr);
+        vk::PipelineBindPoint::eGraphics,
+        typeToPipelineLayout[PipelineTypes::STANDARD], 0,
+        swapchainFrames[imageIdx].typeToDescriptorSet[PipelineTypes::STANDARD],
+        nullptr);
 
     prepare_scene(commandBuffer);
 
@@ -371,17 +469,7 @@ void Engine::record_draw_commands(vk::CommandBuffer commandBuffer,
         render_objects(commandBuffer, pair.first, startInstance,
                        pair.second.size());
     }
-
     commandBuffer.endRenderPass();
-
-    try {
-        commandBuffer.end();
-    } catch (vk::SystemError err) {
-        if (debugMode) {
-            std::cout << "Failed to finish recording command buffer"
-                      << std::endl;
-        }
-    }
 }
 
 void Engine::render(Scene *scene) {
@@ -413,8 +501,29 @@ void Engine::render(Scene *scene) {
 
     prepare_frame(imageIdx, scene);
 
+    vk::CommandBufferBeginInfo beginInfo = {};
+
+    try {
+        commandBuffer.begin(beginInfo);
+    } catch (vk::SystemError err) {
+        if (debugMode) {
+            std::cout << "Failed to begin recording command buffer"
+                      << std::endl;
+        }
+    }
+
     // render to the image
-    record_draw_commands(commandBuffer, imageIdx, scene);
+    record_draw_commands_sky(commandBuffer, imageIdx, scene);
+    record_draw_commands_standard(commandBuffer, imageIdx, scene);
+
+    try {
+        commandBuffer.end();
+    } catch (vk::SystemError err) {
+        if (debugMode) {
+            std::cout << "Failed to finish recording command buffer"
+                      << std::endl;
+        }
+    }
 
     vk::SubmitInfo submitInfo = {};
     vk::Semaphore waitSemaphores[] = {
@@ -478,7 +587,8 @@ void Engine::render_objects(vk::CommandBuffer commandBuffer, MeshTypes meshType,
                             uint32_t &startInstance, uint32_t instanceCount) {
     int indexCount = meshes->indexCounts.find(meshType)->second;
     int firstIndex = meshes->firstIndices.find(meshType)->second;
-    meshTypeToTexture[meshType]->use(commandBuffer, pipelineLayout);
+    meshTypeToTexture[meshType]->use(
+        commandBuffer, typeToPipelineLayout[PipelineTypes::STANDARD]);
     commandBuffer.drawIndexed(indexCount, instanceCount, firstIndex, 0,
                               startInstance);
     startInstance += instanceCount;
@@ -492,12 +602,20 @@ Engine::~Engine() {
     }
 
     device.destroyCommandPool(commandPool);
-    device.destroyPipeline(pipeline);
-    device.destroyPipelineLayout(pipelineLayout);
-    device.destroyRenderPass(renderPass);
+
+    for (PipelineTypes type : pipelineTypes) {
+        device.destroyPipeline(typeToPipeline[type]);
+        device.destroyPipelineLayout(typeToPipelineLayout[type]);
+        device.destroyRenderPass(typeToRenderPass[type]);
+    }
+
     cleanup_swapchain();
-    device.destroyDescriptorSetLayout(frameSetLayout);
-    device.destroyDescriptorSetLayout(meshSetLayout);
+
+    for (PipelineTypes type : pipelineTypes) {
+        device.destroyDescriptorSetLayout(typeToFrameSetLayout[type]);
+        device.destroyDescriptorSetLayout(typeToMeshSetLayout[type]);
+    }
+
     device.destroyDescriptorPool(meshDescriptorPool);
 
     delete meshes;
@@ -505,6 +623,7 @@ Engine::~Engine() {
     for (const auto &[meshType, texture] : meshTypeToTexture) {
         delete texture;
     }
+    delete cubeMap;
 
     device.destroy();
     instance.destroySurfaceKHR(surface);

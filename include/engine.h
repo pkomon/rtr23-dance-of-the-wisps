@@ -5,6 +5,8 @@
 #include "image.h"
 #include "scene.h"
 #include "vertex_menagerie.h"
+#include "texture.h"
+#include "cubemap.h"
 
 class Engine {
 public:
@@ -40,9 +42,11 @@ private:
     vk::Extent2D swapchainExtent;
 
     // pipeline related variables
-    vk::PipelineLayout pipelineLayout;
-    vk::RenderPass renderPass;
-    vk::Pipeline pipeline;
+    std::vector<PipelineTypes> pipelineTypes = {
+        {PipelineTypes::SKY, PipelineTypes::STANDARD}};
+    std::unordered_map<PipelineTypes, vk::PipelineLayout> typeToPipelineLayout;
+    std::unordered_map<PipelineTypes, vk::RenderPass> typeToRenderPass;
+    std::unordered_map<PipelineTypes, vk::Pipeline> typeToPipeline;
 
     // command related variables
     vk::CommandPool commandPool;
@@ -52,14 +56,17 @@ private:
     int maxFramesInFlight, frameNumber;
 
     // Descriptor objects
-    vk::DescriptorSetLayout frameSetLayout;
+    std::unordered_map<PipelineTypes, vk::DescriptorSetLayout>
+        typeToFrameSetLayout;
     vk::DescriptorPool frameDescriptorPool;
-    vk::DescriptorSetLayout meshSetLayout;
+    std::unordered_map<PipelineTypes, vk::DescriptorSetLayout>
+        typeToMeshSetLayout;
     vk::DescriptorPool meshDescriptorPool;
 
     // Assets
     VertexMenagerie *meshes;
     std::unordered_map<MeshTypes, vkImage::Texture *> meshTypeToTexture;
+    vkImage::CubeMap* cubeMap;
 
     // instance setup
     void make_instance();
@@ -86,6 +93,8 @@ private:
     void render_objects(vk::CommandBuffer commandBuffer, MeshTypes meshType,
                         uint32_t &startInstance, uint32_t instanceCount);
 
-    void record_draw_commands(vk::CommandBuffer commandBuffer,
+    void record_draw_commands_sky(vk::CommandBuffer commandBuffer,
+                              uint32_t imageIdx, Scene *scene);
+    void record_draw_commands_standard(vk::CommandBuffer commandBuffer,
                               uint32_t imageIdx, Scene *scene);
 };

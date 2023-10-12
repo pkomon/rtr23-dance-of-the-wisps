@@ -198,7 +198,7 @@ namespace vkInit {
             bundle.frames[i].image = images[i];
             bundle.frames[i].imageView = vkImage::make_image_view(
                 logicalDevice, images[i], format.format,
-                vk::ImageAspectFlagBits::eColor);
+                vk::ImageAspectFlagBits::eColor, vk::ImageViewType::e2D, 1);
         }
 
         bundle.format = format.format;

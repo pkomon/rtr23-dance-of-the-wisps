@@ -21,6 +21,7 @@ namespace vkInit {
             vk::VertexInputBindingDescription bindingDescription,
             std::vector<vk::VertexInputAttributeDescription>
                 attributeDescriptions);
+        void specify_overwrite(bool overwrite);
         void specify_vertex_shader(const char *filename);
         void specify_fragment_shader(const char *filename);
         void specify_swapchain_extent(vk::Extent2D screen_size);
@@ -43,9 +44,10 @@ namespace vkInit {
         void reset_descriptor_set_layouts();
 
     private:
-    private:
         vk::Device device;
         vk::GraphicsPipelineCreateInfo pipelineInfo = {};
+
+        bool overwrite;
 
         vk::VertexInputBindingDescription bindingDescription;
         std::vector<vk::VertexInputAttributeDescription> attributeDescriptions;
@@ -92,9 +94,10 @@ namespace vkInit {
            transition (acquisition) \returns a description of the corresponding
            attachment
         */
-        vk::AttachmentDescription
-        make_renderpass_attachment(const vk::Format &format,
-                                   vk::ImageLayout finalLayout);
+        vk::AttachmentDescription make_renderpass_attachment(
+            const vk::Format &format, vk::ImageLayout initLayout,
+            vk::ImageLayout finalLayout, vk::AttachmentLoadOp loadOp,
+            vk::AttachmentStoreOp storeOp);
 
         /**
             \returns Make a renderpass attachment reference

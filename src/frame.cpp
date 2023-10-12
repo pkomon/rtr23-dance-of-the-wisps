@@ -10,11 +10,16 @@ void vkUtil::SwapChainFrame::make_descriptor_resources() {
     bufferInput.physicalDevice = physicalDevice;
     bufferInput.memoryProperties = vk::MemoryPropertyFlagBits::eHostVisible |
                                    vk::MemoryPropertyFlagBits::eHostCoherent;
-    bufferInput.size = sizeof(CameraData);
+    bufferInput.size = sizeof(CameraVectors);
     bufferInput.usage = vk::BufferUsageFlagBits::eUniformBuffer;
-    cameraDataBuffer = vkUtil::createBuffer(bufferInput);
-    cameraDataWriteLocation = logicalDevice.mapMemory(
-        cameraDataBuffer.bufferMemory, 0, sizeof(CameraData));
+    camVectorBuffer = vkUtil::createBuffer(bufferInput);
+    camVectorDataWriteLocation = logicalDevice.mapMemory(
+        camVectorBuffer.bufferMemory, 0, sizeof(CameraVectors));
+
+    bufferInput.size = sizeof(CameraMatrices);
+    camMatrixBuffer = vkUtil::createBuffer(bufferInput);
+    camMatrixDataWriteLocation = logicalDevice.mapMemory(
+        camMatrixBuffer.bufferMemory, 0, sizeof(CameraMatrices));
 
     // model transforms
     const int MaxModelTransformsSize = 1024;
@@ -31,9 +36,13 @@ void vkUtil::SwapChainFrame::make_descriptor_resources() {
     }
 
     // camera data
-    uniformBufferDescriptor.buffer = cameraDataBuffer.vkBuffer;
-    uniformBufferDescriptor.offset = 0;
-    uniformBufferDescriptor.range = sizeof(CameraData);
+    camVectorDescriptor.buffer = camVectorBuffer.vkBuffer;
+    camVectorDescriptor.offset = 0;
+    camVectorDescriptor.range = sizeof(CameraVectors);
+
+    camMatrixDescriptor.buffer = camMatrixBuffer.vkBuffer;
+    camMatrixDescriptor.offset = 0;
+    camMatrixDescriptor.range = sizeof(CameraMatrices);
 
     // model transforms
     modelBufferDescriptor.buffer = modelBuffer.vkBuffer;
@@ -56,50 +65,67 @@ void vkUtil::SwapChainFrame::make_depth_resources() {
     imgBundle.width = width;
     imgBundle.height = height;
     imgBundle.format = depthFormat;
+    imgBundle.arrayCount = 1;
 
     depthBuffer = vkImage::make_image(imgBundle);
     depthBufferMemory = vkImage::make_image_memory(imgBundle, depthBuffer);
-    depthBufferView =
-        vkImage::make_image_view(logicalDevice, depthBuffer, depthFormat,
-                                 vk::ImageAspectFlagBits::eDepth);
+    depthBufferView = vkImage::make_image_view(
+        logicalDevice, depthBuffer, depthFormat,
+        vk::ImageAspectFlagBits::eDepth, vk::ImageViewType::e2D, 1);
 }
 
 void vkUtil::SwapChainFrame::write_descriptor_set() {
-    vk::WriteDescriptorSet writeInfo;
+    logicalDevice.updateDescriptorSets(writeOps, nullptr);
+}
+
+void vkUtil::SwapChainFrame::record_write_operations() {
 
     // camera related
-    writeInfo.dstSet = descriptorSet;
-    writeInfo.dstBinding = 0;
-    writeInfo.dstArrayElement = 0;
-    writeInfo.descriptorCount = 1;
-    writeInfo.descriptorType = vk::DescriptorType::eUniformBuffer;
-    writeInfo.pBufferInfo = &uniformBufferDescriptor;
+    vk::WriteDescriptorSet camVectorWrite;
+    camVectorWrite.dstSet = typeToDescriptorSet[PipelineTypes::SKY];
+    camVectorWrite.dstBinding = 0;
+    camVectorWrite.dstArrayElement = 0;
+    camVectorWrite.descriptorCount = 1;
+    camVectorWrite.descriptorType = vk::DescriptorType::eUniformBuffer;
+    camVectorWrite.pBufferInfo = &camVectorDescriptor;
 
-    logicalDevice.updateDescriptorSets(writeInfo, nullptr);
+    vk::WriteDescriptorSet camMatrixWrite;
+    camMatrixWrite.dstSet = typeToDescriptorSet[PipelineTypes::STANDARD];
+    camMatrixWrite.dstBinding = 0;
+    camMatrixWrite.dstArrayElement = 0;
+    camMatrixWrite.descriptorCount = 1;
+    camMatrixWrite.descriptorType = vk::DescriptorType::eUniformBuffer;
+    camMatrixWrite.pBufferInfo = &camMatrixDescriptor;
 
     // model transform related
-    vk::WriteDescriptorSet writeInfo2;
-    writeInfo2.dstSet = descriptorSet;
-    writeInfo2.dstBinding = 1;
-    writeInfo2.dstArrayElement = 0;
-    writeInfo2.descriptorCount = 1;
-    writeInfo2.descriptorType = vk::DescriptorType::eStorageBuffer;
-    writeInfo2.pBufferInfo = &modelBufferDescriptor;
+    vk::WriteDescriptorSet modelMatrixWrite;
+    modelMatrixWrite.dstSet = typeToDescriptorSet[PipelineTypes::STANDARD];
+    modelMatrixWrite.dstBinding = 1;
+    modelMatrixWrite.dstArrayElement = 0;
+    modelMatrixWrite.descriptorCount = 1;
+    modelMatrixWrite.descriptorType = vk::DescriptorType::eStorageBuffer;
+    modelMatrixWrite.pBufferInfo = &modelBufferDescriptor;
 
-    logicalDevice.updateDescriptorSets(writeInfo2, nullptr);
+    writeOps = {{camVectorWrite, camMatrixWrite, modelMatrixWrite}};
 }
 
 void vkUtil::SwapChainFrame::destroy() {
 
     logicalDevice.destroyImageView(imageView);
-    logicalDevice.destroyFramebuffer(frameBuffer);
+    logicalDevice.destroyFramebuffer(typeToFrameBuffer[PipelineTypes::SKY]);
+    logicalDevice.destroyFramebuffer(
+        typeToFrameBuffer[PipelineTypes::STANDARD]);
     logicalDevice.destroyFence(inFlight);
     logicalDevice.destroySemaphore(imageAvailable);
     logicalDevice.destroySemaphore(renderFinished);
 
-    logicalDevice.unmapMemory(cameraDataBuffer.bufferMemory);
-    logicalDevice.freeMemory(cameraDataBuffer.bufferMemory);
-    logicalDevice.destroyBuffer(cameraDataBuffer.vkBuffer);
+    logicalDevice.unmapMemory(camVectorBuffer.bufferMemory);
+    logicalDevice.freeMemory(camVectorBuffer.bufferMemory);
+    logicalDevice.destroyBuffer(camVectorBuffer.vkBuffer);
+
+    logicalDevice.unmapMemory(camMatrixBuffer.bufferMemory);
+    logicalDevice.freeMemory(camMatrixBuffer.bufferMemory);
+    logicalDevice.destroyBuffer(camMatrixBuffer.vkBuffer);
 
     logicalDevice.unmapMemory(modelBuffer.bufferMemory);
     logicalDevice.freeMemory(modelBuffer.bufferMemory);

@@ -4,10 +4,16 @@
 
 namespace vkUtil {
 
-    struct CameraData {
+    struct CameraMatrices {
         glm::mat4 view;
         glm::mat4 projection;
         glm::mat4 viewProjection;
+    };
+
+    struct CameraVectors {
+        glm::vec4 forwards;
+        glm::vec4 right;
+        glm::vec4 up;
     };
 
     class SwapChainFrame {
@@ -18,7 +24,7 @@ namespace vkUtil {
         // swapchain related
         vk::Image image;
         vk::ImageView imageView;
-        vk::Framebuffer frameBuffer;
+        std::unordered_map<PipelineTypes, vk::Framebuffer> typeToFrameBuffer;
         vk::Image depthBuffer;
         vk::DeviceMemory depthBufferMemory;
         vk::ImageView depthBufferView;
@@ -32,21 +38,29 @@ namespace vkUtil {
         vk::Fence inFlight;
 
         // resources
-        CameraData cameraData;
-        Buffer cameraDataBuffer;
-        void *cameraDataWriteLocation;
+        CameraMatrices camMatrixData;
+        Buffer camMatrixBuffer;
+        void *camMatrixDataWriteLocation;
+        CameraVectors camVectorData;
+        Buffer camVectorBuffer;
+        void *camVectorDataWriteLocation;
         std::vector<glm::mat4> modelTransforms;
         Buffer modelBuffer;
         void *modelBufferWriteLocation;
 
         // resource descriptors
-        vk::DescriptorBufferInfo uniformBufferDescriptor;
-        vk::DescriptorBufferInfo modelBufferDescriptor;
-        vk::DescriptorSet descriptorSet;
+        vk::DescriptorBufferInfo camVectorDescriptor, camMatrixDescriptor,
+            modelBufferDescriptor;
+        std::unordered_map<PipelineTypes, vk::DescriptorSet>
+            typeToDescriptorSet;
+
+        // write operations
+        std::vector<vk::WriteDescriptorSet> writeOps;
 
         void make_descriptor_resources();
         void make_depth_resources();
         void write_descriptor_set();
+        void record_write_operations();
         void destroy();
     };
 
