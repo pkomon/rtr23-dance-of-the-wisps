@@ -1,7 +1,7 @@
 #include "obj_mesh.h"
 
-vkMesh::ObjMesh::ObjMesh(const char *objFilepath, const char *mtlFilepath,
-                         glm::mat4 preTransform) {
+void vkMesh::ObjMesh::load(const char *objFilepath, const char *mtlFilepath,
+                           glm::mat4 preTransform) {
 
     this->preTransform = preTransform;
 

@@ -16,9 +16,8 @@ namespace vkMesh {
         std::vector<glm::vec2> vt;
         glm::mat4 preTransform;
 
-        ObjMesh(const char *objFilePath, const char *mtlFilePath,
+        void load(const char *objFilePath, const char *mtlFilePath,
                 glm::mat4 preTransform);
-
         void read_vertex_data(const std::vector<std::string> &words);
         void read_texcoord_data(const std::vector<std::string> &words);
         void read_normal_data(const std::vector<std::string> &words);

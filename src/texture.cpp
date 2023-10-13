@@ -3,7 +3,7 @@
 #include "memory.h"
 #include "stb_image.h"
 
-vkImage::Texture::Texture(TextureInputBundle inputBundle) {
+void vkImage::Texture::load(TextureInputBundle inputBundle) {
     logicalDevice = inputBundle.logicalDevice;
     physicalDevice = inputBundle.physicalDevice;
     fileName = inputBundle.fileNames[0];

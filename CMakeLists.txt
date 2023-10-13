@@ -95,6 +95,8 @@ add_executable(
 	src/shaders.cpp
 	src/texture.cpp
 	src/cubemap.cpp
+	src/job.cpp
+	src/worker_thread.cpp
 )
 
 include_directories(ext/stb)

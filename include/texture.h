@@ -8,7 +8,7 @@ namespace vkImage {
 
     class Texture {
     public:
-        Texture(TextureInputBundle inputBundle);
+        void load(TextureInputBundle inputBundle);
 
         void use(vk::CommandBuffer commandBuffer,
                  vk::PipelineLayout pipelineLayout);

@@ -7,6 +7,8 @@
 #include "vertex_menagerie.h"
 #include "texture.h"
 #include "cubemap.h"
+#include "job.h"
+#include "worker_thread.h"
 
 class Engine {
 public:
@@ -67,6 +69,9 @@ private:
     VertexMenagerie *meshes;
     std::unordered_map<MeshTypes, vkImage::Texture *> meshTypeToTexture;
     vkImage::CubeMap* cubeMap;
+    vkJob::WorkQueue workQueue;
+    bool done = false;
+    std::vector<std::thread> workers;
 
     // instance setup
     void make_instance();
@@ -86,7 +91,9 @@ private:
     void make_frame_resources();
 
     // asset setup
+    void make_worker_threads();
     void make_assets();
+    void end_worker_threads();
 
     void prepare_scene(vk::CommandBuffer commandBuffer);
     void prepare_frame(uint32_t imageIdx, Scene *scene);

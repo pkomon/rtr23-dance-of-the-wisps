@@ -27,7 +27,10 @@ Engine::Engine(int width, int height, GLFWwindow *window, bool debugMode) {
     make_descriptor_set_layouts();
     make_pipeline();
     finalize_setup();
+
+    make_worker_threads();
     make_assets();
+    end_worker_threads();
 }
 
 void Engine::make_instance() {
@@ -286,19 +289,6 @@ void Engine::make_assets() {
         {MeshTypes::SKULL, glm::mat4(1.0f)},
     };
 
-    for (std::pair<MeshTypes, std::vector<std::string>> pair : modelFileNames) {
-        vkMesh::ObjMesh model(pair.second[0].data(), pair.second[1].data(),
-                              preTransforms[pair.first]);
-        meshes->consume(pair.first, model.vertices, model.indices);
-    }
-
-    FinalizationData finalizationData;
-    finalizationData.logicalDevice = device;
-    finalizationData.physicalDevice = physicalDevice;
-    finalizationData.queue = graphicsQueue;
-    finalizationData.commandBuffer = mainCommandBuffer;
-    meshes->finalize(finalizationData);
-
     // textures
     std::string texturesPathStr{rootPath.string() + std::string("\\textures")};
     std::string groundPathStr{texturesPathStr + std::string("\\ground.jpg")};
@@ -319,6 +309,57 @@ void Engine::make_assets() {
     meshDescriptorPool =
         vkInit::make_descriptor_pool(device, descPoolSize, bindings, debugMode);
 
+    std::vector<MeshTypes> meshTypes = {
+        {MeshTypes::GROUND, MeshTypes::GIRL, MeshTypes::SKULL}};
+    std::unordered_map<MeshTypes, vkMesh::ObjMesh> loadedModels;
+
+    for (MeshTypes type : meshTypes) {
+        vkImage::TextureInputBundle textureInfo;
+        textureInfo.logicalDevice = device;
+        textureInfo.physicalDevice = physicalDevice;
+        textureInfo.layout = typeToMeshSetLayout[PipelineTypes::STANDARD];
+        textureInfo.descriptorPool = meshDescriptorPool;
+        textureInfo.fileNames = typeToFileNames[type];
+
+        meshTypeToTexture[type] = new vkImage::Texture();
+        loadedModels[type] = vkMesh::ObjMesh();
+
+        workQueue.lock.lock();
+        workQueue.add(
+            new vkJob::MakeTexture(meshTypeToTexture[type], textureInfo));
+        workQueue.add(new vkJob::MakeModel(
+            loadedModels[type], modelFileNames[type][0].data(),
+            modelFileNames[type][1].data(), preTransforms[type]));
+        workQueue.lock.unlock();
+    }
+
+    while (true) {
+
+        if (!workQueue.lock.try_lock()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(200));
+            continue;
+        }
+
+        if (workQueue.done()) {
+            workQueue.clear();
+            workQueue.lock.unlock();
+            break;
+        }
+        workQueue.lock.unlock();
+    }
+
+    for (MeshTypes type : meshTypes) {
+        meshes->consume(type, loadedModels[type].vertices,
+                        loadedModels[type].indices);
+    }
+
+    FinalizationData finalizationData;
+    finalizationData.logicalDevice = device;
+    finalizationData.physicalDevice = physicalDevice;
+    finalizationData.queue = graphicsQueue;
+    finalizationData.commandBuffer = mainCommandBuffer;
+    meshes->finalize(finalizationData);
+
     vkImage::TextureInputBundle textureInfo;
     textureInfo.commandBuffer = mainCommandBuffer;
     textureInfo.queue = graphicsQueue;
@@ -326,13 +367,8 @@ void Engine::make_assets() {
     textureInfo.physicalDevice = physicalDevice;
     textureInfo.layout = typeToMeshSetLayout[PipelineTypes::STANDARD];
     textureInfo.descriptorPool = meshDescriptorPool;
-
-    for (const auto &[object, fileNames] : typeToFileNames) {
-        textureInfo.fileNames = fileNames;
-        meshTypeToTexture[object] = new vkImage::Texture(textureInfo);
-    }
-
     textureInfo.layout = typeToMeshSetLayout[PipelineTypes::SKY];
+
     auto skyFront = texturesPathStr + std::string("\\sky_front.png");
     auto skyBack = texturesPathStr + std::string("\\sky_back.png");
     auto skyLeft = texturesPathStr + std::string("\\sky_left.png");
@@ -592,6 +628,32 @@ void Engine::render_objects(vk::CommandBuffer commandBuffer, MeshTypes meshType,
     commandBuffer.drawIndexed(indexCount, instanceCount, firstIndex, 0,
                               startInstance);
     startInstance += instanceCount;
+}
+
+void Engine::make_worker_threads() {
+    done = false;
+    size_t threadCount = std::thread::hardware_concurrency() - 1;
+
+    workers.reserve(threadCount);
+    vkInit::CommandBufferInputChunk commandBufferInput = {device, commandPool,
+                                                          swapchainFrames};
+    for (size_t i = 0; i < threadCount; ++i) {
+        vk::CommandBuffer commandBuffer =
+            vkInit::make_command_buffer(commandBufferInput, debugMode);
+        workers.push_back(std::thread(vkJob::WorkerThread(
+            workQueue, done, commandBuffer, graphicsQueue)));
+    }
+}
+
+void Engine::end_worker_threads() {
+    done = true;
+    size_t threadCount = std::thread::hardware_concurrency() - 1;
+
+    for (size_t i = 0; i < threadCount; ++i) {
+        workers[i].join(); // wait all threads to be done
+    }
+    std::cout << "Threads ended successfully." << std::endl;
+    workers.clear();
 }
 
 Engine::~Engine() {

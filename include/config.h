@@ -15,6 +15,9 @@
 #include <glm/gtc/matrix_transform.hpp>
 #define GLM_FORCE_DEPTH_ZERO_TO_ONE
 
+#include <thread>
+#include <mutex>
+
 struct BufferInput {
     size_t size;
     vk::BufferUsageFlags usage;
