@@ -29,9 +29,9 @@ namespace vkUtil {
         // write operations
         std::vector<vk::WriteDescriptorSet> writeOps;
 
-        void make_descriptor_resources();
-        void write_descriptor_set();
-        void record_write_operations();
+        void makeDescriptorResources();
+        void writeDescriptorSet();
+        void recordWriteOperations();
         void destroy();
     };
 

@@ -33,11 +33,11 @@ namespace vkJob {
     class WorkQueue {
     public:
         std::mutex lock;
-        Job* first = nullptr, *last = nullptr;
+        Job *first = nullptr, *last = nullptr;
         size_t length = 0;
 
-        void add(Job* job);
-        Job* get_next();
+        void add(Job *job);
+        Job *getNext();
         void clear();
         bool done();
     };

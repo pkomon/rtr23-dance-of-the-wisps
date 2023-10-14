@@ -4,6 +4,6 @@
 
 namespace vkUtil
 {
-    void start_job(vk::CommandBuffer commandBuffer);
-    void end_job(vk::CommandBuffer commandBuffer, vk::Queue queue);
-} // namespace vkUtil
+    void startJob(vk::CommandBuffer commandBuffer);
+    void endJob(vk::CommandBuffer commandBuffer, vk::Queue queue);
+}

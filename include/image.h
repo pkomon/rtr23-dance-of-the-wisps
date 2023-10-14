@@ -43,21 +43,16 @@ namespace vkImage {
         uint32_t arrayCount;
     };
 
-    vk::Image make_image(ImageInputBundle input);
-
-    vk::DeviceMemory make_image_memory(ImageInputBundle input, vk::Image image);
-
-    void transition_image_layout(ImageLayoutTransitionJob job);
-
-    void copy_buffer_to_image(BufferImageCopyJob job);
-
-    vk::ImageView make_image_view(vk::Device logicalDevice, vk::Image image,
-                                  vk::Format format,
-                                  vk::ImageAspectFlags aspectFlags,
-                                  vk::ImageViewType type, uint32_t arrayCount);
-
-    vk::Format find_supported_format(vk::PhysicalDevice physicalDevice,
-                                     const std::vector<vk::Format> &candidates,
-                                     vk::ImageTiling tiling,
-                                     vk::FormatFeatureFlags features);
+    vk::Image makeImage(ImageInputBundle input);
+    vk::DeviceMemory makeImageMemory(ImageInputBundle input, vk::Image image);
+    void transitionImageLayout(ImageLayoutTransitionJob job);
+    void copyBufferToImage(BufferImageCopyJob job);
+    vk::ImageView makeImageView(vk::Device logicalDevice, vk::Image image,
+                                vk::Format format,
+                                vk::ImageAspectFlags aspectFlags,
+                                vk::ImageViewType type, uint32_t arrayCount);
+    vk::Format findSupportedFormat(vk::PhysicalDevice physicalDevice,
+                                   const std::vector<vk::Format> &candidates,
+                                   vk::ImageTiling tiling,
+                                   vk::FormatFeatureFlags features);
 }

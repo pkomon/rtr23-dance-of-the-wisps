@@ -33,13 +33,13 @@ void vkMesh::ObjMesh::load(const char *objFilepath, const char *mtlFilepath,
         words = split(line, " ");
 
         if (!words[0].compare("v")) {
-            read_vertex_data(words);
+            readVertexData(words);
         }
         if (!words[0].compare("vt")) {
-            read_texcoord_data(words);
+            readTexcoordData(words);
         }
         if (!words[0].compare("vn")) {
-            read_normal_data(words);
+            readNormalData(words);
         }
         if (!words[0].compare("usemtl")) {
             if (colors.contains(words[1])) {
@@ -49,46 +49,45 @@ void vkMesh::ObjMesh::load(const char *objFilepath, const char *mtlFilepath,
             }
         }
         if (!words[0].compare("f")) {
-            read_face_data(words);
+            readFaceData(words);
         }
     }
 
     file.close();
 }
 
-void vkMesh::ObjMesh::read_vertex_data(const std::vector<std::string> &words) {
+void vkMesh::ObjMesh::readVertexData(const std::vector<std::string> &words) {
     glm::vec4 new_vertex = glm::vec4(std::stof(words[1]), std::stof(words[2]),
                                      std::stof(words[3]), 1.0f);
     glm::vec3 transformed_vertex = glm::vec3(preTransform * new_vertex);
     v.push_back(transformed_vertex);
 }
 
-void vkMesh::ObjMesh::read_texcoord_data(
-    const std::vector<std::string> &words) {
+void vkMesh::ObjMesh::readTexcoordData(const std::vector<std::string> &words) {
     glm::vec2 new_texcoord =
         glm::vec2(std::stof(words[1]), std::stof(words[2]));
     vt.push_back(new_texcoord);
 }
 
-void vkMesh::ObjMesh::read_normal_data(const std::vector<std::string> &words) {
+void vkMesh::ObjMesh::readNormalData(const std::vector<std::string> &words) {
     glm::vec4 new_normal = glm::vec4(std::stof(words[1]), std::stof(words[2]),
                                      std::stof(words[3]), 0.0f);
     glm::vec3 transformed_normal = glm::vec3(preTransform * new_normal);
     vn.push_back(transformed_normal);
 }
 
-void vkMesh::ObjMesh::read_face_data(const std::vector<std::string> &words) {
+void vkMesh::ObjMesh::readFaceData(const std::vector<std::string> &words) {
 
     size_t triangleCount = words.size() - 3;
 
     for (int i = 0; i < triangleCount; ++i) {
-        read_corner(words[1]);
-        read_corner(words[2 + i]);
-        read_corner(words[3 + i]);
+        readCorner(words[1]);
+        readCorner(words[2 + i]);
+        readCorner(words[3 + i]);
     }
 }
 
-void vkMesh::ObjMesh::read_corner(const std::string &vertex_description) {
+void vkMesh::ObjMesh::readCorner(const std::string &vertex_description) {
 
     if (history.contains(vertex_description)) {
         indices.push_back(history[vertex_description]);

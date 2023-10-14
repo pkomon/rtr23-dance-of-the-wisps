@@ -13,15 +13,15 @@ namespace vkInit {
     };
 
     vk::DescriptorSetLayout
-    make_descriptor_set_layout(vk::Device device,
-                               const DescriptorSetLayoutData &bindings);
+    makeDescriptorSetLayout(vk::Device device,
+                            const DescriptorSetLayoutData &bindings);
 
     vk::DescriptorPool
-    make_descriptor_pool(vk::Device device, uint32_t size,
-                         const DescriptorSetLayoutData &bindings);
+    makeDescriptorPool(vk::Device device, uint32_t size,
+                       const DescriptorSetLayoutData &bindings);
 
-    vk::DescriptorSet allocate_descriptor_set(vk::Device device,
-                                              vk::DescriptorPool descriptorPool,
-                                              vk::DescriptorSetLayout layout);
+    vk::DescriptorSet allocateDescriptorSet(vk::Device device,
+                                            vk::DescriptorPool descriptorPool,
+                                            vk::DescriptorSetLayout layout);
 
 }

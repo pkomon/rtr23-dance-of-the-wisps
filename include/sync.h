@@ -3,7 +3,7 @@
 #include "config.h"
 
 namespace vkInit {
-    vk::Semaphore make_semaphore(vk::Device device) {
+    vk::Semaphore makeSemaphore(vk::Device device) {
         vk::SemaphoreCreateInfo semaphoreInfo = {};
         semaphoreInfo.flags = vk::SemaphoreCreateFlags();
 
@@ -14,7 +14,7 @@ namespace vkInit {
         }
     }
 
-    vk::Fence make_fence(vk::Device device) {
+    vk::Fence makeFence(vk::Device device) {
         vk::FenceCreateInfo fenceInfo = {};
         fenceInfo.flags =
             vk::FenceCreateFlags() | vk::FenceCreateFlagBits::eSignaled;

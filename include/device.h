@@ -62,7 +62,7 @@ namespace vkInit {
      *
      * @see also #isSuitable().
      */
-    vk::PhysicalDevice choose_physical_device(vk::Instance &instance) {
+    vk::PhysicalDevice choosePhysicalDevice(vk::Instance &instance) {
         // choose a physical device
         std::vector<vk::PhysicalDevice> availableDevices =
             instance.enumeratePhysicalDevices();
@@ -71,7 +71,7 @@ namespace vkInit {
                   << " physical devices available on this system.\n";
 
         for (vk::PhysicalDevice device : availableDevices) {
-            log_device_properties(device);
+            logDeviceProperties(device);
 
             if (isSuitable(device)) {
                 // NOTE: beware that we return the first suitable one
@@ -82,8 +82,8 @@ namespace vkInit {
         return nullptr;
     }
 
-    vk::Device create_logical_device(const vk::PhysicalDevice &physicalDevice,
-                                     vk::SurfaceKHR &surface) {
+    vk::Device createLogicalDevice(const vk::PhysicalDevice &physicalDevice,
+                                   vk::SurfaceKHR &surface) {
         vkUtil::QueueFamilyIndices indices =
             vkUtil::findQueueFamilies(physicalDevice, surface);
         std::vector<uint32_t> uniqueIndices;
@@ -123,9 +123,9 @@ namespace vkInit {
         return nullptr;
     }
 
-    std::array<vk::Queue, 2> get_queues(vk::PhysicalDevice physicalDevice,
-                                        vk::Device device,
-                                        vk::SurfaceKHR &surface) {
+    std::array<vk::Queue, 2> getQueues(vk::PhysicalDevice physicalDevice,
+                                       vk::Device device,
+                                       vk::SurfaceKHR &surface) {
         vkUtil::QueueFamilyIndices indices =
             vkUtil::findQueueFamilies(physicalDevice, surface);
         return {{

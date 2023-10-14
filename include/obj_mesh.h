@@ -17,12 +17,12 @@ namespace vkMesh {
         glm::mat4 preTransform;
 
         void load(const char *objFilePath, const char *mtlFilePath,
-                glm::mat4 preTransform);
-        void read_vertex_data(const std::vector<std::string> &words);
-        void read_texcoord_data(const std::vector<std::string> &words);
-        void read_normal_data(const std::vector<std::string> &words);
-        void read_face_data(const std::vector<std::string> &words);
-        void read_corner(const std::string &vertexDescription);
+                  glm::mat4 preTransform);
+        void readVertexData(const std::vector<std::string> &words);
+        void readTexcoordData(const std::vector<std::string> &words);
+        void readNormalData(const std::vector<std::string> &words);
+        void readFaceData(const std::vector<std::string> &words);
+        void readCorner(const std::string &vertexDescription);
     };
 
 }

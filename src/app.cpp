@@ -1,14 +1,14 @@
 #include "app.h"
 
 App::App(int width, int height) {
-    build_glfw_window(width, height);
+    buildGlfwWindow(width, height);
 
     graphicsEngine = new Engine(width, height, window);
 
     scene = new Scene();
 }
 
-void App::build_glfw_window(int width, int height) {
+void App::buildGlfwWindow(int width, int height) {
     // initialize glfw
     glfwInit();
 
@@ -16,8 +16,8 @@ void App::build_glfw_window(int width, int height) {
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
 
-    if (window = glfwCreateWindow(width, height, "Title", nullptr, nullptr)) {
-    } else {
+    window = glfwCreateWindow(width, height, "Title", nullptr, nullptr);
+    if (!window) {
         throw std::runtime_error("GLFW window creation failed!\n");
     }
 }

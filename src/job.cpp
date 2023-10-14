@@ -26,7 +26,7 @@ void vkJob::WorkQueue::add(Job *job) {
     length += 1;
 }
 
-vkJob::Job *vkJob::WorkQueue::get_next() {
+vkJob::Job *vkJob::WorkQueue::getNext() {
     if (length == 0) {
         return nullptr;
     }

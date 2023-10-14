@@ -1,8 +1,8 @@
 #include "descriptor.h"
 
 vk::DescriptorSetLayout
-vkInit::make_descriptor_set_layout(vk::Device device,
-                                   const DescriptorSetLayoutData &bindings) {
+vkInit::makeDescriptorSetLayout(vk::Device device,
+                                const DescriptorSetLayoutData &bindings) {
     std::vector<vk::DescriptorSetLayoutBinding> layoutBindings;
     layoutBindings.reserve(bindings.count);
 
@@ -28,8 +28,8 @@ vkInit::make_descriptor_set_layout(vk::Device device,
 }
 
 vk::DescriptorPool
-vkInit::make_descriptor_pool(vk::Device device, uint32_t size,
-                             const DescriptorSetLayoutData &bindings) {
+vkInit::makeDescriptorPool(vk::Device device, uint32_t size,
+                           const DescriptorSetLayoutData &bindings) {
     std::vector<vk::DescriptorPoolSize> poolSizes;
 
     for (int i = 0; i < bindings.count; i++) {
@@ -53,9 +53,9 @@ vkInit::make_descriptor_pool(vk::Device device, uint32_t size,
 }
 
 vk::DescriptorSet
-vkInit::allocate_descriptor_set(vk::Device device,
-                                vk::DescriptorPool descriptorPool,
-                                vk::DescriptorSetLayout layout) {
+vkInit::allocateDescriptorSet(vk::Device device,
+                              vk::DescriptorPool descriptorPool,
+                              vk::DescriptorSetLayout layout) {
     vk::DescriptorSetAllocateInfo allocInfo;
     allocInfo.descriptorPool = descriptorPool;
     allocInfo.descriptorSetCount = 1;

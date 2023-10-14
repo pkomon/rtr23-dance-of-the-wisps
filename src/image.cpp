@@ -5,7 +5,7 @@
 #include "single_time_commands.h"
 #include "stb_image.h"
 
-vk::Image vkImage::make_image(ImageInputBundle input) {
+vk::Image vkImage::makeImage(ImageInputBundle input) {
 
     vk::ImageCreateInfo imageInfo;
     imageInfo.flags = vk::ImageCreateFlagBits() | input.flags;
@@ -29,8 +29,8 @@ vk::Image vkImage::make_image(ImageInputBundle input) {
     return nullptr;
 }
 
-vk::DeviceMemory vkImage::make_image_memory(ImageInputBundle input,
-                                            vk::Image image) {
+vk::DeviceMemory vkImage::makeImageMemory(ImageInputBundle input,
+                                          vk::Image image) {
     vk::MemoryRequirements requirements =
         input.logicalDevice.getImageMemoryRequirements(image);
 
@@ -52,8 +52,8 @@ vk::DeviceMemory vkImage::make_image_memory(ImageInputBundle input,
     return nullptr;
 }
 
-void vkImage::transition_image_layout(ImageLayoutTransitionJob job) {
-    vkUtil::start_job(job.commandBuffer);
+void vkImage::transitionImageLayout(ImageLayoutTransitionJob job) {
+    vkUtil::startJob(job.commandBuffer);
 
     vk::ImageSubresourceRange access;
     access.aspectMask = vk::ImageAspectFlagBits::eColor;
@@ -89,11 +89,11 @@ void vkImage::transition_image_layout(ImageLayoutTransitionJob job) {
                                       vk::DependencyFlags(), nullptr, nullptr,
                                       barrier);
 
-    vkUtil::end_job(job.commandBuffer, job.queue);
+    vkUtil::endJob(job.commandBuffer, job.queue);
 }
 
-void vkImage::copy_buffer_to_image(BufferImageCopyJob job) {
-    vkUtil::start_job(job.commandBuffer);
+void vkImage::copyBufferToImage(BufferImageCopyJob job) {
+    vkUtil::startJob(job.commandBuffer);
 
     vk::BufferImageCopy copy;
     copy.bufferOffset = 0;
@@ -114,14 +114,14 @@ void vkImage::copy_buffer_to_image(BufferImageCopyJob job) {
                                         vk::ImageLayout::eTransferDstOptimal,
                                         copy);
 
-    vkUtil::end_job(job.commandBuffer, job.queue);
+    vkUtil::endJob(job.commandBuffer, job.queue);
 }
 
-vk::ImageView vkImage::make_image_view(vk::Device logicalDevice,
-                                       vk::Image image, vk::Format format,
-                                       vk::ImageAspectFlags aspectFlags,
-                                       vk::ImageViewType type,
-                                       uint32_t arrayCount) {
+vk::ImageView vkImage::makeImageView(vk::Device logicalDevice, vk::Image image,
+                                     vk::Format format,
+                                     vk::ImageAspectFlags aspectFlags,
+                                     vk::ImageViewType type,
+                                     uint32_t arrayCount) {
     vk::ImageViewCreateInfo createInfo = {};
     createInfo.image = image;
     createInfo.viewType = type;
@@ -140,10 +140,10 @@ vk::ImageView vkImage::make_image_view(vk::Device logicalDevice,
 }
 
 vk::Format
-vkImage::find_supported_format(vk::PhysicalDevice physicalDevice,
-                               const std::vector<vk::Format> &candidates,
-                               vk::ImageTiling tiling,
-                               vk::FormatFeatureFlags features) {
+vkImage::findSupportedFormat(vk::PhysicalDevice physicalDevice,
+                             const std::vector<vk::Format> &candidates,
+                             vk::ImageTiling tiling,
+                             vk::FormatFeatureFlags features) {
     for (const vk::Format &format : candidates) {
         vk::FormatProperties props = physicalDevice.getFormatProperties(format);
 

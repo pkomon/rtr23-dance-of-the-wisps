@@ -55,29 +55,26 @@ private:
         typeToFrameDescriptorPool;
 
     // instance setup
-    void make_instance();
+    void makeInstance();
 
     // device setup
-    void make_device();
-    void make_swapchain();
-    void recreate_swapchain();
-    void cleanup_swapchain();
+    void makeDevice();
+    void makeSwapchain();
+    void recreateSwapchain();
+    void cleanSwapchain();
 
     // pipeline setup
-    void make_descriptor_set_layouts();
-    void make_pipeline();
-
-    void finalize_setup();
-    void make_frame_resources();
+    void makeDescriptorSetLayouts();
+    void makePipeline();
+    void finalizeSetup();
+    void makeFrameResources();
 
     // asset setup
-    void make_assets();
+    void makeAssets();
 
-    void prepare_scene(vk::CommandBuffer commandBuffer);
-    void prepare_frame(uint32_t imageIdx, Scene *scene);
-    void prepare_to_trace_barrier(vk::CommandBuffer commandBufer,
-                                  vk::Image img);
-    void dispatch_raytrace(vk::CommandBuffer commandBufer, uint32_t imgIdx);
-    void prepare_to_present_barrier(vk::CommandBuffer commandBuffer,
-                                    vk::Image img);
+    void prepareScene(vk::CommandBuffer commandBuffer);
+    void prepareFrame(uint32_t imageIdx, Scene *scene);
+    void prepareRaytrace(vk::CommandBuffer commandBufer, vk::Image img);
+    void dispatchRaytrace(vk::CommandBuffer commandBufer, uint32_t imgIdx);
+    void preparePresent(vk::CommandBuffer commandBuffer, vk::Image img);
 };

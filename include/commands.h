@@ -11,9 +11,9 @@ namespace vkInit {
         std::vector<vkUtil::SwapChainFrame> &frames;
     };
 
-    vk::CommandPool make_command_pool(vk::Device device,
-                                      vk::PhysicalDevice physicalDevice,
-                                      vk::SurfaceKHR surface) {
+    vk::CommandPool makeCommandPool(vk::Device device,
+                                    vk::PhysicalDevice physicalDevice,
+                                    vk::SurfaceKHR surface) {
         vkUtil::QueueFamilyIndices queueFamIndices =
             vkUtil::findQueueFamilies(physicalDevice, surface);
 
@@ -34,7 +34,7 @@ namespace vkInit {
     /**
      * @brief makes only the main command buffer
      */
-    vk::CommandBuffer make_command_buffer(CommandBufferInputChunk inputChunk) {
+    vk::CommandBuffer makeCommandBuffer(CommandBufferInputChunk inputChunk) {
         vk::CommandBufferAllocateInfo allocInfo = {};
         allocInfo.commandPool = inputChunk.commandPool;
         allocInfo.level = vk::CommandBufferLevel::ePrimary;
@@ -57,7 +57,7 @@ namespace vkInit {
     /**
      * @brief makes a command buffer for each frame
      */
-    void make_frame_command_buffers(CommandBufferInputChunk inputChunk) {
+    void makeFrameCommandBuffers(CommandBufferInputChunk inputChunk) {
         vk::CommandBufferAllocateInfo allocInfo = {};
         allocInfo.commandPool = inputChunk.commandPool;
         allocInfo.level = vk::CommandBufferLevel::ePrimary;

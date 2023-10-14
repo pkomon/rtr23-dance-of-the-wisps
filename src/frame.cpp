@@ -2,17 +2,17 @@
 #include "image.h"
 #include "memory.h"
 
-void vkUtil::SwapChainFrame::make_descriptor_resources() {
+void vkUtil::SwapChainFrame::makeDescriptorResources() {
     colorBufferDescriptor.imageLayout = vk::ImageLayout::eGeneral;
     colorBufferDescriptor.imageView = imageView;
     colorBufferDescriptor.sampler = nullptr;
 }
 
-void vkUtil::SwapChainFrame::write_descriptor_set() {
+void vkUtil::SwapChainFrame::writeDescriptorSet() {
     logicalDevice.updateDescriptorSets(writeOps, nullptr);
 }
 
-void vkUtil::SwapChainFrame::record_write_operations() {
+void vkUtil::SwapChainFrame::recordWriteOperations() {
 
     vk::WriteDescriptorSet colorBufferOp;
 

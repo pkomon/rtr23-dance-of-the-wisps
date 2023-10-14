@@ -6,7 +6,6 @@
 #include "instance.h"
 #include "mesh.h"
 #include "obj_mesh.h"
-#include "pipeline.h"
 #include "swapchain.h"
 #include "sync.h"
 
@@ -15,16 +14,16 @@ Engine::Engine(int width, int height, GLFWwindow *window) {
     this->height = height;
     this->window = window;
 
-    make_instance();
-    make_device();
-    make_descriptor_set_layouts();
-    make_pipeline();
-    finalize_setup();
-    make_assets();
+    makeInstance();
+    makeDevice();
+    makeDescriptorSetLayouts();
+    makePipeline();
+    finalizeSetup();
+    makeAssets();
 }
 
-void Engine::make_instance() {
-    instance = vkInit::make_instance("ID Tech 12");
+void Engine::makeInstance() {
+    instance = vkInit::makeInstance("ID Tech 12");
     dldi = vk::DispatchLoaderDynamic(instance, vkGetInstanceProcAddr);
 
     VkSurfaceKHR c_style_surface;
@@ -37,20 +36,20 @@ void Engine::make_instance() {
     surface = c_style_surface;
 }
 
-void Engine::make_device() {
-    physicalDevice = vkInit::choose_physical_device(instance);
-    device = vkInit::create_logical_device(physicalDevice, surface);
+void Engine::makeDevice() {
+    physicalDevice = vkInit::choosePhysicalDevice(instance);
+    device = vkInit::createLogicalDevice(physicalDevice, surface);
     std::array<vk::Queue, 2> queues =
-        vkInit::get_queues(physicalDevice, device, surface);
+        vkInit::getQueues(physicalDevice, device, surface);
     graphicsQueue = queues[0];
     presentQueue = queues[1];
-    make_swapchain();
+    makeSwapchain();
     frameNumber = 0;
 }
 
-void Engine::make_swapchain() {
-    vkInit::SwapChainBundle bundle = vkInit::create_swapchain(
-        device, physicalDevice, surface, width, height);
+void Engine::makeSwapchain() {
+    vkInit::SwapChainBundle bundle =
+        vkInit::createSwapchain(device, physicalDevice, surface, width, height);
     swapchain = bundle.swapchain;
     swapchainFrames = bundle.frames;
     swapchainFormat = bundle.format;
@@ -65,7 +64,7 @@ void Engine::make_swapchain() {
     }
 }
 
-void Engine::recreate_swapchain() {
+void Engine::recreateSwapchain() {
     // stall the windowing library until we have valid width
     width = 0, height = 0;
     while (width == 0 || height == 0) {
@@ -75,17 +74,17 @@ void Engine::recreate_swapchain() {
 
     device.waitIdle();
 
-    cleanup_swapchain();
-    make_swapchain();
-    make_frame_resources();
+    cleanSwapchain();
+    makeSwapchain();
+    makeFrameResources();
 
     // recreate command buffers for each frame
     vkInit::CommandBufferInputChunk commandBufferInput = {device, commandPool,
                                                           swapchainFrames};
-    vkInit::make_frame_command_buffers(commandBufferInput);
+    vkInit::makeFrameCommandBuffers(commandBufferInput);
 }
 
-void Engine::make_descriptor_set_layouts() {
+void Engine::makeDescriptorSetLayouts() {
     vkInit::DescriptorSetLayoutData bindings;
     bindings.count = 1;
     bindings.indices.push_back(0);
@@ -94,10 +93,10 @@ void Engine::make_descriptor_set_layouts() {
     bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
 
     typeToFrameSetLayout[PipelineTypes::RAYTRACE] =
-        vkInit::make_descriptor_set_layout(device, bindings);
+        vkInit::makeDescriptorSetLayout(device, bindings);
 }
 
-void Engine::make_pipeline() {
+void Engine::makePipeline() {
     // NOTE: this is ugly, but ok for now
     auto currentPath = std::filesystem::current_path(); // this should be root
     std::string shadersPathStr{currentPath.string() +
@@ -123,53 +122,52 @@ void Engine::make_pipeline() {
     computePipelineBuilder.reset();
 }
 
-void Engine::make_frame_resources() {
+void Engine::makeFrameResources() {
     vkInit::DescriptorSetLayoutData bindings;
     bindings.count = 1;
     bindings.types.push_back(vk::DescriptorType::eStorageImage);
     typeToFrameDescriptorPool[PipelineTypes::RAYTRACE] =
-        vkInit::make_descriptor_pool(device, swapchainFrames.size(), bindings);
+        vkInit::makeDescriptorPool(device, swapchainFrames.size(), bindings);
 
     for (vkUtil::SwapChainFrame &frame : swapchainFrames) {
         // 1 fench for the draw commands
         // 2 semiphores image availability and render finished
-        frame.imageAvailable = vkInit::make_semaphore(device);
-        frame.renderFinished = vkInit::make_semaphore(device);
-        frame.inFlight = vkInit::make_fence(device);
-        frame.make_descriptor_resources();
+        frame.imageAvailable = vkInit::makeSemaphore(device);
+        frame.renderFinished = vkInit::makeSemaphore(device);
+        frame.inFlight = vkInit::makeFence(device);
+        frame.makeDescriptorResources();
         frame.typeToDescriptorSet[PipelineTypes::RAYTRACE] =
-            vkInit::allocate_descriptor_set(
+            vkInit::allocateDescriptorSet(
                 device, typeToFrameDescriptorPool[PipelineTypes::RAYTRACE],
                 typeToFrameSetLayout[PipelineTypes::RAYTRACE]);
-        frame.record_write_operations();
+        frame.recordWriteOperations();
     }
 }
 
-void Engine::finalize_setup() {
+void Engine::finalizeSetup() {
     // 1. Command pool
-    commandPool = vkInit::make_command_pool(device, physicalDevice, surface);
+    commandPool = vkInit::makeCommandPool(device, physicalDevice, surface);
 
     // 2. Command buffers
     vkInit::CommandBufferInputChunk commandBufferInput = {device, commandPool,
                                                           swapchainFrames};
-    mainCommandBuffer = vkInit::make_command_buffer(commandBufferInput);
-    vkInit::make_frame_command_buffers(commandBufferInput);
+    mainCommandBuffer = vkInit::makeCommandBuffer(commandBufferInput);
+    vkInit::makeFrameCommandBuffers(commandBufferInput);
 
     // 3. synch structures
-    make_frame_resources();
+    makeFrameResources();
 }
 
-void Engine::make_assets() {}
+void Engine::makeAssets() {}
 
-void Engine::prepare_scene(vk::CommandBuffer commandBuffer) {}
+void Engine::prepareScene(vk::CommandBuffer commandBuffer) {}
 
-void Engine::prepare_frame(uint32_t imageIdx, Scene *scene) {
+void Engine::prepareFrame(uint32_t imageIdx, Scene *scene) {
     vkUtil::SwapChainFrame &frame = swapchainFrames[imageIdx];
-    frame.write_descriptor_set();
+    frame.writeDescriptorSet();
 }
 
-void Engine::prepare_to_trace_barrier(vk::CommandBuffer commandBufer,
-                                      vk::Image img) {
+void Engine::prepareRaytrace(vk::CommandBuffer commandBufer, vk::Image img) {
     vk::ImageSubresourceRange imgSubresourceRange;
     imgSubresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
     imgSubresourceRange.baseMipLevel = 0;
@@ -196,8 +194,7 @@ void Engine::prepare_to_trace_barrier(vk::CommandBuffer commandBufer,
                                  nullptr, nullptr, barrier);
 }
 
-void Engine::dispatch_raytrace(vk::CommandBuffer commandBufer,
-                               uint32_t imgIdx) {
+void Engine::dispatchRaytrace(vk::CommandBuffer commandBufer, uint32_t imgIdx) {
     commandBufer.bindPipeline(vk::PipelineBindPoint::eCompute,
                               typeToPipeline[PipelineTypes::RAYTRACE]);
     commandBufer.bindDescriptorSets(
@@ -209,8 +206,7 @@ void Engine::dispatch_raytrace(vk::CommandBuffer commandBufer,
                           static_cast<uint32_t>(swapchainExtent.height / 8), 1);
 }
 
-void Engine::prepare_to_present_barrier(vk::CommandBuffer commandBuffer,
-                                        vk::Image img) {
+void Engine::preparePresent(vk::CommandBuffer commandBuffer, vk::Image img) {
     vk::ImageSubresourceRange imgSubresourceRange;
     imgSubresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
     imgSubresourceRange.baseMipLevel = 0;
@@ -250,16 +246,16 @@ void Engine::render(Scene *scene) {
             nullptr);
         imageIdx = acquireImg.value;
     } catch (vk::OutOfDateKHRError err) {
-        recreate_swapchain();
+        recreateSwapchain();
         return;
     } catch (vk::IncompatibleDisplayKHRError error) {
-        recreate_swapchain();
+        recreateSwapchain();
         return;
     } catch (vk::SystemError err) {
         std::cout << "Failed to acquire swapchain image!" << std::endl;
     }
 
-    prepare_frame(imageIdx, scene);
+    prepareFrame(imageIdx, scene);
 
     // compute raytrace
     vk::CommandBuffer commandBuffer =
@@ -274,10 +270,10 @@ void Engine::render(Scene *scene) {
     }
 
     // grabs the image and transitions it from Undefined to General layout
-    prepare_to_trace_barrier(commandBuffer, swapchainFrames[imageIdx].image);
-    dispatch_raytrace(commandBuffer, imageIdx);
+    prepareRaytrace(commandBuffer, swapchainFrames[imageIdx].image);
+    dispatchRaytrace(commandBuffer, imageIdx);
     // transition it from a General into a PresentSrcKHR layout
-    prepare_to_present_barrier(commandBuffer, swapchainFrames[imageIdx].image);
+    preparePresent(commandBuffer, swapchainFrames[imageIdx].image);
 
     try {
         commandBuffer.end();
@@ -324,7 +320,7 @@ void Engine::render(Scene *scene) {
 
     if (presentResult == vk::Result::eErrorOutOfDateKHR ||
         presentResult == vk::Result::eSuboptimalKHR) {
-        recreate_swapchain();
+        recreateSwapchain();
         return;
     }
 
@@ -332,7 +328,7 @@ void Engine::render(Scene *scene) {
     frameNumber = (frameNumber + 1) % maxFramesInFlight;
 }
 
-void Engine::cleanup_swapchain() {
+void Engine::cleanSwapchain() {
     for (vkUtil::SwapChainFrame &frame : swapchainFrames) {
         frame.destroy();
     }
@@ -352,7 +348,7 @@ Engine::~Engine() {
         device.destroyPipelineLayout(typeToPipelineLayout[type]);
     }
 
-    cleanup_swapchain();
+    cleanSwapchain();
 
     for (PipelineTypes type : pipelineTypes) {
         device.destroyDescriptorSetLayout(typeToFrameSetLayout[type]);

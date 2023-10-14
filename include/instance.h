@@ -3,8 +3,8 @@
 
 // namespace for creation functions/definitions etc.
 namespace vkInit {
-    bool supported(std::vector<const char *> &extensions,
-                   std::vector<const char *> &layers) {
+    bool isSupported(std::vector<const char *> &extensions,
+                     std::vector<const char *> &layers) {
         // check extension support
         std::vector<vk::ExtensionProperties> supportedExtensions =
             vk::enumerateInstanceExtensionProperties();
@@ -59,7 +59,7 @@ namespace vkInit {
         return true;
     }
 
-    vk::Instance make_instance(const char *applicationName) {
+    vk::Instance makeInstance(const char *applicationName) {
         std::cout << "Making an instance...\n";
 
         // scan the system to figure out which vulkan version is in support
@@ -102,7 +102,7 @@ namespace vkInit {
         std::vector<const char *> layers;
         layers.push_back("VK_LAYER_KHRONOS_validation");
 
-        if (!supported(extensions, layers)) {
+        if (!isSupported(extensions, layers)) {
             return nullptr;
         }
 

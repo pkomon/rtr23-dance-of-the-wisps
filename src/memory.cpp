@@ -53,7 +53,7 @@ void vkUtil::allocatedBufferMemory(Buffer &buffer, const BufferInput &input) {
 void vkUtil::copyBuffer(Buffer &srcBuffer, Buffer &dstBuffer,
                         vk::DeviceSize size, vk::Queue queue,
                         vk::CommandBuffer commandBuffer) {
-    start_job(commandBuffer);
+    startJob(commandBuffer);
 
     vk::BufferCopy copyRegion;
     copyRegion.srcOffset = 0;
@@ -62,5 +62,5 @@ void vkUtil::copyBuffer(Buffer &srcBuffer, Buffer &dstBuffer,
     commandBuffer.copyBuffer(srcBuffer.vkBuffer, dstBuffer.vkBuffer, 1,
                              &copyRegion);
 
-    end_job(commandBuffer, queue);
+    endJob(commandBuffer, queue);
 }

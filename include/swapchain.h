@@ -20,8 +20,8 @@ namespace vkInit {
         vk::Extent2D extent;
     };
 
-    SwapChainSupportDetails query_swapchain_support(vk::PhysicalDevice device,
-                                                    vk::SurfaceKHR surface) {
+    SwapChainSupportDetails querySwapchainSupport(vk::PhysicalDevice device,
+                                                  vk::SurfaceKHR surface) {
         SwapChainSupportDetails support;
         support.capabilities = device.getSurfaceCapabilitiesKHR(surface);
 
@@ -53,27 +53,27 @@ namespace vkInit {
 
         std::cout << "\tsupported transforms:\n";
         std::vector<std::string> stringList =
-            log_transform_bits(support.capabilities.supportedTransforms);
+            logTransformBits(support.capabilities.supportedTransforms);
         for (std::string line : stringList) {
             std::cout << "\t\t" << line << "\n";
         }
 
         std::cout << "\tcurrent transform:\n";
-        stringList = log_transform_bits(support.capabilities.currentTransform);
+        stringList = logTransformBits(support.capabilities.currentTransform);
         for (std::string line : stringList) {
             std::cout << "\t\t" << line << "\n";
         }
 
         std::cout << "\tsupported alpha operations:\n";
-        stringList = log_alpha_composite_bits(
-            support.capabilities.supportedCompositeAlpha);
+        stringList =
+            logAlphaCompositeBits(support.capabilities.supportedCompositeAlpha);
         for (std::string line : stringList) {
             std::cout << "\t\t" << line << "\n";
         }
 
         std::cout << "\tsupported image usage:\n";
         stringList =
-            log_image_usage_bits(support.capabilities.supportedUsageFlags);
+            logImageUsageBits(support.capabilities.supportedUsageFlags);
         for (std::string line : stringList) {
             std::cout << "\t\t" << line << "\n";
         }
@@ -89,14 +89,14 @@ namespace vkInit {
 
         support.presentModes = device.getSurfacePresentModesKHR(surface);
         for (vk::PresentModeKHR presentMode : support.presentModes) {
-            std::cout << "\t" << log_present_mode(presentMode) << "\n";
+            std::cout << "\t" << logPresentMode(presentMode) << "\n";
         }
 
         return support;
     }
 
     vk::SurfaceFormatKHR
-    choose_swapchain_surface_format(std::vector<vk::SurfaceFormatKHR> formats) {
+    chooseSwapchainSurfaceFormat(std::vector<vk::SurfaceFormatKHR> formats) {
         for (vk::SurfaceFormatKHR format : formats) {
             if (format.format == vk::Format::eB8G8R8A8Unorm &&
                 format.colorSpace == vk::ColorSpaceKHR::eSrgbNonlinear) {
@@ -107,8 +107,8 @@ namespace vkInit {
         return formats[0];
     }
 
-    vk::PresentModeKHR choose_swapchain_present_mode(
-        std::vector<vk::PresentModeKHR> presentModes) {
+    vk::PresentModeKHR
+    chooseSwapchainPresentMode(std::vector<vk::PresentModeKHR> presentModes) {
         for (vk::PresentModeKHR presentMode : presentModes) {
             if (presentMode == vk::PresentModeKHR::eMailbox) {
                 return presentMode;
@@ -119,8 +119,8 @@ namespace vkInit {
     }
 
     vk::Extent2D
-    choose_swapchain_extent(uint32_t width, uint32_t height,
-                            vk::SurfaceCapabilitiesKHR capabilities) {
+    chooseSwapchainExtent(uint32_t width, uint32_t height,
+                          vk::SurfaceCapabilitiesKHR capabilities) {
         if (capabilities.currentExtent.width != UINT32_MAX) {
             return capabilities.currentExtent;
         } else {
@@ -136,18 +136,18 @@ namespace vkInit {
         }
     }
 
-    SwapChainBundle create_swapchain(vk::Device logicalDevice,
-                                     vk::PhysicalDevice physicalDevice,
-                                     vk::SurfaceKHR surface, int width,
-                                     int height) {
+    SwapChainBundle createSwapchain(vk::Device logicalDevice,
+                                    vk::PhysicalDevice physicalDevice,
+                                    vk::SurfaceKHR surface, int width,
+                                    int height) {
         SwapChainSupportDetails support =
-            query_swapchain_support(physicalDevice, surface);
+            querySwapchainSupport(physicalDevice, surface);
         vk::SurfaceFormatKHR format =
-            choose_swapchain_surface_format(support.formats);
+            chooseSwapchainSurfaceFormat(support.formats);
         vk::PresentModeKHR presentMode =
-            choose_swapchain_present_mode(support.presentModes);
+            chooseSwapchainPresentMode(support.presentModes);
         vk::Extent2D extent =
-            choose_swapchain_extent(width, height, support.capabilities);
+            chooseSwapchainExtent(width, height, support.capabilities);
         uint32_t imageCount = std::min(support.capabilities.maxImageCount,
                                        support.capabilities.minImageCount + 1);
 
@@ -187,7 +187,7 @@ namespace vkInit {
 
         for (size_t i = 0; i < images.size(); ++i) {
             bundle.frames[i].image = images[i];
-            bundle.frames[i].imageView = vkImage::make_image_view(
+            bundle.frames[i].imageView = vkImage::makeImageView(
                 logicalDevice, images[i], format.format,
                 vk::ImageAspectFlagBits::eColor, vk::ImageViewType::e2D, 1);
         }

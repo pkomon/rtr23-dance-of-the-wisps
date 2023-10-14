@@ -13,8 +13,8 @@ namespace vkInit {
     }
 
     vk::DebugUtilsMessengerEXT
-    make_debug_messenger(vk::Instance &instance,
-                         vk::DispatchLoaderDynamic &dldi) {
+    makeDebugMessenger(vk::Instance &instance,
+                       vk::DispatchLoaderDynamic &dldi) {
         vk::DebugUtilsMessengerCreateInfoEXT createInfo =
             vk::DebugUtilsMessengerCreateInfoEXT(
                 vk::DebugUtilsMessengerCreateFlagsEXT(),
@@ -29,7 +29,7 @@ namespace vkInit {
     }
 
     std::vector<std::string>
-    log_transform_bits(vk::SurfaceTransformFlagsKHR bits) {
+    logTransformBits(vk::SurfaceTransformFlagsKHR bits) {
         std::vector<std::string> result;
 
         if (bits & vk::SurfaceTransformFlagBitsKHR::eIdentity) {
@@ -66,7 +66,7 @@ namespace vkInit {
     }
 
     std::vector<std::string>
-    log_alpha_composite_bits(vk::CompositeAlphaFlagsKHR bits) {
+    logAlphaCompositeBits(vk::CompositeAlphaFlagsKHR bits) {
         std::vector<std::string> result;
 
         if (bits & vk::CompositeAlphaFlagBitsKHR::eOpaque) {
@@ -87,7 +87,7 @@ namespace vkInit {
         return result;
     }
 
-    std::vector<std::string> log_image_usage_bits(vk::ImageUsageFlags bits) {
+    std::vector<std::string> logImageUsageBits(vk::ImageUsageFlags bits) {
         std::vector<std::string> result;
 
         if (bits & vk::ImageUsageFlagBits::eTransferSrc) {
@@ -145,7 +145,7 @@ suitable for use as a fragment shading rate attachment or shading rate image");
         return result;
     }
 
-    std::string log_present_mode(vk::PresentModeKHR presentMode) {
+    std::string logPresentMode(vk::PresentModeKHR presentMode) {
 
         if (presentMode == vk::PresentModeKHR::eImmediate) {
             return "immediate: the presentation engine does not wait for a vertical blanking period \
@@ -201,7 +201,7 @@ This mode may result in visible tearing if rendering to the image is not timed c
         return "none/undefined";
     }
 
-    void log_device_properties(const vk::PhysicalDevice &device) {
+    void logDeviceProperties(const vk::PhysicalDevice &device) {
         vk::PhysicalDeviceProperties properties = device.getProperties();
 
         std::cout << "Device name: " << properties.deviceName << "\n";

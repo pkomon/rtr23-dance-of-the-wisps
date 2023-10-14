@@ -14,7 +14,7 @@ private:
     int numFrames;
     float frameTime;
 
-    void build_glfw_window(int width, int height);
+    void buildGlfwWindow(int width, int height);
     void calculateFrameRate();
 
 public:
