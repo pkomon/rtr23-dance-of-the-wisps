@@ -1,13 +1,13 @@
 #pragma once
 
 #include "config.h"
+#include "cubemap.h"
 #include "frame.h"
 #include "image.h"
-#include "scene.h"
-#include "vertex_menagerie.h"
-#include "texture.h"
-#include "cubemap.h"
 #include "job.h"
+#include "scene.h"
+#include "texture.h"
+#include "vertex_menagerie.h"
 #include "worker_thread.h"
 
 class Engine {
@@ -45,9 +45,8 @@ private:
 
     // pipeline related variables
     std::vector<PipelineTypes> pipelineTypes = {
-        {PipelineTypes::RAYTRACE, PipelineTypes::SCREEN}};
+        {PipelineTypes::RAYTRACE}};
     std::unordered_map<PipelineTypes, vk::PipelineLayout> typeToPipelineLayout;
-    std::unordered_map<PipelineTypes, vk::RenderPass> typeToRenderPass;
     std::unordered_map<PipelineTypes, vk::Pipeline> typeToPipeline;
 
     // command related variables
@@ -60,10 +59,8 @@ private:
     // Descriptor objects
     std::unordered_map<PipelineTypes, vk::DescriptorSetLayout>
         typeToFrameSetLayout;
-    std::unordered_map<PipelineTypes, vk::DescriptorPool> typeToFrameDescriptorPool;
-    std::unordered_map<PipelineTypes, vk::DescriptorSetLayout>
-        typeToMeshSetLayout;
-    vk::DescriptorPool meshDescriptorPool;
+    std::unordered_map<PipelineTypes, vk::DescriptorPool>
+        typeToFrameDescriptorPool;
 
     // instance setup
     void make_instance();
@@ -79,7 +76,6 @@ private:
     void make_pipeline();
 
     void finalize_setup();
-    void make_framebuffers();
     void make_frame_resources();
 
     // asset setup
@@ -87,9 +83,9 @@ private:
 
     void prepare_scene(vk::CommandBuffer commandBuffer);
     void prepare_frame(uint32_t imageIdx, Scene *scene);
-    void prepare_to_trace_barrier(vk::CommandBuffer commandBufer, vk::Image img);
+    void prepare_to_trace_barrier(vk::CommandBuffer commandBufer,
+                                  vk::Image img);
     void dispatch_raytrace(vk::CommandBuffer commandBufer, uint32_t imgIdx);
-    void enforce_barrier(vk::CommandBuffer commandBuffer, vk::Image img);
-    void record_draw_commands_screen(vk::CommandBuffer commandBuffer,
-                              uint32_t imageIdx, Scene *scene);
+    void prepare_to_present_barrier(vk::CommandBuffer commandBuffer,
+                                    vk::Image img);
 };

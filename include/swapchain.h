@@ -162,7 +162,7 @@ namespace vkInit {
         vk::SwapchainCreateInfoKHR createInfo = vk::SwapchainCreateInfoKHR(
             vk::SwapchainCreateFlagsKHR(), surface, imageCount, format.format,
             format.colorSpace, extent, 1,
-            vk::ImageUsageFlagBits::eColorAttachment);
+            vk::ImageUsageFlagBits::eStorage);
 
         vkUtil::QueueFamilyIndices indices =
             vkUtil::findQueueFamilies(physicalDevice, surface, debug);

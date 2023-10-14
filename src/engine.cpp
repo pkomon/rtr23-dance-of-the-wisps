@@ -89,7 +89,6 @@ void Engine::recreate_swapchain() {
 
     cleanup_swapchain();
     make_swapchain();
-    make_framebuffers();
     make_frame_resources();
 
     // recreate command buffers for each frame
@@ -100,20 +99,11 @@ void Engine::recreate_swapchain() {
 
 void Engine::make_descriptor_set_layouts() {
     vkInit::DescriptorSetLayoutData bindings;
-
-    // Screen
     bindings.count = 1;
     bindings.indices.push_back(0);
-    bindings.types.push_back(vk::DescriptorType::eCombinedImageSampler);
+    bindings.types.push_back(vk::DescriptorType::eStorageImage);
     bindings.counts.push_back(1);
-    bindings.stages.push_back(vk::ShaderStageFlagBits::eFragment);
-
-    typeToFrameSetLayout[PipelineTypes::SCREEN] =
-        vkInit::make_descriptor_set_layout(device, bindings, debugMode);
-
-    // raytrace
-    bindings.types[0] = vk::DescriptorType::eStorageImage;
-    bindings.stages[0] = vk::ShaderStageFlagBits::eCompute;
+    bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
 
     typeToFrameSetLayout[PipelineTypes::RAYTRACE] =
         vkInit::make_descriptor_set_layout(device, bindings, debugMode);
@@ -143,46 +133,12 @@ void Engine::make_pipeline() {
     typeToPipelineLayout[PipelineTypes::RAYTRACE] = computeOutput.layout;
     typeToPipeline[PipelineTypes::RAYTRACE] = computeOutput.pipeline;
     computePipelineBuilder.reset();
-
-    // Screen
-    std::string vertexShaderPath = shadersPathStr + "\\screen_vertex.spv";
-    std::string fragmentShaderPath = shadersPathStr + "\\screen_fragment.spv";
-    vkInit::PipelineBuilder pipelineBuilder(device);
-    pipelineBuilder.specify_vertex_shader(vertexShaderPath.data());
-    pipelineBuilder.specify_fragment_shader(fragmentShaderPath.data());
-    pipelineBuilder.specify_swapchain_extent(swapchainExtent); 
-    pipelineBuilder.clear_depth_attachment();
-    pipelineBuilder.add_descriptor_set_layout(
-        typeToFrameSetLayout[PipelineTypes::SCREEN]);
-    pipelineBuilder.add_color_attachment(swapchainFormat, 0);
-    vkInit::GraphicsPipelineOutBundle output = pipelineBuilder.build();
-    typeToPipelineLayout[PipelineTypes::SCREEN] = output.layout;
-    typeToRenderPass[PipelineTypes::SCREEN] = output.renderPass;
-    typeToPipeline[PipelineTypes::SCREEN] = output.pipeline;
-    pipelineBuilder.reset();
-}
-
-void Engine::make_framebuffers() {
-    vkInit::FrameBufferInput frameBufferInput;
-    frameBufferInput.device = device;
-    frameBufferInput.typeToRenderPass = typeToRenderPass;
-    frameBufferInput.swapchainExtent = swapchainExtent;
-    vkInit::make_framebuffers(frameBufferInput, swapchainFrames, debugMode);
 }
 
 void Engine::make_frame_resources() {
     vkInit::DescriptorSetLayoutData bindings;
-
-    // Screen
     bindings.count = 1;
-    bindings.types.push_back(vk::DescriptorType::eCombinedImageSampler);
-    typeToFrameDescriptorPool[PipelineTypes::SCREEN] =
-        vkInit::make_descriptor_pool(
-            device, static_cast<uint32_t>(swapchainFrames.size()), bindings,
-            debugMode);
-
-    // Raytrace
-    bindings.types[0] = vk::DescriptorType::eStorageImage;
+    bindings.types.push_back(vk::DescriptorType::eStorageImage);
     typeToFrameDescriptorPool[PipelineTypes::RAYTRACE] =
         vkInit::make_descriptor_pool(device, swapchainFrames.size(), bindings,
                                      debugMode);
@@ -193,39 +149,28 @@ void Engine::make_frame_resources() {
         frame.imageAvailable = vkInit::make_semaphore(device, debugMode);
         frame.renderFinished = vkInit::make_semaphore(device, debugMode);
         frame.inFlight = vkInit::make_fence(device, debugMode);
-        frame.colorBuffer = new vkImage::StorageImage(physicalDevice, device,
-                                                      swapchainExtent.width,
-                                                      swapchainExtent.height);
-        frame.colorBuffer->initialize(mainCommandBuffer, graphicsQueue);
         frame.make_descriptor_resources();
         frame.typeToDescriptorSet[PipelineTypes::RAYTRACE] =
             vkInit::allocate_descriptor_set(
                 device, typeToFrameDescriptorPool[PipelineTypes::RAYTRACE],
                 typeToFrameSetLayout[PipelineTypes::RAYTRACE]);
-        frame.typeToDescriptorSet[PipelineTypes::SCREEN] =
-            vkInit::allocate_descriptor_set(
-                device, typeToFrameDescriptorPool[PipelineTypes::SCREEN],
-                typeToFrameSetLayout[PipelineTypes::SCREEN]);
         frame.record_write_operations();
     }
 }
 
 void Engine::finalize_setup() {
-    // 1. Framebuffers
-    make_framebuffers();
-
-    // 2. Command pool
+    // 1. Command pool
     commandPool =
         vkInit::make_command_pool(device, physicalDevice, surface, debugMode);
 
-    // 3. Command buffers
+    // 2. Command buffers
     vkInit::CommandBufferInputChunk commandBufferInput = {device, commandPool,
                                                           swapchainFrames};
     mainCommandBuffer =
         vkInit::make_command_buffer(commandBufferInput, debugMode);
     vkInit::make_frame_command_buffers(commandBufferInput, debugMode);
 
-    // 4. synch structures
+    // 3. synch structures
     make_frame_resources();
 }
 
@@ -279,7 +224,8 @@ void Engine::dispatch_raytrace(vk::CommandBuffer commandBufer,
                           static_cast<uint32_t>(swapchainExtent.height / 8), 1);
 }
 
-void Engine::enforce_barrier(vk::CommandBuffer commandBuffer, vk::Image img) {
+void Engine::prepare_to_present_barrier(vk::CommandBuffer commandBuffer,
+                                        vk::Image img) {
     vk::ImageSubresourceRange imgSubresourceRange;
     imgSubresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
     imgSubresourceRange.baseMipLevel = 0;
@@ -289,7 +235,7 @@ void Engine::enforce_barrier(vk::CommandBuffer commandBuffer, vk::Image img) {
 
     vk::ImageMemoryBarrier barrier;
     barrier.oldLayout = vk::ImageLayout::eGeneral;
-    barrier.newLayout = vk::ImageLayout::eColorAttachmentOptimal;
+    barrier.newLayout = vk::ImageLayout::ePresentSrcKHR;
     barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     barrier.image = img;
@@ -300,38 +246,9 @@ void Engine::enforce_barrier(vk::CommandBuffer commandBuffer, vk::Image img) {
     srcStage = vk::PipelineStageFlagBits::eComputeShader;
 
     barrier.dstAccessMask = vk::AccessFlagBits::eNoneKHR;
-    dstStage = vk::PipelineStageFlagBits::eTopOfPipe;
+    dstStage = vk::PipelineStageFlagBits::eBottomOfPipe;
     commandBuffer.pipelineBarrier(srcStage, dstStage, vk::DependencyFlags(),
                                   nullptr, nullptr, barrier);
-}
-
-void Engine::record_draw_commands_screen(vk::CommandBuffer commandBuffer,
-                                         uint32_t imageIdx, Scene *scene) {
-
-    vk::RenderPassBeginInfo renderPassInfo = {};
-    renderPassInfo.renderPass = typeToRenderPass[PipelineTypes::SCREEN];
-    renderPassInfo.framebuffer =
-        swapchainFrames[imageIdx].typeToFrameBuffer[PipelineTypes::SCREEN];
-    renderPassInfo.renderArea.offset.x = 0;
-    renderPassInfo.renderArea.offset.y = 0;
-    renderPassInfo.renderArea.extent = swapchainExtent;
-
-    vk::ClearValue clearColor = {std::array<float, 4>{0.0f, 0.0f, 0.0f, 1.0f}};
-    std::vector<vk::ClearValue> clearValues = {{clearColor}};
-    renderPassInfo.clearValueCount = clearValues.size();
-    renderPassInfo.pClearValues = clearValues.data();
-
-    commandBuffer.beginRenderPass(&renderPassInfo,
-                                  vk::SubpassContents::eInline);
-    commandBuffer.bindPipeline(vk::PipelineBindPoint::eGraphics,
-                               typeToPipeline[PipelineTypes::SCREEN]);
-    commandBuffer.bindDescriptorSets(
-        vk::PipelineBindPoint::eGraphics,
-        typeToPipelineLayout[PipelineTypes::SCREEN], 0,
-        swapchainFrames[imageIdx].typeToDescriptorSet[PipelineTypes::SCREEN],
-        nullptr);
-    commandBuffer.draw(6, 1, 0, 0);
-    commandBuffer.endRenderPass();
 }
 
 void Engine::render(Scene *scene) {
@@ -377,10 +294,8 @@ void Engine::render(Scene *scene) {
     // grabs the image and transitions it from Undefined to General layout
     prepare_to_trace_barrier(commandBuffer, swapchainFrames[imageIdx].image);
     dispatch_raytrace(commandBuffer, imageIdx);
-
-    // transition it from a General into a ColorAttachmentOptimal layout
-    enforce_barrier(commandBuffer, swapchainFrames[imageIdx].image);
-    record_draw_commands_screen(commandBuffer, imageIdx, scene);
+    // transition it from a General into a PresentSrcKHR layout
+    prepare_to_present_barrier(commandBuffer, swapchainFrames[imageIdx].image);
 
     try {
         commandBuffer.end();
@@ -448,8 +363,6 @@ void Engine::cleanup_swapchain() {
     device.destroySwapchainKHR(swapchain);
     device.destroyDescriptorPool(
         typeToFrameDescriptorPool[PipelineTypes::RAYTRACE]);
-    device.destroyDescriptorPool(
-        typeToFrameDescriptorPool[PipelineTypes::SCREEN]);
 }
 
 Engine::~Engine() {
@@ -464,7 +377,6 @@ Engine::~Engine() {
     for (PipelineTypes type : pipelineTypes) {
         device.destroyPipeline(typeToPipeline[type]);
         device.destroyPipelineLayout(typeToPipelineLayout[type]);
-        device.destroyRenderPass(typeToRenderPass[type]);
     }
 
     cleanup_swapchain();

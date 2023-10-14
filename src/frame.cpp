@@ -2,7 +2,11 @@
 #include "image.h"
 #include "memory.h"
 
-void vkUtil::SwapChainFrame::make_descriptor_resources() {}
+void vkUtil::SwapChainFrame::make_descriptor_resources() {
+    colorBufferDescriptor.imageLayout = vk::ImageLayout::eGeneral;
+    colorBufferDescriptor.imageView = imageView;
+    colorBufferDescriptor.sampler = nullptr;
+}
 
 void vkUtil::SwapChainFrame::write_descriptor_set() {
     logicalDevice.updateDescriptorSets(writeOps, nullptr);
@@ -10,26 +14,16 @@ void vkUtil::SwapChainFrame::write_descriptor_set() {
 
 void vkUtil::SwapChainFrame::record_write_operations() {
 
-    vk::WriteDescriptorSet camVectorWriteOp, colorBufferWriteOp,
-        colorBufferReadOp;
+    vk::WriteDescriptorSet colorBufferOp;
 
-    colorBufferWriteOp.dstSet = typeToDescriptorSet[PipelineTypes::RAYTRACE];
-    colorBufferWriteOp.dstBinding = 0;
-    colorBufferWriteOp.dstArrayElement = 0;
-    colorBufferWriteOp.descriptorCount = 1;
-    colorBufferWriteOp.descriptorType = vk::DescriptorType::eStorageImage;
-    colorBufferWriteOp.pImageInfo = &(colorBuffer->writeDesc);
+    colorBufferOp.dstSet = typeToDescriptorSet[PipelineTypes::RAYTRACE];
+    colorBufferOp.dstBinding = 0;
+    colorBufferOp.dstArrayElement = 0;
+    colorBufferOp.descriptorCount = 1;
+    colorBufferOp.descriptorType = vk::DescriptorType::eStorageImage;
+    colorBufferOp.pImageInfo = &colorBufferDescriptor;
 
-    colorBufferReadOp.dstSet = typeToDescriptorSet[PipelineTypes::SCREEN];
-    colorBufferReadOp.dstBinding = 0;
-    colorBufferReadOp.dstArrayElement = 0;
-    colorBufferReadOp.descriptorCount = 1;
-    colorBufferReadOp.descriptorType =
-        vk::DescriptorType::eCombinedImageSampler;
-    colorBufferReadOp.pImageInfo = &(colorBuffer->readDesc);
-
-    logicalDevice.updateDescriptorSets({colorBufferWriteOp, colorBufferReadOp},
-                                       nullptr);
+    logicalDevice.updateDescriptorSets({colorBufferOp}, nullptr);
 
     writeOps = {};
 }

@@ -25,6 +25,7 @@ namespace vkUtil {
         vkImage::StorageImage *colorBuffer = nullptr;
 
         // resource descriptors
+        vk::DescriptorImageInfo colorBufferDescriptor;
         vk::DescriptorBufferInfo camVectorDescriptor;
         std::unordered_map<PipelineTypes, vk::DescriptorSet>
             typeToDescriptorSet;
