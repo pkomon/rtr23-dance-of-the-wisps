@@ -13,9 +13,9 @@ namespace vkInit {
 
     vk::CommandPool make_command_pool(vk::Device device,
                                       vk::PhysicalDevice physicalDevice,
-                                      vk::SurfaceKHR surface, bool debug) {
+                                      vk::SurfaceKHR surface) {
         vkUtil::QueueFamilyIndices queueFamIndices =
-            vkUtil::findQueueFamilies(physicalDevice, surface, debug);
+            vkUtil::findQueueFamilies(physicalDevice, surface);
 
         vk::CommandPoolCreateInfo poolInfo = {};
         poolInfo.flags = vk::CommandPoolCreateFlags() |
@@ -25,9 +25,7 @@ namespace vkInit {
         try {
             return device.createCommandPool(poolInfo);
         } catch (vk::SystemError err) {
-            if (debug) {
-                std::cout << "Failed to create Command Pool" << std::endl;
-            }
+            std::cout << "Failed to create Command Pool" << std::endl;
         }
 
         return nullptr;
@@ -36,8 +34,7 @@ namespace vkInit {
     /**
      * @brief makes only the main command buffer
      */
-    vk::CommandBuffer make_command_buffer(CommandBufferInputChunk inputChunk,
-                                          bool debug) {
+    vk::CommandBuffer make_command_buffer(CommandBufferInputChunk inputChunk) {
         vk::CommandBufferAllocateInfo allocInfo = {};
         allocInfo.commandPool = inputChunk.commandPool;
         allocInfo.level = vk::CommandBufferLevel::ePrimary;
@@ -47,16 +44,11 @@ namespace vkInit {
             vk::CommandBuffer commandBuffer =
                 inputChunk.device.allocateCommandBuffers(allocInfo)[0];
 
-            if (debug) {
-                std::cout << "Allocated main command buffer" << std::endl;
-            }
+            std::cout << "Allocated main command buffer" << std::endl;
 
             return commandBuffer;
         } catch (vk::SystemError err) {
-            if (debug) {
-                std::cout << "Failed to create main command buffer"
-                          << std::endl;
-            }
+            std::cout << "Failed to create main command buffer" << std::endl;
         }
 
         return nullptr;
@@ -65,8 +57,7 @@ namespace vkInit {
     /**
      * @brief makes a command buffer for each frame
      */
-    void make_frame_command_buffers(CommandBufferInputChunk inputChunk,
-                                    bool debug) {
+    void make_frame_command_buffers(CommandBufferInputChunk inputChunk) {
         vk::CommandBufferAllocateInfo allocInfo = {};
         allocInfo.commandPool = inputChunk.commandPool;
         allocInfo.level = vk::CommandBufferLevel::ePrimary;
@@ -77,15 +68,11 @@ namespace vkInit {
                 inputChunk.frames[i].commandBuffer =
                     inputChunk.device.allocateCommandBuffers(allocInfo)[0];
 
-                if (debug) {
-                    std::cout << "Allocated command buffer for frame " << i
-                              << std::endl;
-                }
+                std::cout << "Allocated command buffer for frame " << i
+                          << std::endl;
             } catch (vk::SystemError err) {
-                if (debug) {
-                    std::cout << "Failed to create command buffer for frame "
-                              << i << std::endl;
-                }
+                std::cout << "Failed to create command buffer for frame " << i
+                          << std::endl;
             }
         }
     }

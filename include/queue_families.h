@@ -17,34 +17,27 @@ namespace vkUtil {
      * @returns a struct holding the queue family indices
      */
     QueueFamilyIndices findQueueFamilies(const vk::PhysicalDevice &device,
-                                         vk::SurfaceKHR &surface, bool debug) {
+                                         vk::SurfaceKHR &surface) {
         QueueFamilyIndices indices;
 
         std::vector<vk::QueueFamilyProperties> queueFamProps =
             device.getQueueFamilyProperties();
 
-        if (debug) {
-            std::cout << "System can support " << queueFamProps.size()
-                      << " queue families.\n";
-        }
+        std::cout << "System can support " << queueFamProps.size()
+                  << " queue families.\n";
 
         int i = 0;
         for (vk::QueueFamilyProperties queueFamProp : queueFamProps) {
             if (queueFamProp.queueFlags & vk::QueueFlagBits::eGraphics) {
                 indices.graphicsFamily = i;
-
-                if (debug) {
-                    std::cout << "Queue Family " << i << " is suitable for"
-                              << " graphics.\n";
-                }
+                std::cout << "Queue Family " << i << " is suitable for"
+                          << " graphics.\n";
             }
 
             if (device.getSurfaceSupportKHR(i, surface)) {
                 indices.presentFamily = i;
-                if (debug) {
-                    std::cout << "Queue Family " << i << " is suitable for"
-                              << " presenting.\n";
-                }
+                std::cout << "Queue Family " << i << " is suitable for"
+                          << " presenting.\n";
             }
 
             if (indices.isComplete()) {

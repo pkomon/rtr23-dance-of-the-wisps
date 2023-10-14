@@ -11,15 +11,10 @@
 #include "swapchain.h"
 #include "sync.h"
 
-Engine::Engine(int width, int height, GLFWwindow *window, bool debugMode) {
+Engine::Engine(int width, int height, GLFWwindow *window) {
     this->width = width;
     this->height = height;
     this->window = window;
-    this->debugMode = debugMode;
-
-    if (debugMode) {
-        std::cout << "Making a graphics engine\n";
-    }
 
     make_instance();
     make_device();
@@ -30,30 +25,24 @@ Engine::Engine(int width, int height, GLFWwindow *window, bool debugMode) {
 }
 
 void Engine::make_instance() {
-    instance = vkInit::make_instance(debugMode, "ID Tech 12");
+    instance = vkInit::make_instance("ID Tech 12");
     dldi = vk::DispatchLoaderDynamic(instance, vkGetInstanceProcAddr);
-
-    if (debugMode) {
-        debugMessenger = vkInit::make_debug_messenger(instance, dldi);
-    }
 
     VkSurfaceKHR c_style_surface;
     if (glfwCreateWindowSurface(instance, window, nullptr, &c_style_surface) !=
         VK_SUCCESS) {
-        if (debugMode) {
-            std::cout << "Failed to abstract the glfw surface for Vulkan.\n";
-        }
-    } else if (debugMode) {
-        std::cout << "Successfully abstracted the glfw surface for Vulkan.\n";
+        throw std::runtime_error(
+            "Failed to abstract the glfw surface for Vulkan.\n");
     }
+
     surface = c_style_surface;
 }
 
 void Engine::make_device() {
-    physicalDevice = vkInit::choose_physical_device(instance, debugMode);
-    device = vkInit::create_logical_device(physicalDevice, surface, debugMode);
+    physicalDevice = vkInit::choose_physical_device(instance);
+    device = vkInit::create_logical_device(physicalDevice, surface);
     std::array<vk::Queue, 2> queues =
-        vkInit::get_queues(physicalDevice, device, surface, debugMode);
+        vkInit::get_queues(physicalDevice, device, surface);
     graphicsQueue = queues[0];
     presentQueue = queues[1];
     make_swapchain();
@@ -62,7 +51,7 @@ void Engine::make_device() {
 
 void Engine::make_swapchain() {
     vkInit::SwapChainBundle bundle = vkInit::create_swapchain(
-        device, physicalDevice, surface, width, height, debugMode);
+        device, physicalDevice, surface, width, height);
     swapchain = bundle.swapchain;
     swapchainFrames = bundle.frames;
     swapchainFormat = bundle.format;
@@ -94,7 +83,7 @@ void Engine::recreate_swapchain() {
     // recreate command buffers for each frame
     vkInit::CommandBufferInputChunk commandBufferInput = {device, commandPool,
                                                           swapchainFrames};
-    vkInit::make_frame_command_buffers(commandBufferInput, debugMode);
+    vkInit::make_frame_command_buffers(commandBufferInput);
 }
 
 void Engine::make_descriptor_set_layouts() {
@@ -106,7 +95,7 @@ void Engine::make_descriptor_set_layouts() {
     bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
 
     typeToFrameSetLayout[PipelineTypes::RAYTRACE] =
-        vkInit::make_descriptor_set_layout(device, bindings, debugMode);
+        vkInit::make_descriptor_set_layout(device, bindings);
 }
 
 void Engine::make_pipeline() {
@@ -140,15 +129,14 @@ void Engine::make_frame_resources() {
     bindings.count = 1;
     bindings.types.push_back(vk::DescriptorType::eStorageImage);
     typeToFrameDescriptorPool[PipelineTypes::RAYTRACE] =
-        vkInit::make_descriptor_pool(device, swapchainFrames.size(), bindings,
-                                     debugMode);
+        vkInit::make_descriptor_pool(device, swapchainFrames.size(), bindings);
 
     for (vkUtil::SwapChainFrame &frame : swapchainFrames) {
         // 1 fench for the draw commands
         // 2 semiphores image availability and render finished
-        frame.imageAvailable = vkInit::make_semaphore(device, debugMode);
-        frame.renderFinished = vkInit::make_semaphore(device, debugMode);
-        frame.inFlight = vkInit::make_fence(device, debugMode);
+        frame.imageAvailable = vkInit::make_semaphore(device);
+        frame.renderFinished = vkInit::make_semaphore(device);
+        frame.inFlight = vkInit::make_fence(device);
         frame.make_descriptor_resources();
         frame.typeToDescriptorSet[PipelineTypes::RAYTRACE] =
             vkInit::allocate_descriptor_set(
@@ -160,15 +148,13 @@ void Engine::make_frame_resources() {
 
 void Engine::finalize_setup() {
     // 1. Command pool
-    commandPool =
-        vkInit::make_command_pool(device, physicalDevice, surface, debugMode);
+    commandPool = vkInit::make_command_pool(device, physicalDevice, surface);
 
     // 2. Command buffers
     vkInit::CommandBufferInputChunk commandBufferInput = {device, commandPool,
                                                           swapchainFrames};
-    mainCommandBuffer =
-        vkInit::make_command_buffer(commandBufferInput, debugMode);
-    vkInit::make_frame_command_buffers(commandBufferInput, debugMode);
+    mainCommandBuffer = vkInit::make_command_buffer(commandBufferInput);
+    vkInit::make_frame_command_buffers(commandBufferInput);
 
     // 3. synch structures
     make_frame_resources();
@@ -285,10 +271,7 @@ void Engine::render(Scene *scene) {
     try {
         commandBuffer.begin(beginInfo);
     } catch (vk::SystemError err) {
-        if (debugMode) {
-            std::cout << "Failed to begin recording command buffer"
-                      << std::endl;
-        }
+        throw std::runtime_error("Failed to begin recording command buffer!");
     }
 
     // grabs the image and transitions it from Undefined to General layout
@@ -300,10 +283,7 @@ void Engine::render(Scene *scene) {
     try {
         commandBuffer.end();
     } catch (vk::SystemError err) {
-        if (debugMode) {
-            std::cout << "Failed to finish recording command buffer"
-                      << std::endl;
-        }
+        throw std::runtime_error("Failed to finish recording command buffer");
     }
 
     vk::SubmitInfo submitInfo = {};
@@ -324,9 +304,7 @@ void Engine::render(Scene *scene) {
     try {
         graphicsQueue.submit(submitInfo, swapchainFrames[frameNumber].inFlight);
     } catch (vk::SystemError err) {
-        if (debugMode) {
-            std::cout << "Failed to submit draw command buffer" << std::endl;
-        }
+        throw std::runtime_error("Failed to submit draw command buffer");
     }
 
     // present to the screen (only after renderFinished)
@@ -367,10 +345,6 @@ void Engine::cleanup_swapchain() {
 
 Engine::~Engine() {
     device.waitIdle();
-
-    if (debugMode) {
-        std::cout << "Goodbye see you!\n";
-    }
 
     device.destroyCommandPool(commandPool);
 

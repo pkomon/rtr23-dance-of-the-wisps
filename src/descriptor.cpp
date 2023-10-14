@@ -1,7 +1,8 @@
 #include "descriptor.h"
 
-vk::DescriptorSetLayout vkInit::make_descriptor_set_layout(
-    vk::Device device, const DescriptorSetLayoutData &bindings, bool debug) {
+vk::DescriptorSetLayout
+vkInit::make_descriptor_set_layout(vk::Device device,
+                                   const DescriptorSetLayoutData &bindings) {
     std::vector<vk::DescriptorSetLayoutBinding> layoutBindings;
     layoutBindings.reserve(bindings.count);
 
@@ -22,18 +23,13 @@ vk::DescriptorSetLayout vkInit::make_descriptor_set_layout(
     try {
         return device.createDescriptorSetLayout(layoutInfo);
     } catch (vk::SystemError err) {
-        if (debug) {
-            std::cout << "Failed to create descriptor set layout!" << std::endl;
-        }
+        throw std::runtime_error("Failed to create descriptor set layout!");
     }
-
-    return nullptr;
 }
 
 vk::DescriptorPool
 vkInit::make_descriptor_pool(vk::Device device, uint32_t size,
-                             const DescriptorSetLayoutData &bindings,
-                             bool debug) {
+                             const DescriptorSetLayoutData &bindings) {
     std::vector<vk::DescriptorPoolSize> poolSizes;
 
     for (int i = 0; i < bindings.count; i++) {
@@ -52,12 +48,8 @@ vkInit::make_descriptor_pool(vk::Device device, uint32_t size,
     try {
         return device.createDescriptorPool(poolInfo);
     } catch (vk::SystemError err) {
-        if (debug) {
-            std::cout << "Failed to create descriptor pool!" << std::endl;
-        }
+        throw std::runtime_error("Failed to create descriptor pool!");
     }
-
-    return nullptr;
 }
 
 vk::DescriptorSet
@@ -72,8 +64,6 @@ vkInit::allocate_descriptor_set(vk::Device device,
     try {
         return device.allocateDescriptorSets(allocInfo)[0];
     } catch (vk::SystemError err) {
-        std::cout << "Failed to allocate descriptor sets!" << std::endl;
+        throw std::runtime_error("Failed to allocate descriptor sets!");
     }
-
-    return nullptr;
 }

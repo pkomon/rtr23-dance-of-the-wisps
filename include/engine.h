@@ -12,16 +12,13 @@
 
 class Engine {
 public:
-    Engine(int width, int height, GLFWwindow *window, bool debugMode);
+    Engine(int width, int height, GLFWwindow *window);
 
     ~Engine();
 
     void render(Scene *scene);
 
 private:
-    // whether to print debug messages in functions
-    bool debugMode;
-
     // glfw window parameters
     int width;
     int height;
@@ -44,8 +41,7 @@ private:
     vk::Extent2D swapchainExtent;
 
     // pipeline related variables
-    std::vector<PipelineTypes> pipelineTypes = {
-        {PipelineTypes::RAYTRACE}};
+    std::vector<PipelineTypes> pipelineTypes = {{PipelineTypes::RAYTRACE}};
     std::unordered_map<PipelineTypes, vk::PipelineLayout> typeToPipelineLayout;
     std::unordered_map<PipelineTypes, vk::Pipeline> typeToPipeline;
 

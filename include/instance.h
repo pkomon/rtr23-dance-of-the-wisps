@@ -4,17 +4,14 @@
 // namespace for creation functions/definitions etc.
 namespace vkInit {
     bool supported(std::vector<const char *> &extensions,
-                   std::vector<const char *> &layers, bool debug) {
+                   std::vector<const char *> &layers) {
         // check extension support
         std::vector<vk::ExtensionProperties> supportedExtensions =
             vk::enumerateInstanceExtensionProperties();
 
-        if (debug) {
-            std::cout << "Device can support the following extensions:\n";
-            for (vk::ExtensionProperties supportedExtension :
-                 supportedExtensions) {
-                std::cout << "\t" << supportedExtension.extensionName << "\n";
-            }
+        std::cout << "Device can support the following extensions:\n";
+        for (vk::ExtensionProperties supportedExtension : supportedExtensions) {
+            std::cout << "\t" << supportedExtension.extensionName << "\n";
         }
 
         bool isFound;
@@ -24,18 +21,14 @@ namespace vkInit {
                  supportedExtensions) {
                 if (strcmp(extension, supportedExtension.extensionName) == 0) {
                     isFound = true;
-                    if (debug) {
-                        std::cout << "Extension \"" << extension
-                                  << "\" is supported!\n";
-                    }
+                    std::cout << "Extension \"" << extension
+                              << "\" is supported!\n";
                 }
             }
 
             if (!isFound) {
-                if (debug) {
-                    std::cout << "Extension \"" << extension
-                              << "\" isn't supported!\n";
-                }
+                std::cout << "Extension \"" << extension
+                          << "\" isn't supported!\n";
                 return false;
             }
         }
@@ -43,11 +36,9 @@ namespace vkInit {
         // check layers
         std::vector<vk::LayerProperties> supportedLayers =
             vk::enumerateInstanceLayerProperties();
-        if (debug) {
-            std::cout << "Device can support the following layers:\n";
-            for (vk::LayerProperties supportedLayer : supportedLayers) {
-                std::cout << "\t" << supportedLayer.layerName << "\n";
-            }
+        std::cout << "Device can support the following layers:\n";
+        for (vk::LayerProperties supportedLayer : supportedLayers) {
+            std::cout << "\t" << supportedLayer.layerName << "\n";
         }
 
         for (const char *layer : layers) {
@@ -55,17 +46,12 @@ namespace vkInit {
             for (vk::LayerProperties supportedLayer : supportedLayers) {
                 if (strcmp(layer, supportedLayer.layerName) == 0) {
                     isFound = true;
-                    if (debug) {
-                        std::cout << "Layer \"" << layer
-                                  << "\" is supported!\n";
-                    }
+                    std::cout << "Layer \"" << layer << "\" is supported!\n";
                 }
             }
 
             if (!isFound) {
-                if (debug) {
-                    std::cout << "Layer \"" << layer << "\" isn't supported!\n";
-                }
+                std::cout << "Layer \"" << layer << "\" isn't supported!\n";
                 return false;
             }
         }
@@ -73,22 +59,18 @@ namespace vkInit {
         return true;
     }
 
-    vk::Instance make_instance(bool debug, const char *applicationName) {
-        if (debug) {
-            std::cout << "Making an instance...\n";
-        }
+    vk::Instance make_instance(const char *applicationName) {
+        std::cout << "Making an instance...\n";
 
         // scan the system to figure out which vulkan version is in support
         uint32_t version{0};
         vkEnumerateInstanceVersion(&version);
 
-        if (debug) {
-            std::cout << "System can support vulkan variant: "
-                      << VK_API_VERSION_VARIANT(version)
-                      << ", Major: " << VK_API_VERSION_MAJOR(version)
-                      << ", Minor: " << VK_API_VERSION_MINOR(version)
-                      << ", Patch: " << VK_API_VERSION_PATCH(version) << "\n";
-        }
+        std::cout << "System can support vulkan variant: "
+                  << VK_API_VERSION_VARIANT(version)
+                  << ", Major: " << VK_API_VERSION_MAJOR(version)
+                  << ", Minor: " << VK_API_VERSION_MINOR(version)
+                  << ", Patch: " << VK_API_VERSION_PATCH(version) << "\n";
 
         // we can then either use this version
         // we should set the patch to 0 for best compatability/stability
@@ -110,24 +92,17 @@ namespace vkInit {
         std::vector<const char *> extensions(
             glfwExtensions, glfwExtensions + glfwExtensionCount);
 
-        if (debug) {
-            extensions.push_back("VK_EXT_debug_utils");
-        }
+        extensions.push_back("VK_EXT_debug_utils");
+        std::cout << "Extensions to be requested:\n";
 
-        if (debug) {
-            std::cout << "Extensions to be requested:\n";
-
-            for (const char *extensionName : extensions) {
-                std::cout << "\t\"" << extensionName << "\"\n";
-            }
+        for (const char *extensionName : extensions) {
+            std::cout << "\t\"" << extensionName << "\"\n";
         }
 
         std::vector<const char *> layers;
-        if (debug) {
-            layers.push_back("VK_LAYER_KHRONOS_validation");
-        }
+        layers.push_back("VK_LAYER_KHRONOS_validation");
 
-        if (!supported(extensions, layers, debug)) {
+        if (!supported(extensions, layers)) {
             return nullptr;
         }
 

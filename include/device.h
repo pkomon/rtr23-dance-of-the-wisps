@@ -11,21 +11,15 @@ namespace vkInit {
      */
     bool checkDeviceExtensionSupport(
         const vk::PhysicalDevice &device,
-        const std::vector<const char *> &requestedExtensions,
-        const bool &debug) {
+        const std::vector<const char *> &requestedExtensions) {
 
         std::set<std::string> requiredExtensions(requestedExtensions.begin(),
                                                  requestedExtensions.end());
 
-        if (debug) {
-            std::cout << "Device can support extensions:\n";
-        }
-
+        std::cout << "Device can support extensions:\n";
         for (vk::ExtensionProperties &extensionProps :
              device.enumerateDeviceExtensionProperties()) {
-            if (debug) {
-                std::cout << "\t\"" << extensionProps.extensionName << "\"\n";
-            }
+            std::cout << "\t\"" << extensionProps.extensionName << "\"\n";
 
             // remove this from the list of required extension
             // (set checks for equality automatically)
@@ -36,12 +30,9 @@ namespace vkInit {
         return requiredExtensions.empty();
     }
 
-    bool isSuitable(const vk::PhysicalDevice &device, bool debug) {
+    bool isSuitable(const vk::PhysicalDevice &device) {
 
-        if (debug) {
-            std::cout << "Checking if device is suitable\n";
-        }
-
+        std::cout << "Checking if device is suitable\n";
         /**
          * A device is suitable if it can present to the screen, i.e. support
          * the swapchain extension
@@ -49,24 +40,16 @@ namespace vkInit {
         const std::vector<const char *> requestedExtensions = {
             VK_KHR_SWAPCHAIN_EXTENSION_NAME};
 
-        if (debug) {
-            std::cout << "Requesting device extensions:\n";
-
-            for (const char *extension : requestedExtensions) {
-                std::cout << "\t\"" << extension << "\"\n";
-            }
+        std::cout << "Requesting device extensions:\n";
+        for (const char *extension : requestedExtensions) {
+            std::cout << "\t\"" << extension << "\"\n";
         }
 
-        if (bool extensionSupported = checkDeviceExtensionSupport(
-                device, requestedExtensions, debug)) {
-            if (debug) {
-                std::cout << "Device can support the requested extensions!\n";
-            }
+        if (bool extensionSupported =
+                checkDeviceExtensionSupport(device, requestedExtensions)) {
+            std::cout << "Device can support the requested extensions!\n";
         } else {
-            if (debug) {
-                std::cout << "Device can't support the requested extensions!\n";
-            }
-
+            std::cout << "Device can't support the requested extensions!\n";
             return false;
         }
 
@@ -79,27 +62,18 @@ namespace vkInit {
      *
      * @see also #isSuitable().
      */
-    vk::PhysicalDevice choose_physical_device(vk::Instance &instance,
-                                              bool debug) {
-        if (debug) {
-            std::cout << "Choosing physical device...\n";
-        }
-
+    vk::PhysicalDevice choose_physical_device(vk::Instance &instance) {
         // choose a physical device
         std::vector<vk::PhysicalDevice> availableDevices =
             instance.enumeratePhysicalDevices();
 
-        if (debug) {
-            std::cout << "There are " << availableDevices.size()
-                      << " physical devices available on this system.\n";
-        }
+        std::cout << "There are " << availableDevices.size()
+                  << " physical devices available on this system.\n";
 
         for (vk::PhysicalDevice device : availableDevices) {
-            if (debug) {
-                log_device_properties(device);
-            }
+            log_device_properties(device);
 
-            if (isSuitable(device, debug)) {
+            if (isSuitable(device)) {
                 // NOTE: beware that we return the first suitable one
                 return device;
             }
@@ -109,9 +83,9 @@ namespace vkInit {
     }
 
     vk::Device create_logical_device(const vk::PhysicalDevice &physicalDevice,
-                                     vk::SurfaceKHR &surface, bool debug) {
+                                     vk::SurfaceKHR &surface) {
         vkUtil::QueueFamilyIndices indices =
-            vkUtil::findQueueFamilies(physicalDevice, surface, debug);
+            vkUtil::findQueueFamilies(physicalDevice, surface);
         std::vector<uint32_t> uniqueIndices;
         uniqueIndices.push_back(indices.graphicsFamily.value());
         if (indices.graphicsFamily.value() != indices.presentFamily.value()) {
@@ -132,9 +106,7 @@ namespace vkInit {
             vk::PhysicalDeviceFeatures();
 
         std::vector<const char *> enabledLayers;
-        if (debug) {
-            enabledLayers.push_back("VK_LAYER_KHRONOS_validation");
-        }
+        enabledLayers.push_back("VK_LAYER_KHRONOS_validation");
 
         vk::DeviceCreateInfo deviceInfo = vk::DeviceCreateInfo(
             vk::DeviceCreateFlags(), queueCreateInfo.size(),
@@ -143,14 +115,9 @@ namespace vkInit {
 
         try {
             vk::Device device = physicalDevice.createDevice(deviceInfo);
-            if (debug) {
-                std::cout << "GPU has been successfully abstracted!\n";
-            }
             return device;
         } catch (vk::SystemError err) {
-            if (debug) {
-                std::cout << "Device creation failed!\n";
-            }
+            throw std::runtime_error("Device creation failed!\n");
         }
 
         return nullptr;
@@ -158,9 +125,9 @@ namespace vkInit {
 
     std::array<vk::Queue, 2> get_queues(vk::PhysicalDevice physicalDevice,
                                         vk::Device device,
-                                        vk::SurfaceKHR &surface, bool debug) {
+                                        vk::SurfaceKHR &surface) {
         vkUtil::QueueFamilyIndices indices =
-            vkUtil::findQueueFamilies(physicalDevice, surface, debug);
+            vkUtil::findQueueFamilies(physicalDevice, surface);
         return {{
             device.getQueue(indices.graphicsFamily.value(), 0),
             device.getQueue(indices.presentFamily.value(), 0),

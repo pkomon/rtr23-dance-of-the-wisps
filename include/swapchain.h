@@ -21,83 +21,75 @@ namespace vkInit {
     };
 
     SwapChainSupportDetails query_swapchain_support(vk::PhysicalDevice device,
-                                                    vk::SurfaceKHR surface,
-                                                    bool debug) {
+                                                    vk::SurfaceKHR surface) {
         SwapChainSupportDetails support;
         support.capabilities = device.getSurfaceCapabilitiesKHR(surface);
 
-        if (debug) {
-            std::cout << "\tminimum image count: "
-                      << support.capabilities.minImageCount << "\n";
-            std::cout << "\tmaximum image count: "
-                      << support.capabilities.maxImageCount << "\n";
+        std::cout << "\tminimum image count: "
+                  << support.capabilities.minImageCount << "\n";
+        std::cout << "\tmaximum image count: "
+                  << support.capabilities.maxImageCount << "\n";
 
-            std::cout << "\tcurrent extent: \n";
-            std::cout << "\t\twidth: "
-                      << support.capabilities.currentExtent.width << "\n";
-            std::cout << "\t\theight: "
-                      << support.capabilities.currentExtent.height << "\n";
+        std::cout << "\tcurrent extent: \n";
+        std::cout << "\t\twidth: " << support.capabilities.currentExtent.width
+                  << "\n";
+        std::cout << "\t\theight: " << support.capabilities.currentExtent.height
+                  << "\n";
 
-            std::cout << "\tminimum supported extent: \n";
-            std::cout << "\t\twidth: "
-                      << support.capabilities.minImageExtent.width << "\n";
-            std::cout << "\t\theight: "
-                      << support.capabilities.minImageExtent.height << "\n";
+        std::cout << "\tminimum supported extent: \n";
+        std::cout << "\t\twidth: " << support.capabilities.minImageExtent.width
+                  << "\n";
+        std::cout << "\t\theight: "
+                  << support.capabilities.minImageExtent.height << "\n";
 
-            std::cout << "\tmaximum supported extent: \n";
-            std::cout << "\t\twidth: "
-                      << support.capabilities.maxImageExtent.width << "\n";
-            std::cout << "\t\theight: "
-                      << support.capabilities.maxImageExtent.height << "\n";
+        std::cout << "\tmaximum supported extent: \n";
+        std::cout << "\t\twidth: " << support.capabilities.maxImageExtent.width
+                  << "\n";
+        std::cout << "\t\theight: "
+                  << support.capabilities.maxImageExtent.height << "\n";
 
-            std::cout << "\tmaximum image array layers: "
-                      << support.capabilities.maxImageArrayLayers << "\n";
+        std::cout << "\tmaximum image array layers: "
+                  << support.capabilities.maxImageArrayLayers << "\n";
 
-            std::cout << "\tsupported transforms:\n";
-            std::vector<std::string> stringList =
-                log_transform_bits(support.capabilities.supportedTransforms);
-            for (std::string line : stringList) {
-                std::cout << "\t\t" << line << "\n";
-            }
+        std::cout << "\tsupported transforms:\n";
+        std::vector<std::string> stringList =
+            log_transform_bits(support.capabilities.supportedTransforms);
+        for (std::string line : stringList) {
+            std::cout << "\t\t" << line << "\n";
+        }
 
-            std::cout << "\tcurrent transform:\n";
-            stringList =
-                log_transform_bits(support.capabilities.currentTransform);
-            for (std::string line : stringList) {
-                std::cout << "\t\t" << line << "\n";
-            }
+        std::cout << "\tcurrent transform:\n";
+        stringList = log_transform_bits(support.capabilities.currentTransform);
+        for (std::string line : stringList) {
+            std::cout << "\t\t" << line << "\n";
+        }
 
-            std::cout << "\tsupported alpha operations:\n";
-            stringList = log_alpha_composite_bits(
-                support.capabilities.supportedCompositeAlpha);
-            for (std::string line : stringList) {
-                std::cout << "\t\t" << line << "\n";
-            }
+        std::cout << "\tsupported alpha operations:\n";
+        stringList = log_alpha_composite_bits(
+            support.capabilities.supportedCompositeAlpha);
+        for (std::string line : stringList) {
+            std::cout << "\t\t" << line << "\n";
+        }
 
-            std::cout << "\tsupported image usage:\n";
-            stringList =
-                log_image_usage_bits(support.capabilities.supportedUsageFlags);
-            for (std::string line : stringList) {
-                std::cout << "\t\t" << line << "\n";
-            }
+        std::cout << "\tsupported image usage:\n";
+        stringList =
+            log_image_usage_bits(support.capabilities.supportedUsageFlags);
+        for (std::string line : stringList) {
+            std::cout << "\t\t" << line << "\n";
         }
 
         support.formats = device.getSurfaceFormatsKHR(surface);
 
-        if (debug) {
-            for (vk::SurfaceFormatKHR supportedFormat : support.formats) {
-                std::cout << "supported pixel format: "
-                          << vk::to_string(supportedFormat.format) << "\n";
-                std::cout << "supported color space: "
-                          << vk::to_string(supportedFormat.colorSpace) << "\n";
-            }
+        for (vk::SurfaceFormatKHR supportedFormat : support.formats) {
+            std::cout << "supported pixel format: "
+                      << vk::to_string(supportedFormat.format) << "\n";
+            std::cout << "supported color space: "
+                      << vk::to_string(supportedFormat.colorSpace) << "\n";
         }
 
         support.presentModes = device.getSurfacePresentModesKHR(surface);
-        if (debug) {
-            for (vk::PresentModeKHR presentMode : support.presentModes) {
-                std::cout << "\t" << log_present_mode(presentMode) << "\n";
-            }
+        for (vk::PresentModeKHR presentMode : support.presentModes) {
+            std::cout << "\t" << log_present_mode(presentMode) << "\n";
         }
 
         return support;
@@ -147,9 +139,9 @@ namespace vkInit {
     SwapChainBundle create_swapchain(vk::Device logicalDevice,
                                      vk::PhysicalDevice physicalDevice,
                                      vk::SurfaceKHR surface, int width,
-                                     int height, bool debug) {
+                                     int height) {
         SwapChainSupportDetails support =
-            query_swapchain_support(physicalDevice, surface, debug);
+            query_swapchain_support(physicalDevice, surface);
         vk::SurfaceFormatKHR format =
             choose_swapchain_surface_format(support.formats);
         vk::PresentModeKHR presentMode =
@@ -161,11 +153,10 @@ namespace vkInit {
 
         vk::SwapchainCreateInfoKHR createInfo = vk::SwapchainCreateInfoKHR(
             vk::SwapchainCreateFlagsKHR(), surface, imageCount, format.format,
-            format.colorSpace, extent, 1,
-            vk::ImageUsageFlagBits::eStorage);
+            format.colorSpace, extent, 1, vk::ImageUsageFlagBits::eStorage);
 
         vkUtil::QueueFamilyIndices indices =
-            vkUtil::findQueueFamilies(physicalDevice, surface, debug);
+            vkUtil::findQueueFamilies(physicalDevice, surface);
         uint32_t queueFamilyIndices[] = {indices.graphicsFamily.value(),
                                          indices.presentFamily.value()};
 
