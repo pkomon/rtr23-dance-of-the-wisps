@@ -143,16 +143,10 @@ void vkInit::PipelineBuilder::specify_depth_attachment(
 void vkInit::PipelineBuilder::add_color_attachment(const vk::Format &format,
                                                    uint32_t attachment_index) {
 
-    vk::AttachmentLoadOp loadOp = vk::AttachmentLoadOp::eDontCare;
-    if (overwrite) {
-        loadOp = vk::AttachmentLoadOp::eLoad;
-    }
+    vk::AttachmentLoadOp loadOp = vk::AttachmentLoadOp::eLoad;
     vk::AttachmentStoreOp storeOp = vk::AttachmentStoreOp::eStore;
 
-    vk::ImageLayout initLayout = vk::ImageLayout::eUndefined;
-    if (overwrite) {
-        initLayout = vk::ImageLayout::ePresentSrcKHR;
-    }
+    vk::ImageLayout initLayout = vk::ImageLayout::eColorAttachmentOptimal;
     vk::ImageLayout finalLayout = vk::ImageLayout::ePresentSrcKHR;
 
     attachmentDescriptions.insert(
@@ -398,14 +392,10 @@ vk::SubpassDescription vkInit::PipelineBuilder::make_subpass(
     subpass.pipelineBindPoint = vk::PipelineBindPoint::eGraphics;
     subpass.colorAttachmentCount = 1;
     subpass.pColorAttachments = &attachments[0];
-    if (attachments[0].layout == vk::ImageLayout::ePresentSrcKHR) {
-        std::cout << "Present" << std::endl;
-    }
 
     if (attachments.size() > 1) {
         subpass.pDepthStencilAttachment = &attachments[1];
     } else {
-        // e.g. Sky
         subpass.pDepthStencilAttachment = nullptr;
     }
 

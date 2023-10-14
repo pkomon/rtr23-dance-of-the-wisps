@@ -13,58 +13,29 @@ namespace vkInit {
     void make_framebuffers(FrameBufferInput inputBundle,
                            std::vector<vkUtil::SwapChainFrame> &frames,
                            bool debug) {
+        std::stringstream msg;
 
-        for (int i = 0; i < frames.size(); i++) {
-            // sky frame buffer
+        for (int i = 0; i < frames.size(); ++i) {
             std::vector<vk::ImageView> attachments = {frames[i].imageView};
 
-            vk::FramebufferCreateInfo frameBufferInfo = {};
-            frameBufferInfo.flags = vk::FramebufferCreateFlags();
-            frameBufferInfo.renderPass =
-                inputBundle.typeToRenderPass[PipelineTypes::SKY];
-            frameBufferInfo.attachmentCount = attachments.size();
-            frameBufferInfo.pAttachments = attachments.data();
-            frameBufferInfo.width = inputBundle.swapchainExtent.width;
-            frameBufferInfo.height = inputBundle.swapchainExtent.height;
-            frameBufferInfo.layers = 1;
+            vk::FramebufferCreateInfo framebufferInfo;
+            framebufferInfo.flags = vk::FramebufferCreateFlags();
+            framebufferInfo.renderPass =
+                inputBundle.typeToRenderPass[PipelineTypes::SCREEN];
+            framebufferInfo.attachmentCount = attachments.size();
+            framebufferInfo.pAttachments = attachments.data();
+            framebufferInfo.width = inputBundle.swapchainExtent.width;
+            framebufferInfo.height = inputBundle.swapchainExtent.height;
+            framebufferInfo.layers = 1;
 
             try {
-                frames[i].typeToFrameBuffer[PipelineTypes::SKY] =
-                    inputBundle.device.createFramebuffer(frameBufferInfo);
-
-                if (debug) {
-                    std::cout << "Created  sky framebuffer for frame " << i
-                              << std::endl;
-                }
+                frames[i].typeToFrameBuffer[PipelineTypes::SCREEN] =
+                    inputBundle.device.createFramebuffer(framebufferInfo);
+                msg << "Created screen framebuffer for frame " << i;
+                std::cout << msg.str() << "\n";
             } catch (vk::SystemError err) {
-                if (debug) {
-                    std::cout << "Failed to create sky framebuffer for frame "
-                              << i << std::endl;
-                }
-            }
-
-            // Standard frame buffer
-            attachments.push_back(frames[i].depthBufferView);
-
-            frameBufferInfo.renderPass =
-                inputBundle.typeToRenderPass[PipelineTypes::STANDARD];
-            frameBufferInfo.attachmentCount = attachments.size();
-            frameBufferInfo.pAttachments = attachments.data();
-
-            try {
-                frames[i].typeToFrameBuffer[PipelineTypes::STANDARD] =
-                    inputBundle.device.createFramebuffer(frameBufferInfo);
-
-                if (debug) {
-                    std::cout << "Created standard framebuffer for frame " << i
-                              << std::endl;
-                }
-            } catch (vk::SystemError err) {
-                if (debug) {
-                    std::cout
-                        << "Failed to create standard framebuffer for frame "
-                        << i << std::endl;
-                }
+                msg << "Failed to create screen framebuffer for " + i;
+                throw std::runtime_error(msg.str());
             }
         }
     }

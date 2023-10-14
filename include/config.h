@@ -44,8 +44,8 @@ enum class MeshTypes {
 };
 
 enum class PipelineTypes {
-    SKY,
-    STANDARD,
+    SCREEN,
+    RAYTRACE,
 };
 
 std::vector<std::string> split(std::string line, std::string delimiter);

@@ -97,6 +97,8 @@ add_executable(
 	src/cubemap.cpp
 	src/job.cpp
 	src/worker_thread.cpp
+	src/storage_image.cpp
+	src/compute_pipeline.cpp
 )
 
 include_directories(ext/stb)

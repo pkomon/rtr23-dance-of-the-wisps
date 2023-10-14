@@ -45,7 +45,7 @@ private:
 
     // pipeline related variables
     std::vector<PipelineTypes> pipelineTypes = {
-        {PipelineTypes::SKY, PipelineTypes::STANDARD}};
+        {PipelineTypes::RAYTRACE, PipelineTypes::SCREEN}};
     std::unordered_map<PipelineTypes, vk::PipelineLayout> typeToPipelineLayout;
     std::unordered_map<PipelineTypes, vk::RenderPass> typeToRenderPass;
     std::unordered_map<PipelineTypes, vk::Pipeline> typeToPipeline;
@@ -60,18 +60,10 @@ private:
     // Descriptor objects
     std::unordered_map<PipelineTypes, vk::DescriptorSetLayout>
         typeToFrameSetLayout;
-    vk::DescriptorPool frameDescriptorPool;
+    std::unordered_map<PipelineTypes, vk::DescriptorPool> typeToFrameDescriptorPool;
     std::unordered_map<PipelineTypes, vk::DescriptorSetLayout>
         typeToMeshSetLayout;
     vk::DescriptorPool meshDescriptorPool;
-
-    // Assets
-    VertexMenagerie *meshes;
-    std::unordered_map<MeshTypes, vkImage::Texture *> meshTypeToTexture;
-    vkImage::CubeMap* cubeMap;
-    vkJob::WorkQueue workQueue;
-    bool done = false;
-    std::vector<std::thread> workers;
 
     // instance setup
     void make_instance();
@@ -91,17 +83,13 @@ private:
     void make_frame_resources();
 
     // asset setup
-    void make_worker_threads();
     void make_assets();
-    void end_worker_threads();
 
     void prepare_scene(vk::CommandBuffer commandBuffer);
     void prepare_frame(uint32_t imageIdx, Scene *scene);
-    void render_objects(vk::CommandBuffer commandBuffer, MeshTypes meshType,
-                        uint32_t &startInstance, uint32_t instanceCount);
-
-    void record_draw_commands_sky(vk::CommandBuffer commandBuffer,
-                              uint32_t imageIdx, Scene *scene);
-    void record_draw_commands_standard(vk::CommandBuffer commandBuffer,
+    void prepare_to_trace_barrier(vk::CommandBuffer commandBufer, vk::Image img);
+    void dispatch_raytrace(vk::CommandBuffer commandBufer, uint32_t imgIdx);
+    void enforce_barrier(vk::CommandBuffer commandBuffer, vk::Image img);
+    void record_draw_commands_screen(vk::CommandBuffer commandBuffer,
                               uint32_t imageIdx, Scene *scene);
 };
