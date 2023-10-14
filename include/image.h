@@ -1,7 +1,6 @@
 #pragma once
 
 #include "config.h"
-#include "stb_image.h"
 
 namespace vkImage {
 

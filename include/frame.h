@@ -1,6 +1,5 @@
 #pragma once
 #include "config.h"
-#include "storage_image.h"
 
 namespace vkUtil {
 
@@ -20,9 +19,6 @@ namespace vkUtil {
         // synch related
         vk::Semaphore imageAvailable, renderFinished;
         vk::Fence inFlight;
-
-        // resources
-        vkImage::StorageImage *colorBuffer = nullptr;
 
         // resource descriptors
         vk::DescriptorImageInfo colorBufferDescriptor;

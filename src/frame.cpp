@@ -30,9 +30,7 @@ void vkUtil::SwapChainFrame::record_write_operations() {
 
 void vkUtil::SwapChainFrame::destroy() {
     logicalDevice.destroyImageView(imageView);
-    logicalDevice.destroyFramebuffer(typeToFrameBuffer[PipelineTypes::SCREEN]);
     logicalDevice.destroyFence(inFlight);
     logicalDevice.destroySemaphore(imageAvailable);
     logicalDevice.destroySemaphore(renderFinished);
-    delete colorBuffer;
 }

@@ -85,19 +85,13 @@ add_executable(
 	src/app.cpp
 	src/scene.cpp
 	src/memory.cpp
-	src/vertex_menagerie.cpp
 	src/image.cpp
 	src/single_time_commands.cpp
 	src/frame.cpp
 	src/config.cpp
 	src/obj_mesh.cpp
-	src/pipeline.cpp
 	src/shaders.cpp
-	src/texture.cpp
-	src/cubemap.cpp
 	src/job.cpp
-	src/worker_thread.cpp
-	src/storage_image.cpp
 	src/compute_pipeline.cpp
 )
 

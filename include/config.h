@@ -31,20 +31,7 @@ struct Buffer {
     vk::DeviceMemory bufferMemory;
 };
 
-/**
- * @brief Supported Mesh types. See also VertexMenagerie to see how mesh data is
- * passed to vertex buffers.
- * TODO: This will be refactored accordingly. This hard coding is ridicolous.
- * Done for the sake of tutorial.
- */
-enum class MeshTypes {
-    GROUND,
-    GIRL,
-    SKULL
-};
-
 enum class PipelineTypes {
-    SCREEN,
     RAYTRACE,
 };
 

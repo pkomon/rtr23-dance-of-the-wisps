@@ -14,20 +14,6 @@ void vkJob::MakeModel::execute(vk::CommandBuffer commandBuffer,
     status = JobStatus::COMPLETE;
 }
 
-vkJob::MakeTexture::MakeTexture(vkImage::Texture *texture,
-                                vkImage::TextureInputBundle textureInfo) {
-    this->texture = texture;
-    this->textureInfo = textureInfo;
-}
-
-void vkJob::MakeTexture::execute(vk::CommandBuffer commandBuffer,
-                                 vk::Queue queue) {
-    textureInfo.commandBuffer = commandBuffer;
-    textureInfo.queue = queue;
-    texture->load(textureInfo);
-    status = JobStatus::COMPLETE;
-}
-
 void vkJob::WorkQueue::add(Job *job) {
     if (length == 0) {
         first = job;

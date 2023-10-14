@@ -3,7 +3,6 @@
 #include "config.h"
 #include "image.h"
 #include "obj_mesh.h"
-#include "texture.h"
 
 namespace vkJob {
 
@@ -26,18 +25,6 @@ namespace vkJob {
 
         MakeModel(vkMesh::ObjMesh &mesh, const char *objFilePath,
                   const char *mtlFilePath, glm::mat4 preTransform);
-
-        virtual void execute(vk::CommandBuffer commandBuffer,
-                             vk::Queue queue) final;
-    };
-
-    class MakeTexture : public Job {
-    public:
-        vkImage::TextureInputBundle textureInfo;
-        vkImage::Texture *texture;
-
-        MakeTexture(vkImage::Texture *texture,
-                    vkImage::TextureInputBundle textureInfo);
 
         virtual void execute(vk::CommandBuffer commandBuffer,
                              vk::Queue queue) final;

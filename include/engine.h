@@ -1,14 +1,10 @@
 #pragma once
 
 #include "config.h"
-#include "cubemap.h"
 #include "frame.h"
 #include "image.h"
 #include "job.h"
 #include "scene.h"
-#include "texture.h"
-#include "vertex_menagerie.h"
-#include "worker_thread.h"
 
 class Engine {
 public:

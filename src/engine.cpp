@@ -3,7 +3,6 @@
 #include "compute_pipeline.h"
 #include "descriptor.h"
 #include "device.h"
-#include "framebuffer.h"
 #include "instance.h"
 #include "mesh.h"
 #include "obj_mesh.h"
