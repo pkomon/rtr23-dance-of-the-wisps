@@ -18,19 +18,6 @@
 #include <thread>
 #include <mutex>
 
-struct BufferInput {
-    size_t size;
-    vk::BufferUsageFlags usage;
-    vk::Device logicalDevice;
-    vk::PhysicalDevice physicalDevice;
-    vk::MemoryPropertyFlags memoryProperties;
-};
-
-struct Buffer {
-    vk::Buffer vkBuffer;
-    vk::DeviceMemory bufferMemory;
-};
-
 enum class PipelineTypes {
     RAYTRACE,
 };

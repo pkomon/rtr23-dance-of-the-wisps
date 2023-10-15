@@ -1,5 +1,6 @@
 #pragma once
 #include "config.h"
+#include "memory.h"
 
 namespace vkUtil {
 
@@ -11,7 +12,6 @@ namespace vkUtil {
         // swapchain related
         vk::Image image;
         vk::ImageView imageView;
-        std::unordered_map<PipelineTypes, vk::Framebuffer> typeToFrameBuffer;
         int width, height;
 
         vk::CommandBuffer commandBuffer;
@@ -20,16 +20,21 @@ namespace vkUtil {
         vk::Semaphore imageAvailable, renderFinished;
         vk::Fence inFlight;
 
+        // resources
+        vkUtil::Buffer sphereBuffer;
+        vkUtil::Buffer sceneBuffer;
+
         // resource descriptors
         vk::DescriptorImageInfo colorBufferDescriptor;
-        vk::DescriptorBufferInfo camVectorDescriptor;
         std::unordered_map<PipelineTypes, vk::DescriptorSet>
             typeToDescriptorSet;
 
         // write operations
         std::vector<vk::WriteDescriptorSet> writeOps;
 
-        void makeDescriptorResources();
+        void makeDescriptorResources(vk::Device logicalDevice,
+                                     vk::PhysicalDevice physicalDevice,
+                                     size_t sphereSize);
         void writeDescriptorSet();
         void recordWriteOperations();
         void destroy();

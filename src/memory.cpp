@@ -1,16 +1,17 @@
 #include "memory.h"
 #include "single_time_commands.h"
 
-Buffer vkUtil::createBuffer(BufferInput input) {
+vkUtil::Buffer vkUtil::createBuffer(BufferInputBundle input) {
     vk::BufferCreateInfo bufferInfo;
     bufferInfo.flags = vk::BufferCreateFlags();
     bufferInfo.size = input.size;
-    bufferInfo.usage = input.usage;
+    bufferInfo.usage = input.usageFlags;
     bufferInfo.sharingMode = vk::SharingMode::eExclusive;
 
-    Buffer buffer;
-    buffer.vkBuffer = input.logicalDevice.createBuffer(bufferInfo);
+    vkUtil::Buffer buffer;
+    buffer.buffer = input.logicalDevice.createBuffer(bufferInfo);
     allocatedBufferMemory(buffer, input);
+    buffer.size = input.size;
 
     return buffer;
 }
@@ -35,22 +36,22 @@ uint32_t vkUtil::findMemoryTypeIndex(vk::PhysicalDevice physicalDevice,
     return 0;
 }
 
-void vkUtil::allocatedBufferMemory(Buffer &buffer, const BufferInput &input) {
+void vkUtil::allocatedBufferMemory(vkUtil::Buffer &buffer,
+                                   const BufferInputBundle &input) {
     vk::MemoryRequirements memoryRequirements =
-        input.logicalDevice.getBufferMemoryRequirements(buffer.vkBuffer);
+        input.logicalDevice.getBufferMemoryRequirements(buffer.buffer);
 
     vk::MemoryAllocateInfo allocInfo;
     allocInfo.allocationSize = memoryRequirements.size;
     allocInfo.memoryTypeIndex = findMemoryTypeIndex(
         input.physicalDevice, memoryRequirements.memoryTypeBits,
-        input.memoryProperties);
+        input.memoryProps);
 
-    buffer.bufferMemory = input.logicalDevice.allocateMemory(allocInfo);
-    input.logicalDevice.bindBufferMemory(buffer.vkBuffer, buffer.bufferMemory,
-                                         0);
+    buffer.deviceMemory = input.logicalDevice.allocateMemory(allocInfo);
+    input.logicalDevice.bindBufferMemory(buffer.buffer, buffer.deviceMemory, 0);
 }
 
-void vkUtil::copyBuffer(Buffer &srcBuffer, Buffer &dstBuffer,
+void vkUtil::copyBuffer(vkUtil::Buffer &srcBuffer, vkUtil::Buffer &dstBuffer,
                         vk::DeviceSize size, vk::Queue queue,
                         vk::CommandBuffer commandBuffer) {
     startJob(commandBuffer);
@@ -59,7 +60,7 @@ void vkUtil::copyBuffer(Buffer &srcBuffer, Buffer &dstBuffer,
     copyRegion.srcOffset = 0;
     copyRegion.dstOffset = 0;
     copyRegion.size = size;
-    commandBuffer.copyBuffer(srcBuffer.vkBuffer, dstBuffer.vkBuffer, 1,
+    commandBuffer.copyBuffer(srcBuffer.buffer, dstBuffer.buffer, 1,
                              &copyRegion);
 
     endJob(commandBuffer, queue);

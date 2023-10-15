@@ -2,10 +2,9 @@
 
 App::App(int width, int height) {
     buildGlfwWindow(width, height);
-
-    graphicsEngine = new Engine(width, height, window);
-
+    initTimer();
     scene = new Scene();
+    graphicsEngine = new Engine(width, height, window, scene);
 }
 
 void App::buildGlfwWindow(int width, int height) {
@@ -45,6 +44,13 @@ void App::calculateFrameRate() {
     }
 
     ++numFrames;
+}
+
+void App::initTimer() {
+    lastTime = glfwGetTime();
+    currentTime = glfwGetTime();
+    numFrames = 0;
+    frameTime = 0;
 }
 
 App::~App() {

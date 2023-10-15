@@ -8,7 +8,7 @@
 
 class Engine {
 public:
-    Engine(int width, int height, GLFWwindow *window);
+    Engine(int width, int height, GLFWwindow *window, Scene* scene);
 
     ~Engine();
 
@@ -70,7 +70,7 @@ private:
     void makeFrameResources();
 
     // asset setup
-    void makeAssets();
+    void makeAssets(Scene *scene);
 
     void prepareScene(vk::CommandBuffer commandBuffer);
     void prepareFrame(uint32_t imageIdx, Scene *scene);

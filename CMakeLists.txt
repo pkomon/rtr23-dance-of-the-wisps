@@ -93,6 +93,7 @@ add_executable(
 	src/shaders.cpp
 	src/job.cpp
 	src/compute_pipeline.cpp
+	src/buffer.cpp
 )
 
 include_directories(ext/stb)

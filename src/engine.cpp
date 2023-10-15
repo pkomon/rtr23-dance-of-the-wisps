@@ -9,7 +9,7 @@
 #include "swapchain.h"
 #include "sync.h"
 
-Engine::Engine(int width, int height, GLFWwindow *window) {
+Engine::Engine(int width, int height, GLFWwindow *window, Scene *scene) {
     this->width = width;
     this->height = height;
     this->window = window;
@@ -19,7 +19,7 @@ Engine::Engine(int width, int height, GLFWwindow *window) {
     makeDescriptorSetLayouts();
     makePipeline();
     finalizeSetup();
-    makeAssets();
+    makeAssets(scene);
 }
 
 void Engine::makeInstance() {
@@ -86,9 +86,23 @@ void Engine::recreateSwapchain() {
 
 void Engine::makeDescriptorSetLayouts() {
     vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = 1;
+    bindings.count = 3;
+
+    // color buffer
     bindings.indices.push_back(0);
     bindings.types.push_back(vk::DescriptorType::eStorageImage);
+    bindings.counts.push_back(1);
+    bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
+
+    // sphere buffer
+    bindings.indices.push_back(1);
+    bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
+    bindings.counts.push_back(1);
+    bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
+
+    // scene data
+    bindings.indices.push_back(2);
+    bindings.types.push_back(vk::DescriptorType::eUniformBuffer);
     bindings.counts.push_back(1);
     bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
 
@@ -124,8 +138,17 @@ void Engine::makePipeline() {
 
 void Engine::makeFrameResources() {
     vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = 1;
+    bindings.count = 3;
+
+    // color buffer
     bindings.types.push_back(vk::DescriptorType::eStorageImage);
+
+    // sphere buffer
+    bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
+
+    // scene data
+    bindings.types.push_back(vk::DescriptorType::eUniformBuffer);
+
     typeToFrameDescriptorPool[PipelineTypes::RAYTRACE] =
         vkInit::makeDescriptorPool(device, swapchainFrames.size(), bindings);
 
@@ -135,7 +158,11 @@ void Engine::makeFrameResources() {
         frame.imageAvailable = vkInit::makeSemaphore(device);
         frame.renderFinished = vkInit::makeSemaphore(device);
         frame.inFlight = vkInit::makeFence(device);
-        frame.makeDescriptorResources();
+
+        frame.makeDescriptorResources(
+            device, physicalDevice,
+            1 * sizeof(Sphere)); // TODO 1 is sphere size and 32 bytes to
+                                 // represent it
         frame.typeToDescriptorSet[PipelineTypes::RAYTRACE] =
             vkInit::allocateDescriptorSet(
                 device, typeToFrameDescriptorPool[PipelineTypes::RAYTRACE],
@@ -158,12 +185,22 @@ void Engine::finalizeSetup() {
     makeFrameResources();
 }
 
-void Engine::makeAssets() {}
+void Engine::makeAssets(Scene *scene) {
+    for (int i = 0; i < maxFramesInFlight; i++) {
+        prepareFrame(i, scene);
+    }
+}
 
 void Engine::prepareScene(vk::CommandBuffer commandBuffer) {}
 
 void Engine::prepareFrame(uint32_t imageIdx, Scene *scene) {
     vkUtil::SwapChainFrame &frame = swapchainFrames[imageIdx];
+
+    frame.sphereBuffer.copyMemory((void *)scene->spheres.data(),
+                                  scene->spheres.size() *
+                                      sizeof(scene->spheres[0]));
+    frame.sceneBuffer.copyMemory((void *)&scene->sceneData, sizeof(SceneData));
+
     frame.writeDescriptorSet();
 }
 

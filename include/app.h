@@ -16,6 +16,7 @@ private:
 
     void buildGlfwWindow(int width, int height);
     void calculateFrameRate();
+    void initTimer();
 
 public:
     App(int width, int height);
