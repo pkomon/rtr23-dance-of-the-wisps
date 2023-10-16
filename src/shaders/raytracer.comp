@@ -37,6 +37,7 @@ layout(set = 0, binding = 2) uniform SceneData {
     // padding: 0.0
     int sphereCount;
     float time;
+    int spp;
 } sceneData;
 
 // Global variables
@@ -50,7 +51,7 @@ bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
 vec3 rayAt(float t);
 vec3 rayColor(Ray ray);
 bool rayIntersect(Ray ray, inout Intersection its);
-Ray makeRay(ivec2 screenPos, ivec2 screenSize);
+Ray makeRay(uvec2 screenPos);
 float lengthSquared(vec3 v);
 float PCGHash();
 vec2 PCG2D();
@@ -58,22 +59,30 @@ vec3 PCG3D();
 uint seed(uvec2 p);
 uvec2 seed2D(uvec2 p);
 uvec3 seed3D(uvec2 p);
+float randomFloat();
+uint randomUInt(uint min, uint max);
+vec2 randomVec2f();
+vec3 randomVec3f();
+vec4 randomVec4f();
+float randomFloatMinMax(float min, float max);
+vec3 randomVec3fMinMax(float min, float max);
 
 void main() {
     ivec2 screenPos = ivec2(gl_GlobalInvocationID.x, gl_GlobalInvocationID.y);
-    ivec2 screenSize = imageSize(colorBuffer);
-    // float horizontalCoeff = (float(screenPos.x) * 2 - screenSize.x)
-    //                       / screenSize.x;
-    // float verticalCoeff = (float(screenPos.y) * 2 - screenSize.y)
-    //                     / screenSize.x;
 
     rngState += seed(screenPos + 100 * uint(sceneData.time));
     rngState2D += seed2D(screenPos + 100 * uint(sceneData.time));
     rngState3D += seed3D(screenPos + 100 * uint(sceneData.time));
 
-    Ray ray = makeRay(screenPos, screenSize);
-    vec3 pixelColor = rayColor(ray);
-    imageStore(colorBuffer, screenPos, vec4(PCG3D(), 1.0));
+    vec3 pixelColor = vec3(0.0);
+    for (int n = 0; n < uint(sceneData.spp); ++n) {
+        Ray ray = makeRay(screenPos);
+        pixelColor += rayColor(ray);
+    }
+    float scale = 1.0 / sceneData.spp;
+    pixelColor *= scale;
+
+    imageStore(colorBuffer, screenPos, vec4(pixelColor, 1.0));
 }
 
 vec3 rayAt(Ray ray, float t) {
@@ -105,14 +114,18 @@ bool rayIntersect(Ray ray, inout Intersection its) {
     return isHit;
 }
 
-Ray makeRay(ivec2 screenPos, ivec2 screenSize) {
+Ray makeRay(uvec2 screenPos) {
     vec3 pixelCenter = sceneData.camPixel00Location 
                      + (screenPos.x * sceneData.camPixelDeltaU)
                      + (screenPos.y * sceneData.camPixelDeltaV);
+    vec2 p = -0.5 * randomVec2f();
+    vec3 pxSampleSquare = p.x * sceneData.camPixelDeltaU 
+                        + p.y * sceneData.camPixelDeltaV;
+    vec3 pixelSample = pixelCenter + pxSampleSquare;
 
     Ray ray;
     ray.origin = sceneData.camPosition;
-    ray.direction = pixelCenter - sceneData.camPosition;
+    ray.direction = pixelCenter - ray.origin;
     return ray;
 }
 
@@ -214,5 +227,38 @@ uvec2 seed2D(uvec2 p) {
 
 uvec3 seed3D(uvec2 p) {
     return uvec3(seed2D(p).xy, p.x ^ p.y);
+}
+
+float randomFloat() {
+    return PCGHash();
+}
+
+uint randomUInt(uint min, uint max) {
+    if (min == max) {
+        return min;
+    }
+    return uint(randomFloatMinMax(uint(min), uint(max)));
+}
+
+vec2 randomVec2f() {
+    return PCG2D();
+}
+
+vec3 randomVec3f() {
+    return PCG3D();
+}
+
+vec4 randomVec4f() {
+    return vec4(randomVec3f(), randomFloat());
+}
+
+float randomFloatMinMax(float min, float max) {
+    return min + (max - min) * randomFloat();
+}
+
+vec3 randomVec3fMinMax(float min, float max) {
+    return vec3(randomFloatMinMax(min, max),
+                randomFloatMinMax(min, max),
+                randomFloatMinMax(min, max));
 }
 // Pseudo Random Generator END

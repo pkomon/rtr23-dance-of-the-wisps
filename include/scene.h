@@ -11,6 +11,7 @@ struct SceneData {
     alignas(16) glm::vec3 camPosition;
     alignas(4) int sphereCount;
     alignas(4) float time;
+    alignas(4) int spp;
 };
 
 class Scene {
