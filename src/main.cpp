@@ -2,7 +2,7 @@
 
 int main() {
     try {
-        App *app = new App(640, 480);
+        App *app = new App(1024, 1024);
         app->run();
         delete app;
     } catch (const std::exception &e) {
