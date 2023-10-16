@@ -9,13 +9,6 @@ struct Sphere {
     vec3 color;
 };
 
-struct Camera {
-    vec3 position;
-    vec3 forwards;
-    vec3 right;
-    vec3 up;
-};
-
 struct Ray {
     vec3 origin;
     vec3 direction;
@@ -34,11 +27,11 @@ layout(std140, binding = 1) readonly buffer SphereData {
     Sphere spheres[];
 } sphereData;
 layout(set = 0, binding = 2) uniform SceneData {
-    vec3 camForwards;
+    vec3 camPixel00Location;
     // padding: 0.0
-    vec3 camRight;
+    vec3 camPixelDeltaU;
     // padding: 0.0
-    vec3 camUp;
+    vec3 camPixelDeltaV;
     // padding: 0.0
     vec3 camPosition;
     int sphereCount;
@@ -49,6 +42,7 @@ bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
 vec3 rayAt(float t);
 vec3 rayColor(Ray ray);
 bool rayIntersect(Ray ray, inout Intersection its);
+Ray makeRay(ivec2 screenPos, ivec2 screenSize);
 float lengthSquared(vec3 v);
 
 void main() {
@@ -59,41 +53,7 @@ void main() {
     // float verticalCoeff = (float(screenPos.y) * 2 - screenSize.y)
     //                     / screenSize.x;
 
-    // vec3 pixelColor = vec3(0.5, 0.0, 0.25);
-
-    Camera cam;
-    cam.position = sceneData.camPosition;
-    cam.forwards = sceneData.camForwards;
-    cam.right = sceneData.camRight;
-    cam.up = sceneData.camUp;
-
-    // Ray ray;
-    // ray.origin = cam.position;
-    // ray.direction = cam.forwards + horizontalCoeff * cam.right 
-    //               + verticalCoeff * cam.up;
-
-    // if (isHit(ray, sphere)) {
-    //     pixelColor = sphere.color;
-    // }
-
-    float focalLength = 1.0;
-    float viewportHeight = 2.0;
-    float viewportWidth = viewportHeight * (float(screenSize.x) / screenSize.y);
-    vec3 viewportU = vec3(viewportWidth, 0.0, 0.0);
-    vec3 viewportV = vec3(0.0, -viewportHeight, 0.0);
-    vec3 pixelDeltaU = viewportU / screenSize.x;
-    vec3 pixelDeltaV = viewportV / screenSize.y;
-    vec3 viewportUpperLeft = cam.position - vec3(0.0, 0.0, focalLength)
-                           - viewportU / 2.0 - viewportV / 2.0;
-    vec3 pixel00Location = viewportUpperLeft + 0.5
-                         * (pixelDeltaU + pixelDeltaV);
-
-    vec3 pixelCenter = pixel00Location + (screenPos.x * pixelDeltaU)
-                     + (screenPos.y * pixelDeltaV);
-    Ray ray;
-    ray.origin = cam.position;
-    ray.direction = pixelCenter - cam.position; 
-
+    Ray ray = makeRay(screenPos, screenSize);
     vec3 pixelColor = rayColor(ray);
     imageStore(colorBuffer, screenPos, vec4(pixelColor, 1.0));
 }
@@ -125,6 +85,17 @@ bool rayIntersect(Ray ray, inout Intersection its) {
     }
 
     return isHit;
+}
+
+Ray makeRay(ivec2 screenPos, ivec2 screenSize) {
+    vec3 pixelCenter = sceneData.camPixel00Location 
+                     + (screenPos.x * sceneData.camPixelDeltaU)
+                     + (screenPos.y * sceneData.camPixelDeltaV);
+
+    Ray ray;
+    ray.origin = sceneData.camPosition;
+    ray.direction = pixelCenter - sceneData.camPosition;
+    return ray;
 }
 
 bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
