@@ -1,10 +1,9 @@
 #include "app.h"
 
-App::App(int width, int height) {
-    buildGlfwWindow(width, height);
+App::App(Scene *scene) {
+    buildGlfwWindow(scene->width, scene->height);
     initTimer();
-    scene = new Scene(width, height);
-    graphicsEngine = new Engine(width, height, window, scene);
+    graphicsEngine = new Engine(window, scene);
 }
 
 void App::buildGlfwWindow(int width, int height) {
@@ -24,7 +23,7 @@ void App::buildGlfwWindow(int width, int height) {
 void App::run() {
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
-        graphicsEngine->render(scene);
+        graphicsEngine->render();
         calculateFrameRate();
     }
 }
@@ -55,5 +54,4 @@ void App::initTimer() {
 
 App::~App() {
     delete graphicsEngine;
-    delete scene;
 }

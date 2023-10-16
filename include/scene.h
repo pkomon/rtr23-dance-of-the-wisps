@@ -17,4 +17,6 @@ public:
 
     std::vector<Sphere> spheres;
     SceneData sceneData;
+
+    int width, height;
 };

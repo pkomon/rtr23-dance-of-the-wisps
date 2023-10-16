@@ -1,5 +1,8 @@
 #version 450
 
+const float RAY_EPSILON = 1e-4f; // ray epsilon
+const float INFINITY = 999999.0; // not great but also life
+
 struct Sphere {
     vec3 center;
     float radius;
@@ -16,6 +19,12 @@ struct Camera {
 struct Ray {
     vec3 origin;
     vec3 direction;
+};
+
+struct Intersection {
+    vec3 p;
+    float t;
+    vec3 n;
 };
 
 layout (local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
@@ -35,9 +44,12 @@ layout(set = 0, binding = 2) uniform SceneData {
     int sphereCount;
 } sceneData;
 
-bool isHit(Ray ray, Sphere sphere);
+bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
+                 inout Intersection its);
 vec3 rayAt(float t);
 vec3 rayColor(Ray ray);
+bool rayIntersect(Ray ray, inout Intersection its);
+float lengthSquared(vec3 v);
 
 void main() {
     ivec2 screenPos = ivec2(gl_GlobalInvocationID.x, gl_GlobalInvocationID.y);
@@ -91,12 +103,9 @@ vec3 rayAt(Ray ray, float t) {
 }
 
 vec3 rayColor(Ray ray) {
-    Sphere sphere;
-    sphere.center = sphereData.spheres[0].center;
-    sphere.radius = sphereData.spheres[0].radius;
-    sphere.color = sphereData.spheres[0].color;
-    if (isHit(ray, sphere)) {
-        return sphere.color;
+    Intersection its;
+    if (rayIntersect(ray, its)) {
+        return 0.5 * (its.n + vec3(1.0, 1.0, 1.0));
     }
 
     vec3 unitDir = normalize(ray.direction);
@@ -104,13 +113,54 @@ vec3 rayColor(Ray ray) {
     return (1.0 - a) * vec3(1.0) + a * vec3(0.5, 0.7, 1.0);
 }
 
-bool isHit(Ray ray, Sphere sphere) {
-    float a = dot(ray.direction, ray.direction);
+bool rayIntersect(Ray ray, inout Intersection its) {
+    float tMax = INFINITY;
+    bool isHit = false;
+
+    for(int i = 0; i < sceneData.sphereCount; i++) {
+        if (isSphereHit(ray, sphereData.spheres[i], RAY_EPSILON, tMax, its)) {
+            tMax = its.t;
+            isHit = true;
+        }
+    }
+
+    return isHit;
+}
+
+bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
+                 inout Intersection its) {
     vec3 rayOrigMinusCenter = ray.origin - sphere.center;
-    float b = 2.0 * dot(ray.direction, rayOrigMinusCenter);
-    float c = dot(rayOrigMinusCenter, rayOrigMinusCenter) - sphere.radius
-            * sphere.radius;
-    float discriminant = b * b - 4 * a * c;
+    float a = lengthSquared(ray.direction);
+    float halfB = dot(ray.direction, rayOrigMinusCenter);
+    float c = lengthSquared(rayOrigMinusCenter) - sphere.radius * sphere.radius;
+    float discriminant = halfB * halfB - a * c;
     
-    return (discriminant >= 0);
+    if (discriminant < 0) {
+        return false;
+    }
+
+    // find the nearest root
+    float sqrtDiscriminant = sqrt(discriminant);
+    float root = (-halfB - sqrtDiscriminant) / a;
+    if (root <= tMin || tMax <= root) {
+        root = (-halfB + sqrtDiscriminant) / a;
+        if (root <= tMin || tMax <= root) {
+            return false;
+        }
+    }
+
+    its.t = root;
+    its.p = rayAt(ray, its.t);
+
+    its.n = (its.p - sphere.center) / sphere.radius;
+    if (dot(ray.direction, its.n) > 0.0) {
+        // ray is inside the sphere
+        its.n = -its.n;
+    }
+
+    return true;
+}
+
+float lengthSquared(vec3 v) {
+    return v.x*v.x + v.y*v.y + v.z*v.z;
 }

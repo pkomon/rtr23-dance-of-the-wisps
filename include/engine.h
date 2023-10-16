@@ -8,11 +8,11 @@
 
 class Engine {
 public:
-    Engine(int width, int height, GLFWwindow *window, Scene* scene);
+    Engine(GLFWwindow *window, Scene* scene);
 
     ~Engine();
 
-    void render(Scene *scene);
+    void render();
 
 private:
     // glfw window parameters
@@ -54,6 +54,9 @@ private:
     std::unordered_map<PipelineTypes, vk::DescriptorPool>
         typeToFrameDescriptorPool;
 
+    // assets
+    Scene* scene {nullptr};
+
     // instance setup
     void makeInstance();
 
@@ -70,10 +73,10 @@ private:
     void makeFrameResources();
 
     // asset setup
-    void makeAssets(Scene *scene);
+    void makeAssets();
 
     void prepareScene(vk::CommandBuffer commandBuffer);
-    void prepareFrame(uint32_t imageIdx, Scene *scene);
+    void prepareFrame(uint32_t imageIdx);
     void prepareRaytrace(vk::CommandBuffer commandBufer, vk::Image img);
     void dispatchRaytrace(vk::CommandBuffer commandBufer, uint32_t imgIdx);
     void preparePresent(vk::CommandBuffer commandBuffer, vk::Image img);

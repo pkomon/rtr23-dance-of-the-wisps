@@ -8,7 +8,6 @@ class App {
 private:
     Engine *graphicsEngine;
     GLFWwindow *window;
-    Scene *scene;
 
     double lastTime, currentTime;
     int numFrames;
@@ -19,7 +18,7 @@ private:
     void initTimer();
 
 public:
-    App(int width, int height);
+    App(Scene* scene);
     ~App();
     void run();
 };
