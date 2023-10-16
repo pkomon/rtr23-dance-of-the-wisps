@@ -2,7 +2,13 @@
 
 int main() {
     try {
-        App *app = new App(640, 480);
+        double aspectRatio {16.0 / 9.0};
+        int imageWidth {1024};
+        int imageHeight = static_cast<int>(imageWidth / aspectRatio);
+        imageHeight = (imageHeight < 1) ? 1 : imageHeight;
+
+        Scene *scene = new Scene(imageWidth, imageHeight);
+        App *app = new App(scene);
         app->run();
         delete app;
     } catch (const std::exception &e) {

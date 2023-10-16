@@ -9,17 +9,16 @@
 #include "swapchain.h"
 #include "sync.h"
 
-Engine::Engine(int width, int height, GLFWwindow *window, Scene *scene) {
-    this->width = width;
-    this->height = height;
+Engine::Engine(GLFWwindow *window, Scene *scene) {
     this->window = window;
+    this->scene = scene;
 
     makeInstance();
     makeDevice();
     makeDescriptorSetLayouts();
     makePipeline();
     finalizeSetup();
-    makeAssets(scene);
+    makeAssets();
 }
 
 void Engine::makeInstance() {
@@ -159,10 +158,8 @@ void Engine::makeFrameResources() {
         frame.renderFinished = vkInit::makeSemaphore(device);
         frame.inFlight = vkInit::makeFence(device);
 
-        frame.makeDescriptorResources(
-            device, physicalDevice,
-            1 * sizeof(Sphere)); // TODO 1 is sphere size and 32 bytes to
-                                 // represent it
+        frame.makeDescriptorResources(device, physicalDevice,
+                                      scene->spheres.size() * sizeof(Sphere));
         frame.typeToDescriptorSet[PipelineTypes::RAYTRACE] =
             vkInit::allocateDescriptorSet(
                 device, typeToFrameDescriptorPool[PipelineTypes::RAYTRACE],
@@ -185,20 +182,19 @@ void Engine::finalizeSetup() {
     makeFrameResources();
 }
 
-void Engine::makeAssets(Scene *scene) {
+void Engine::makeAssets() {
     for (int i = 0; i < maxFramesInFlight; i++) {
-        prepareFrame(i, scene);
+        prepareFrame(i);
     }
 }
 
 void Engine::prepareScene(vk::CommandBuffer commandBuffer) {}
 
-void Engine::prepareFrame(uint32_t imageIdx, Scene *scene) {
+void Engine::prepareFrame(uint32_t imageIdx) {
     vkUtil::SwapChainFrame &frame = swapchainFrames[imageIdx];
 
     frame.sphereBuffer.copyMemory((void *)scene->spheres.data(),
-                                  scene->spheres.size() *
-                                      sizeof(scene->spheres[0]));
+                                  scene->spheres.size() * sizeof(Sphere));
     frame.sceneBuffer.copyMemory((void *)&scene->sceneData, sizeof(SceneData));
 
     frame.writeDescriptorSet();
@@ -269,7 +265,7 @@ void Engine::preparePresent(vk::CommandBuffer commandBuffer, vk::Image img) {
                                   nullptr, nullptr, barrier);
 }
 
-void Engine::render(Scene *scene) {
+void Engine::render() {
     // check if path clear (i.e. fence)
     device.waitForFences(1, &(swapchainFrames[frameNumber].inFlight), VK_TRUE,
                          UINT64_MAX);
@@ -292,7 +288,7 @@ void Engine::render(Scene *scene) {
         std::cout << "Failed to acquire swapchain image!" << std::endl;
     }
 
-    prepareFrame(imageIdx, scene);
+    prepareFrame(imageIdx);
 
     // compute raytrace
     vk::CommandBuffer commandBuffer =
@@ -392,6 +388,8 @@ Engine::~Engine() {
     }
 
     device.destroy();
+
+    delete scene;
 
     instance.destroySurfaceKHR(surface);
     instance.destroyDebugUtilsMessengerEXT(debugMessenger, nullptr, dldi);
