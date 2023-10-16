@@ -13,7 +13,7 @@ struct SceneData {
 
 class Scene {
 public:
-    Scene();
+    Scene(int width, int height);
 
     std::vector<Sphere> spheres;
     SceneData sceneData;

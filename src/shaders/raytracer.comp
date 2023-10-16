@@ -36,7 +36,8 @@ layout(set = 0, binding = 2) uniform SceneData {
 } sceneData;
 
 bool isHit(Ray ray, Sphere sphere);
-vec3 rayIntersect(Ray ray);
+vec3 rayAt(float t);
+vec3 rayColor(Ray ray);
 
 void main() {
     ivec2 screenPos = ivec2(gl_GlobalInvocationID.x, gl_GlobalInvocationID.y);
@@ -48,11 +49,11 @@ void main() {
 
     // vec3 pixelColor = vec3(0.5, 0.0, 0.25);
 
-    // Camera cam;
-    // cam.position = sceneData.camPosition;
-    // cam.forwards = sceneData.camForwards;
-    // cam.right = sceneData.camRight;
-    // cam.up = sceneData.camUp;
+    Camera cam;
+    cam.position = sceneData.camPosition;
+    cam.forwards = sceneData.camForwards;
+    cam.right = sceneData.camRight;
+    cam.up = sceneData.camUp;
 
     // Sphere sphere;
     // sphere.center = sphereData.spheres[0].center;
@@ -67,14 +68,37 @@ void main() {
     // if (isHit(ray, sphere)) {
     //     pixelColor = sphere.color;
     // }
-    
 
-    float r = float(screenPos.x) / (screenSize.x - 1);
-    float g = float(screenPos.y) / (screenSize.y - 1);
-    float b = 0.0;
+    float focalLength = 1.0;
+    float viewportHeight = 2.0;
+    float viewportWidth = viewportHeight * (float(screenSize.x) / screenSize.y);
+    vec3 viewportU = vec3(viewportWidth, 0.0, 0.0);
+    vec3 viewportV = vec3(0.0, -viewportHeight, 0.0);
+    vec3 pixelDeltaU = viewportU / screenSize.x;
+    vec3 pixelDeltaV = viewportV / screenSize.y;
+    vec3 viewportUpperLeft = cam.position - vec3(0.0, 0.0, focalLength)
+                           - viewportU / 2.0 - viewportV / 2.0;
+    vec3 pixel00Location = viewportUpperLeft + 0.5
+                         * (pixelDeltaU + pixelDeltaV);
 
-    vec3 pixelColor = vec3(r, g, b);
+    vec3 pixelCenter = pixel00Location + (screenPos.x * pixelDeltaU)
+                     + (screenPos.y * pixelDeltaV);
+    Ray ray;
+    ray.origin = cam.position;
+    ray.direction = pixelCenter - cam.position; 
+
+    vec3 pixelColor = rayColor(ray);
     imageStore(colorBuffer, screenPos, vec4(pixelColor, 1.0));
+}
+
+vec3 rayAt(Ray ray, float t) {
+    return ray.origin + t * ray.direction;
+}
+
+vec3 rayColor(Ray ray) {
+    vec3 unitDir = normalize(ray.direction);
+    float a = 0.5 * (unitDir.y + 1.0);
+    return (1.0 - a) * vec3(1.0) + a * vec3(0.5, 0.7, 1.0);
 }
 
 bool isHit(Ray ray, Sphere sphere) {

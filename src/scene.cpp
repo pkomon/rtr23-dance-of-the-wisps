@@ -1,6 +1,6 @@
 #include "scene.h"
 
-Scene::Scene() {
+Scene::Scene(int width, int height) {
     size_t sphereCount = 1;
 
     spheres.reserve(sphereCount);

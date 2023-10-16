@@ -3,7 +3,7 @@
 App::App(int width, int height) {
     buildGlfwWindow(width, height);
     initTimer();
-    scene = new Scene();
+    scene = new Scene(width, height);
     graphicsEngine = new Engine(width, height, window, scene);
 }
 
