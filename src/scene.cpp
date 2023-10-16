@@ -5,9 +5,11 @@ Scene::Scene(int width, int height) {
 
     spheres.reserve(sphereCount);
 
-    Sphere sphere = {
-        glm::vec3(3.0, 0.0, 0.0), 1.0, glm::vec4(0.0, 0.0, 1.0, 1.0)
-    };
+    Sphere sphere = {};
+    sphere.center = glm::vec3(0.0, 0.0, -1.0);
+    sphere.radius =  0.5;
+    sphere.color = glm::vec4(1.0, 0.0, 0.0, 1.0);
+    
     spheres.push_back(sphere);
 
     sceneData = {};

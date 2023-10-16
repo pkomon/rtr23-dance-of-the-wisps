@@ -55,11 +55,6 @@ void main() {
     cam.right = sceneData.camRight;
     cam.up = sceneData.camUp;
 
-    // Sphere sphere;
-    // sphere.center = sphereData.spheres[0].center;
-    // sphere.radius = sphereData.spheres[0].radius;
-    // sphere.color = sphereData.spheres[0].color;
-
     // Ray ray;
     // ray.origin = cam.position;
     // ray.direction = cam.forwards + horizontalCoeff * cam.right 
@@ -96,6 +91,14 @@ vec3 rayAt(Ray ray, float t) {
 }
 
 vec3 rayColor(Ray ray) {
+    Sphere sphere;
+    sphere.center = sphereData.spheres[0].center;
+    sphere.radius = sphereData.spheres[0].radius;
+    sphere.color = sphereData.spheres[0].color;
+    if (isHit(ray, sphere)) {
+        return sphere.color;
+    }
+
     vec3 unitDir = normalize(ray.direction);
     float a = 0.5 * (unitDir.y + 1.0);
     return (1.0 - a) * vec3(1.0) + a * vec3(0.5, 0.7, 1.0);
@@ -103,11 +106,11 @@ vec3 rayColor(Ray ray) {
 
 bool isHit(Ray ray, Sphere sphere) {
     float a = dot(ray.direction, ray.direction);
-    float b = 2.0 * dot(ray.direction, ray.origin - sphere.center);
     vec3 rayOrigMinusCenter = ray.origin - sphere.center;
+    float b = 2.0 * dot(ray.direction, rayOrigMinusCenter);
     float c = dot(rayOrigMinusCenter, rayOrigMinusCenter) - sphere.radius
             * sphere.radius;
     float discriminant = b * b - 4 * a * c;
     
-    return discriminant > 0;
+    return (discriminant >= 0);
 }
