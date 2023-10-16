@@ -4,11 +4,13 @@
 #include "sphere.h"
 
 struct SceneData {
+    // TODO: improve the alignment
     alignas(16) glm::vec3 camPixel00Location;
     alignas(16) glm::vec3 pixelDeltaU;
     alignas(16) glm::vec3 pixelDeltaV;
     alignas(16) glm::vec3 camPosition;
     alignas(4) int sphereCount;
+    alignas(4) float time;
 };
 
 class Scene {
@@ -19,4 +21,5 @@ public:
     SceneData sceneData;
 
     int width, height;
+    float startTime;
 };

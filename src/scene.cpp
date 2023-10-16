@@ -26,6 +26,8 @@ Scene::Scene(int width, int height) : width(width), height(height) {
 
     sceneData = {};
     sceneData.camPosition = glm::vec3(0.0f);
+    startTime = glfwGetTime();
+    sceneData.time = startTime;
 
     auto viewportHorizontal = glm::vec3(viewportWidth, 0.0f, 0.0f);
     auto viewportVertical = glm::vec3(0.0f, -viewportHeight, 0.0f);

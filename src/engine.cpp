@@ -195,6 +195,7 @@ void Engine::prepareFrame(uint32_t imageIdx) {
 
     frame.sphereBuffer.copyMemory((void *)scene->spheres.data(),
                                   scene->spheres.size() * sizeof(Sphere));
+    scene->sceneData.time = glfwGetTime() - scene->startTime;
     frame.sceneBuffer.copyMemory((void *)&scene->sceneData, sizeof(SceneData));
 
     frame.writeDescriptorSet();
