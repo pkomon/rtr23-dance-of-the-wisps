@@ -11,7 +11,9 @@ struct SceneData {
     glm::vec3 pixelDeltaV;
     int spp;
     glm::vec3 camPosition;
-    // padding: 0
+    float defocusAngle;
+    glm::vec3 camDefocusDiskVertical;
+    glm::vec3 camDefocusDiskHorizontal;
 };
 
 enum class MaterialType {

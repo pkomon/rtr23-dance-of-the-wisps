@@ -11,11 +11,13 @@ void Scene::initSceneData() {
     auto lookAt = glm::vec3(0.0f, 0.0f, -1.0f);
     auto viewUp = glm::vec3(0.0f, 1.0f, 0.0f);
 
-    float vFov = 20;
+    float vFov = 20.0f;
     float theta = Deg2Rad(vFov);
     float h = tanf(theta / 2.0f);
-    float focalLength = (sceneData.camPosition - lookAt).length();
-    float viewportHeight = 2.0f * h * focalLength;
+
+    // Distance from camera lookfrom point to plane of perfect focus
+    float focusDistance = 3.4f;
+    float viewportHeight = 2.0f * h * focusDistance;
     float viewportWidth =
         viewportHeight * (static_cast<double>(width) / height);
 
@@ -32,12 +34,18 @@ void Scene::initSceneData() {
     sceneData.pixelDeltaU = viewportHorizontal / static_cast<float>(width);
     sceneData.pixelDeltaV = viewportVertical / static_cast<float>(height);
 
-    auto viewportUpperLeft = sceneData.camPosition - (focalLength * w) -
+    auto viewportUpperLeft = sceneData.camPosition - (focusDistance * w) -
                              (viewportHorizontal / 2.0f) -
                              (viewportVertical / 2.0f);
     sceneData.camPixel00Location =
         viewportUpperLeft +
         0.5f * (sceneData.pixelDeltaU + sceneData.pixelDeltaV);
+
+    sceneData.defocusAngle = 10.0f;
+    auto defocusRadius =
+        focusDistance * tanf(Deg2Rad(sceneData.defocusAngle / 2.0f));
+    sceneData.camDefocusDiskHorizontal = u * defocusRadius;
+    sceneData.camDefocusDiskVertical = v * defocusRadius;
 
     sceneData.sphereCount = spheres.size();
 }
