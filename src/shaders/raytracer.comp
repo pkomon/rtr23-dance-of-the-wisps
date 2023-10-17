@@ -11,6 +11,7 @@ const uint MAX_DEPTH = 3;
 // Material Types
 const uint DIFFUSE_TYPE = 0;
 const uint METAL_TYPE = 1;
+const uint DIELECTRIC_TYPE = 2;
 
 struct Sphere {
     vec3 center;
@@ -23,6 +24,9 @@ struct Sphere {
     //      *  - MaterialType.DIFFUSE: no use case.
     //      *  - MaterialType.METAL:
     //      *    - x: Fuzz.
+    //      *    - Rest: Padding.
+    //      *  - MaterialType.Dielectric:
+    //      *    - x: Index of refraction.
     //      *    - Rest: Padding.
 };
 
@@ -42,6 +46,9 @@ struct Intersection {
     //      *  - MaterialType.DIFFUSE: no use case.
     //      *  - MaterialType.METAL:
     //      *    - x: Fuzz.
+    //      *    - Rest: Padding.
+    //      *  - MaterialType.Dielectric:
+    //      *    - x: Index of refraction.
     //      *    - Rest: Padding.
     vec3 albedo;
 };
@@ -85,6 +92,7 @@ bool rayIntersect(Ray ray, inout Intersection its);
 Ray makeRay(uvec2 screenPos);
 void sampleBSDF(inout BSDFRecord bRec, Intersection its);
 vec3 evalBSDF(Intersection its);
+float schlickApproximation(float cosTheta, float indexOfRefraction);
 
 // vec related
 float lengthSquared(vec3 v);
@@ -166,7 +174,16 @@ vec3 rayColor(Ray r) {
             BSDFRecord bRec;
             bRec.wi = ray.direction;
             sampleBSDF(bRec, its);
-            ray.origin = its.p + its.n * RAY_EPSILON;
+            if (its.materialType == METAL_TYPE) {
+                if (dot(bRec.wo, its.n) <= 0.0) {
+                    break;
+                } 
+            }
+
+            ray.origin = its.p;
+            if (its.materialType == DIFFUSE_TYPE) {
+                ray.origin = its.p + its.n * RAY_EPSILON;
+            }
             ray.direction = bRec.wo;
 
             throughput *= evalBSDF(its);
@@ -227,9 +244,13 @@ bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
     its.genericProperty = sphere.genericProperty;
 
     its.n = (its.p - sphere.center) / sphere.radius;
-    if (dot(ray.direction, its.n) > 0.0) {
+    if (dot(ray.direction, its.n) >= 0.0) {
         // ray is inside the sphere
         its.n = -its.n;
+    } else {
+        if (its.materialType == DIELECTRIC_TYPE) {
+            its.genericProperty.x = 1.0 / its.genericProperty.x;
+        }
     }
 
     return true;
@@ -357,6 +378,22 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
         vec3 wo = reflect(normalize(bRec.wi), its.n);
         float fuzz = its.genericProperty.x;
         bRec.wo = wo + fuzz * squareToUniformSphere(randomVec2f());
+    } else if (its.materialType == DIELECTRIC_TYPE) {
+        float indexOfRefraction = its.genericProperty.x;
+
+        vec3 unitBRecWi = normalize(bRec.wi);
+        float cosTheta = min(dot(-unitBRecWi, its.n), 1.0);
+        float sinTheta = sqrt(1.0 - cosTheta * cosTheta);
+        
+        bool isReflection = (
+            indexOfRefraction * sinTheta > 1.0 ||
+            schlickApproximation(cosTheta, indexOfRefraction) > randomFloat()
+        );
+        if (isReflection) {
+            bRec.wo = reflect(unitBRecWi, its.n);
+        } else {
+            bRec.wo = refract(unitBRecWi, its.n, indexOfRefraction);
+        }
     } else {
         // Default: DIFFUSE
         bRec.wo = its.n + squareToUniformSphere(randomVec2f());
@@ -368,6 +405,8 @@ vec3 evalBSDF(Intersection its) {
         return its.albedo;
     } else if (its.materialType == METAL_TYPE) {
         return its.albedo;
+    } else if (its.materialType == DIELECTRIC_TYPE) {
+        return vec3(1.0);
     } else {
         // Default: DIFFUSE
         return its.albedo;
@@ -384,4 +423,10 @@ bool areVec3fClose(vec3 v0, vec3 v1, float delta) {
 bool isNearZero(vec3 v, float relativeTolerance) {
     return (abs(v.x) < relativeTolerance) && (abs(v.y) < relativeTolerance)
             && (abs(v.z) < relativeTolerance);
+}
+
+float schlickApproximation(float cosTheta, float indexOfRefraction) {
+    float r0 = (1.0 - indexOfRefraction) / (1.0 + indexOfRefraction);
+    r0 = r0 * r0;
+    return r0 + (1.0 - r0) * pow((1.0 - cosTheta), 5);
 }

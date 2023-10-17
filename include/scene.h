@@ -15,7 +15,7 @@ struct SceneData {
 };
 
 enum class MaterialType {
-    DIFFUSE, METAL
+    DIFFUSE, METAL, DIELECTRIC
 };
 
 class Scene {

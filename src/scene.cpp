@@ -12,7 +12,7 @@ Scene::Scene(int width, int height) : width(width), height(height) {
     Sphere sphere2 = {};
     sphere2.center = glm::vec3(0.0f, 0.0f, -1.0f);
     sphere2.radius = 0.5f;
-    sphere2.albedo = glm::vec3(0.7f, 0.3f, 0.3f);
+    sphere2.albedo = glm::vec3(0.1f, 0.2f, 0.5f);
     sphere2.materialType = static_cast<std::underlying_type_t<MaterialType>>(
         MaterialType::DIFFUSE);
     sphere2.genericProperty = glm::vec4(0.0f);
@@ -21,9 +21,9 @@ Scene::Scene(int width, int height) : width(width), height(height) {
     sphere3.center = glm::vec3(-1.0f, 0.0f, -1.0f);
     sphere3.radius = 0.5f;
     sphere3.albedo = glm::vec3(0.8f, 0.8f, 0.8f);
-    sphere3.materialType =
-        static_cast<std::underlying_type_t<MaterialType>>(MaterialType::METAL);
-    sphere3.genericProperty = glm::vec4(0.3f);
+    sphere3.materialType = static_cast<std::underlying_type_t<MaterialType>>(
+        MaterialType::DIELECTRIC);
+    sphere3.genericProperty = glm::vec4(1.45f);
 
     Sphere sphere4 = {};
     sphere4.center = glm::vec3(1.0f, 0.0f, -1.0f);
@@ -31,7 +31,7 @@ Scene::Scene(int width, int height) : width(width), height(height) {
     sphere4.albedo = glm::vec3(0.8f, 0.6f, 0.2f);
     sphere4.materialType =
         static_cast<std::underlying_type_t<MaterialType>>(MaterialType::METAL);
-    sphere4.genericProperty = glm::vec4(1.0f);
+    sphere4.genericProperty = glm::vec4(0.0f);
 
     spheres.push_back(sphere);
     spheres.push_back(sphere2);
