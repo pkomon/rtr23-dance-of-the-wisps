@@ -4,14 +4,18 @@
 #include "sphere.h"
 
 struct SceneData {
-    // TODO: improve the alignment
-    alignas(16) glm::vec3 camPixel00Location;
-    alignas(16) glm::vec3 pixelDeltaU;
-    alignas(16) glm::vec3 pixelDeltaV;
-    alignas(16) glm::vec3 camPosition;
-    alignas(4) int sphereCount;
-    alignas(4) float time;
-    alignas(4) int spp;
+    glm::vec3 camPixel00Location;
+    int sphereCount;
+    glm::vec3 pixelDeltaU;
+    float time;
+    glm::vec3 pixelDeltaV;
+    int spp;
+    glm::vec3 camPosition;
+    // padding: 0
+};
+
+enum class MaterialType {
+    DIFFUSE, METAL
 };
 
 class Scene {

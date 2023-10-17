@@ -56,6 +56,7 @@ private:
 
     // assets
     Scene* scene {nullptr};
+    std::set<int> loadedImageIndices;
 
     // instance setup
     void makeInstance();

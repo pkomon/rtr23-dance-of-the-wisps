@@ -2,8 +2,20 @@
 
 #include "config.h"
 
+/**
+ * @brief Represents a sphere. See also compute shader representation.
+ * 
+ * The use case for the genericProperty are:
+ * 1. Parameter for material type:
+ *  - MaterialType.DIFFUSE: no use case.
+ *  - MaterialType.METAL:
+ *    - x: Fuzz.
+ *    - Rest: Padding.
+ */
 struct Sphere {
-    glm::vec3 center;
-    float radius;
-    glm::vec4 color;
+    alignas(16) glm::vec3 center;
+    alignas(4) float radius;
+    alignas(16) glm::vec3 albedo;
+    alignas(4) int materialType;
+    alignas(16) glm::vec4 genericProperty;
 };

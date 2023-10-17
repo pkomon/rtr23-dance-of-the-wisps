@@ -193,8 +193,12 @@ void Engine::prepareScene(vk::CommandBuffer commandBuffer) {}
 void Engine::prepareFrame(uint32_t imageIdx) {
     vkUtil::SwapChainFrame &frame = swapchainFrames[imageIdx];
 
-    frame.sphereBuffer.copyMemory((void *)scene->spheres.data(),
-                                  scene->spheres.size() * sizeof(Sphere));
+    if (!loadedImageIndices.contains(imageIdx)) {
+        frame.sphereBuffer.copyMemory((void *)scene->spheres.data(),
+                                      scene->spheres.size() * sizeof(Sphere));
+        loadedImageIndices.insert(imageIdx);
+    }
+
     scene->sceneData.time = glfwGetTime() - scene->startTime;
     frame.sceneBuffer.copyMemory((void *)&scene->sceneData, sizeof(SceneData));
 
