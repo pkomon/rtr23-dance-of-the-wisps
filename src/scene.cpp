@@ -1,6 +1,48 @@
 #include "scene.h"
 
 Scene::Scene(int width, int height) : width(width), height(height) {
+    initSpheres();
+    initSceneData();
+}
+
+void Scene::initSceneData() {
+    sceneData = {};
+    sceneData.camPosition = glm::vec3(-2.0f, 2.0f, 1.0f);
+    auto lookAt = glm::vec3(0.0f, 0.0f, -1.0f);
+    auto viewUp = glm::vec3(0.0f, 1.0f, 0.0f);
+
+    float vFov = 20;
+    float theta = Deg2Rad(vFov);
+    float h = tanf(theta / 2.0f);
+    float focalLength = (sceneData.camPosition - lookAt).length();
+    float viewportHeight = 2.0f * h * focalLength;
+    float viewportWidth =
+        viewportHeight * (static_cast<double>(width) / height);
+
+    auto w = glm::normalize(sceneData.camPosition - lookAt);
+    auto u = glm::normalize(glm::cross(viewUp, w));
+    auto v = glm::cross(w, u);
+
+    startTime = glfwGetTime();
+    sceneData.time = startTime;
+    sceneData.spp = 4;
+
+    auto viewportHorizontal = viewportWidth * u;
+    auto viewportVertical = viewportHeight * -v;
+    sceneData.pixelDeltaU = viewportHorizontal / static_cast<float>(width);
+    sceneData.pixelDeltaV = viewportVertical / static_cast<float>(height);
+
+    auto viewportUpperLeft = sceneData.camPosition - (focalLength * w) -
+                             (viewportHorizontal / 2.0f) -
+                             (viewportVertical / 2.0f);
+    sceneData.camPixel00Location =
+        viewportUpperLeft +
+        0.5f * (sceneData.pixelDeltaU + sceneData.pixelDeltaV);
+
+    sceneData.sphereCount = spheres.size();
+}
+
+void Scene::initSpheres() {
     Sphere sphere = {};
     sphere.center = glm::vec3(0.0f, -100.5f, -1.0f);
     sphere.radius = 100.0f;
@@ -23,7 +65,7 @@ Scene::Scene(int width, int height) : width(width), height(height) {
     sphere3.albedo = glm::vec3(0.8f, 0.8f, 0.8f);
     sphere3.materialType = static_cast<std::underlying_type_t<MaterialType>>(
         MaterialType::DIELECTRIC);
-    sphere3.genericProperty = glm::vec4(1.45f);
+    sphere3.genericProperty = glm::vec4(1.5f);
 
     Sphere sphere4 = {};
     sphere4.center = glm::vec3(1.0f, 0.0f, -1.0f);
@@ -37,30 +79,4 @@ Scene::Scene(int width, int height) : width(width), height(height) {
     spheres.push_back(sphere2);
     spheres.push_back(sphere3);
     spheres.push_back(sphere4);
-
-    // camera related
-    float focalLength = 1.0f;
-    float viewportHeight = 2.0f;
-    float viewportWidth =
-        viewportHeight * (static_cast<double>(width) / height);
-
-    sceneData = {};
-    sceneData.camPosition = glm::vec3(0.0f);
-    startTime = glfwGetTime();
-    sceneData.time = startTime;
-    sceneData.spp = 4;
-
-    auto viewportHorizontal = glm::vec3(viewportWidth, 0.0f, 0.0f);
-    auto viewportVertical = glm::vec3(0.0f, -viewportHeight, 0.0f);
-    sceneData.pixelDeltaU = viewportHorizontal / static_cast<float>(width);
-    sceneData.pixelDeltaV = viewportVertical / static_cast<float>(height);
-
-    auto viewportUpperLeft =
-        sceneData.camPosition - glm::vec3(0.0f, 0.0f, focalLength) -
-        (viewportHorizontal / 2.0f) - (viewportVertical / 2.0f);
-    sceneData.camPixel00Location =
-        viewportUpperLeft +
-        0.5f * (sceneData.pixelDeltaU + sceneData.pixelDeltaV);
-
-    sceneData.sphereCount = spheres.size();
 }

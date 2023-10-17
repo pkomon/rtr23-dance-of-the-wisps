@@ -27,4 +27,8 @@ public:
 
     int width, height;
     float startTime;
+
+private:
+    void initSceneData();
+    void initSpheres();
 };
