@@ -6,7 +6,6 @@ const float PI = 3.1415926535897932385;
 const float INV_PI = 0.31830988618379067154;
 const float INV_TWOPI = 0.15915494309189533577;
 const float INV_FOURPI = 0.07957747154594766788;
-const uint MAX_DEPTH = 3;
 
 // Material Types
 const uint DIFFUSE_TYPE = 0;
@@ -74,16 +73,13 @@ layout(set = 0, binding = 2) uniform SceneData {
     vec3 camPosition;
     float camDefocusAngle;
     vec3 camDefocusDiskVertical;
-    // padding: 0.0
+    int maxRayBounces;
     vec3 camDefocusDiskHorizontal;
     // padding: 0.0
 } sceneData;
 
 // Global variables
-uint rngState = 0;
-uvec2 rngState2D = uvec2(0);
-uvec3 rngState3D = uvec3(0);
-float seed = 0.;
+float seed = 0.0;
 
 // Function declarations
 
@@ -168,7 +164,7 @@ vec3 rayColor(Ray r) {
     ray.direction = r.direction;
     
     while (true) {
-        if (depth > MAX_DEPTH) {
+        if (depth >= sceneData.maxRayBounces) {
             break;
         }
 

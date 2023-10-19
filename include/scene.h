@@ -13,6 +13,7 @@ struct SceneData {
     glm::vec3 camPosition;
     float defocusAngle;
     glm::vec3 camDefocusDiskVertical;
+    int maxRayBounces;
     glm::vec3 camDefocusDiskHorizontal;
 };
 
@@ -30,7 +31,9 @@ public:
     int width, height;
     float startTime;
 
+    void initSimpleScene();
+    void initRayTracingInOneWeekendLastScene(); // great name
 private:
-    void initSceneData();
-    void initSpheres();
+    void initSimpleSceneData();
+    void initSimpleSpheresData();
 };
