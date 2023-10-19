@@ -29,6 +29,33 @@ struct Sphere {
     //      *    - Rest: Padding.
 };
 
+struct Triangle {
+    vec3 cornerA;
+    // padding: 0
+    vec3 cornerB;
+    // padding: 0
+    vec3 cornerC;
+    // padding: 0
+    vec3 albedo;
+    int materialType;
+    vec4 genericProperty;
+    // The use case are:
+    //      * 1. Parameter for material type:
+    //      *  - MaterialType.DIFFUSE: no use case.
+    //      *  - MaterialType.METAL:
+    //      *    - x: Fuzz.
+    //      *    - Rest: Padding.
+    //      *  - MaterialType.Dielectric:
+    //      *    - x: Index of refraction.
+    //      *    - Rest: Padding.
+    // normalA: vec3<f32>,
+    // // padding: 0
+    // normalB: vec3<f32>,
+    // // padding: 0
+    // normalC: vec3<f32>,
+    // padding: 0
+};
+
 struct Ray {
     vec3 origin;
     vec3 direction;
@@ -60,12 +87,12 @@ struct BSDFRecord {
 layout (local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 layout (binding = 0, rgba8) uniform image2D colorBuffer;
 
-layout(std140, binding = 1) readonly buffer SphereData {
-    Sphere spheres[];
-} sphereData;
+layout(std140, binding = 1) readonly buffer TriangleData {
+    Triangle triangles[];
+} triangleData;
 layout(set = 0, binding = 2) uniform SceneData {
     vec3 camPixel00Location;
-    int sphereCount;
+    int triangleCount;
     vec3 camPixelDeltaU;
     float time;
     vec3 camPixelDeltaV;
@@ -86,6 +113,8 @@ float seed = 0.0;
 // Ray tracing related
 bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
                  inout Intersection its);
+bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
+                   inout Intersection its);
 vec3 rayAt(float t);
 vec3 rayColor(Ray ray);
 bool rayIntersect(Ray ray, inout Intersection its);
@@ -145,8 +174,10 @@ bool rayIntersect(Ray ray, inout Intersection its) {
     float tMax = INFINITY;
     bool isHit = false;
 
-    for(int i = 0; i < sceneData.sphereCount; i++) {
-        if (isSphereHit(ray, sphereData.spheres[i], RAY_EPSILON, tMax, its)) {
+    for(int i = 0; i < sceneData.triangleCount; i++) {
+        if (isTriangleHit(ray, triangleData.triangles[i], RAY_EPSILON, tMax,
+                          its))
+        {
             tMax = its.t;
             isHit = true;
         }
@@ -260,6 +291,77 @@ bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
     }
 
     return true;
+}
+
+bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
+                   inout Intersection its) {
+    // get the edge vectors a-b, a-c, and the normal
+    vec3 edgeAB = triangle.cornerB - triangle.cornerA;
+    vec3 edgeAC = triangle.cornerC - triangle.cornerA;
+    vec3 n = normalize(cross(edgeAB, edgeAC));
+
+    float rayDotTri = dot(-ray.direction, n);
+    if (abs(rayDotTri) < 1e-4f) {
+        // ray.dir tangent to dir of triangle: early exit
+        return false;
+    }
+
+    mat3 systemMatrix = mat3(ray.direction, -edgeAB, -edgeAC);
+    float denominator = determinant(systemMatrix);
+    if (abs(denominator) < 1e-4f) {
+        return false;
+    }
+
+    systemMatrix = mat3(
+        ray.direction,
+        triangle.cornerA - ray.origin,
+        -edgeAC
+    );
+    float u = determinant(systemMatrix) / denominator;
+    if (u < 0.0 || u > 1.0) {
+        return false;
+    }
+
+    systemMatrix = mat3(
+        ray.direction,
+        -edgeAB,
+        triangle.cornerA - ray.origin
+    );
+    float v = determinant(systemMatrix) / denominator;
+    if (v < 0.0 || u + v > 1.0) {
+        return false;
+    }
+
+    systemMatrix = mat3(
+        triangle.cornerA - ray.origin,
+        -edgeAB,
+        -edgeAC
+    );
+    float t = determinant(systemMatrix) / denominator;
+
+    if (t > tMin && t < tMax) {
+        its.t = t;
+        its.p = rayAt(ray, its.t);
+        its.materialType = triangle.materialType;
+        its.albedo = triangle.albedo;
+        its.genericProperty = triangle.genericProperty;
+
+        // TODO
+        // its.n = (1.0 - u - v) * triangle.normalA + u * triangle.normalB
+        //            + v * triangle.normalC;
+        its.n = n;
+        if (dot(ray.direction, its.n) >= 0.0) {
+            its.n = -its.n;
+        } else {
+            if (its.materialType == DIELECTRIC_TYPE) {
+                its.genericProperty.x = 1.0 / its.genericProperty.x;
+            }
+        }
+
+        return true;
+    }
+
+    return false;
 }
 
 float lengthSquared(vec3 v) {

@@ -1,0 +1,22 @@
+#pragma once
+
+#include "config.h"
+
+/**
+ * @brief Represents a triangle. See also compute shader representation.
+ * 
+ * The use case for the genericProperty are:
+ * 1. Parameter for material type:
+ *  - MaterialType.DIFFUSE: no use case.
+ *  - MaterialType.METAL:
+ *    - x: Fuzz.
+ *    - Rest: Padding.
+ */
+struct Triangle {
+    alignas(16) glm::vec3 cornerA;
+    alignas(16) glm::vec3 cornerB;
+    alignas(16) glm::vec3 cornerC;
+    alignas(16) glm::vec3 albedo;
+    alignas(4) int materialType;
+    alignas(16) glm::vec4 genericProperty;
+};

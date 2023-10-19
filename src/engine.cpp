@@ -93,7 +93,7 @@ void Engine::makeDescriptorSetLayouts() {
     bindings.counts.push_back(1);
     bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
 
-    // sphere buffer
+    // triangle buffer
     bindings.indices.push_back(1);
     bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
     bindings.counts.push_back(1);
@@ -142,7 +142,7 @@ void Engine::makeFrameResources() {
     // color buffer
     bindings.types.push_back(vk::DescriptorType::eStorageImage);
 
-    // sphere buffer
+    // triangle buffer
     bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
 
     // scene data
@@ -158,8 +158,8 @@ void Engine::makeFrameResources() {
         frame.renderFinished = vkInit::makeSemaphore(device);
         frame.inFlight = vkInit::makeFence(device);
 
-        frame.makeDescriptorResources(device, physicalDevice,
-                                      scene->spheres.size() * sizeof(Sphere));
+        frame.makeDescriptorResources(
+            device, physicalDevice, scene->triangles.size() * sizeof(Triangle));
         frame.typeToDescriptorSet[PipelineTypes::RAYTRACE] =
             vkInit::allocateDescriptorSet(
                 device, typeToFrameDescriptorPool[PipelineTypes::RAYTRACE],
@@ -194,8 +194,9 @@ void Engine::prepareFrame(uint32_t imageIdx) {
     vkUtil::SwapChainFrame &frame = swapchainFrames[imageIdx];
 
     if (!loadedImageIndices.contains(imageIdx)) {
-        frame.sphereBuffer.copyMemory((void *)scene->spheres.data(),
-                                      scene->spheres.size() * sizeof(Sphere));
+        frame.triangleBuffer.copyMemory((void *)scene->triangles.data(),
+                                        scene->triangles.size() *
+                                            sizeof(Triangle));
         loadedImageIndices.insert(imageIdx);
     }
 

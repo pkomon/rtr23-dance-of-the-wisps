@@ -21,7 +21,7 @@ namespace vkUtil {
         vk::Fence inFlight;
 
         // resources
-        vkUtil::Buffer sphereBuffer;
+        vkUtil::Buffer triangleBuffer;
         vkUtil::Buffer sceneBuffer;
 
         // resource descriptors
@@ -34,7 +34,7 @@ namespace vkUtil {
 
         void makeDescriptorResources(vk::Device logicalDevice,
                                      vk::PhysicalDevice physicalDevice,
-                                     size_t sphereSize);
+                                     size_t triangleSize);
         void writeDescriptorSet();
         void recordWriteOperations();
         void destroy();
