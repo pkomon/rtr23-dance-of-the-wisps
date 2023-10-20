@@ -1,24 +1,30 @@
 #include "scene.h"
+#include "obj_mesh.h"
 
 Scene::Scene(int width, int height) : width(width), height(height) {}
 
 void Scene::initSimpleScene() {
-    initSimpleSpheresData();
-    initSimpleSceneData();
+    initSimpleTriangleData();
+    initSimpleTriangleSceneData();
 }
 
-void Scene::initSimpleSceneData() {
+void Scene::initSimpleObjMeshScene() {
+    initSimpleObjMeshData();
+    initSimpleObjMeshSceneData();
+}
+
+void Scene::initSimpleTriangleSceneData() {
     sceneData = {};
-    sceneData.camPosition = glm::vec3(-2.0f, 2.0f, 1.0f);
+    sceneData.camPosition = glm::vec3(0.0f, 0.0f, 1.0f);
     auto lookAt = glm::vec3(0.0f, 0.0f, -1.0f);
     auto viewUp = glm::vec3(0.0f, 1.0f, 0.0f);
 
-    float vFov = 20.0f;
-    float theta = Deg2Rad(vFov);
+    float vFov = 60.0f;
+    float theta = glm::radians(vFov);
     float h = tanf(theta / 2.0f);
 
     // Distance from camera lookfrom point to plane of perfect focus
-    float focusDistance = 3.4f;
+    float focusDistance = glm::length(sceneData.camPosition - lookAt);
     float viewportHeight = 2.0f * h * focusDistance;
     float viewportWidth =
         viewportHeight * (static_cast<double>(width) / height);
@@ -29,8 +35,8 @@ void Scene::initSimpleSceneData() {
 
     startTime = glfwGetTime();
     sceneData.time = startTime;
-    sceneData.spp = 4;
-    sceneData.maxRayBounces = 3;
+    sceneData.spp = 1;
+    sceneData.maxRayBounces = 1;
 
     auto viewportHorizontal = viewportWidth * u;
     auto viewportVertical = viewportHeight * -v;
@@ -46,156 +52,48 @@ void Scene::initSimpleSceneData() {
 
     sceneData.defocusAngle = 0.0f;
     auto defocusRadius =
-        focusDistance * tanf(Deg2Rad(sceneData.defocusAngle / 2.0f));
+        focusDistance * tanf(glm::radians(sceneData.defocusAngle / 2.0f));
     sceneData.camDefocusDiskHorizontal = u * defocusRadius;
     sceneData.camDefocusDiskVertical = v * defocusRadius;
 
-    sceneData.sphereCount = spheres.size();
+    sceneData.triangleCount = triangles.size();
 }
 
-void Scene::initSimpleSpheresData() {
-    Sphere sphere = {};
-    sphere.center = glm::vec3(0.0f, -100.5f, -1.0f);
-    sphere.radius = 100.0f;
-    sphere.albedo = glm::vec3(0.8f, 0.8f, 0.0f);
-    sphere.materialType = static_cast<std::underlying_type_t<MaterialType>>(
-        MaterialType::DIFFUSE);
-    sphere.genericProperty = glm::vec4(0.0f);
-
-    Sphere sphere2 = {};
-    sphere2.center = glm::vec3(0.0f, 0.0f, -1.0f);
-    sphere2.radius = 0.5f;
-    sphere2.albedo = glm::vec3(0.1f, 0.2f, 0.5f);
-    sphere2.materialType = static_cast<std::underlying_type_t<MaterialType>>(
-        MaterialType::DIFFUSE);
-    sphere2.genericProperty = glm::vec4(0.0f);
-
-    Sphere sphere3 = {};
-    sphere3.center = glm::vec3(-1.0f, 0.0f, -1.0f);
-    sphere3.radius = 0.5f;
-    sphere3.albedo = glm::vec3(0.8f, 0.8f, 0.8f);
-    sphere3.materialType = static_cast<std::underlying_type_t<MaterialType>>(
-        MaterialType::DIELECTRIC);
-    sphere3.genericProperty = glm::vec4(1.5f);
-
-    Sphere sphere4 = {};
-    sphere4.center = glm::vec3(1.0f, 0.0f, -1.0f);
-    sphere4.radius = 0.5f;
-    sphere4.albedo = glm::vec3(0.8f, 0.6f, 0.2f);
-    sphere4.materialType =
+void Scene::initSimpleTriangleData() {
+    Triangle triangle = {};
+    triangle.cornerA = glm::vec3(0.0f, 0.0f, 0.0f);
+    triangle.cornerB = glm::vec3(-0.5f, 0.0f, 0.0f);
+    triangle.cornerC = glm::vec3(-0.5f, 0.5f, 0.0f);
+    triangle.albedo = glm::vec3(0.0f, 0.0f, 1.0f);
+    triangle.materialType =
         static_cast<std::underlying_type_t<MaterialType>>(MaterialType::METAL);
-    sphere4.genericProperty = glm::vec4(0.0f);
+    triangle.genericProperty = glm::vec4(1.0f);
 
-    spheres.push_back(sphere);
-    spheres.push_back(sphere2);
-    spheres.push_back(sphere3);
-    spheres.push_back(sphere4);
+    Triangle triangle2 = {};
+    triangle2.cornerA = glm::vec3(0.0f, 0.0f, 0.0f);
+    triangle2.cornerB = glm::vec3(0.0f, 0.5f, 0.0f);
+    triangle2.cornerC = glm::vec3(-0.5f, 0.5f, 0.0f);
+    triangle2.albedo = glm::vec3(0.0f, 0.0f, 1.0f);
+    triangle2.materialType = static_cast<std::underlying_type_t<MaterialType>>(
+        MaterialType::DIFFUSE);
+    triangle2.genericProperty = glm::vec4(0.0f);
+
+    triangles.push_back(triangle);
+    triangles.push_back(triangle2);
 }
 
-void Scene::initRayTracingInOneWeekendLastScene() {
-#include <cstdlib> // brilliant
-
-    // init spheres
-    for (int a = -11; a < 11; a++) {
-        for (int b = -11; b < 11; b++) {
-            float choose_mat = (float)rand() / RAND_MAX;
-            auto center = glm::vec3(float(a + 0.9f * rand() / RAND_MAX), 0.2f,
-                                    float(b + 0.9f * rand() / RAND_MAX));
-            auto albedo =
-                glm::vec3((float)rand() / RAND_MAX, (float)rand() / RAND_MAX,
-                          (float)rand() / RAND_MAX);
-
-            if ((center - glm::vec3(4.0f, 0.2f, 0.0f)).length() > 0.9f) {
-                if (choose_mat < 0.8) {
-                    // diffuse
-                    Sphere sphere = {};
-                    sphere.center = center;
-                    sphere.radius = 0.2f;
-                    sphere.albedo = albedo;
-                    sphere.materialType =
-                        static_cast<std::underlying_type_t<MaterialType>>(
-                            MaterialType::DIFFUSE);
-                    sphere.genericProperty = glm::vec4(0.0f);
-                    spheres.push_back(sphere);
-                } else if (choose_mat < 0.95) {
-                    // metal
-                    Sphere sphere = {};
-                    sphere.center = center;
-                    sphere.radius = 0.2f;
-                    sphere.albedo = albedo;
-                    sphere.materialType =
-                        static_cast<std::underlying_type_t<MaterialType>>(
-                            MaterialType::METAL);
-                    float fuzz = (float)rand() / RAND_MAX;
-                    sphere.genericProperty = glm::vec4(fuzz);
-                    spheres.push_back(sphere);
-                } else {
-                    // glass
-                    Sphere sphere = {};
-                    sphere.center = center;
-                    sphere.radius = 0.2f;
-                    sphere.albedo = glm::vec3(1.0f);
-                    sphere.materialType =
-                        static_cast<std::underlying_type_t<MaterialType>>(
-                            MaterialType::DIELECTRIC);
-                    sphere.genericProperty = glm::vec4(1.5f);
-                    spheres.push_back(sphere);
-                }
-            }
-        }
-    }
-
-    Sphere groundSphere = {};
-    groundSphere.center = glm::vec3(0, -1000, 0);
-    groundSphere.radius = 1000.0f;
-    groundSphere.albedo = glm::vec3(0.5f);
-    groundSphere.materialType =
-        static_cast<std::underlying_type_t<MaterialType>>(
-            MaterialType::DIFFUSE);
-    groundSphere.genericProperty = glm::vec4(0.0f);
-    spheres.push_back(groundSphere);
-
-    Sphere sphereDielectric = {};
-    sphereDielectric.center = glm::vec3(0.0f, 1.0f, 0.0f);
-    sphereDielectric.radius = 1.0f;
-    sphereDielectric.albedo = glm::vec3(1.0f);
-    sphereDielectric.materialType =
-        static_cast<std::underlying_type_t<MaterialType>>(
-            MaterialType::DIELECTRIC);
-    sphereDielectric.genericProperty = glm::vec4(1.5f);
-    spheres.push_back(sphereDielectric);
-
-    Sphere sphereDiffuse = {};
-    sphereDiffuse.center = glm::vec3(-4.0f, 1.0f, 0.0f);
-    sphereDiffuse.radius = 1.0f;
-    sphereDiffuse.albedo = glm::vec3(0.4f, 0.2f, 0.1f);
-    sphereDiffuse.materialType =
-        static_cast<std::underlying_type_t<MaterialType>>(
-            MaterialType::DIFFUSE);
-    sphereDiffuse.genericProperty = glm::vec4(0.0f);
-    spheres.push_back(sphereDiffuse);
-
-    Sphere sphereMetal = {};
-    sphereMetal.center = glm::vec3(4.0f, 1.0f, 0.0f);
-    sphereMetal.radius = 1.0f;
-    sphereMetal.albedo = glm::vec3(0.7f, 0.6f, 0.5f);
-    sphereMetal.materialType =
-        static_cast<std::underlying_type_t<MaterialType>>(MaterialType::METAL);
-    sphereMetal.genericProperty = glm::vec4(0.0f);
-    spheres.push_back(sphereMetal);
-
-    // init scene data, another brillant code duplication
+void Scene::initSimpleObjMeshSceneData() {
     sceneData = {};
-    sceneData.camPosition = glm::vec3(13, 2, 3);
-    auto lookAt = glm::vec3(0.0f, 0.0f, 0.0f);
+    sceneData.camPosition = glm::vec3(0.0f, 0.0f, 1.0f);
+    auto lookAt = glm::vec3(0.0f, 0.0f, -1.0f);
     auto viewUp = glm::vec3(0.0f, 1.0f, 0.0f);
 
-    float vFov = 20.0f;
-    float theta = Deg2Rad(vFov);
+    float vFov = 90.0f;
+    float theta = glm::radians(vFov);
     float h = tanf(theta / 2.0f);
 
     // Distance from camera lookfrom point to plane of perfect focus
-    float focusDistance = 10.0f;
+    float focusDistance = glm::length(sceneData.camPosition - lookAt);
     float viewportHeight = 2.0f * h * focusDistance;
     float viewportWidth =
         viewportHeight * (static_cast<double>(width) / height);
@@ -206,8 +104,8 @@ void Scene::initRayTracingInOneWeekendLastScene() {
 
     startTime = glfwGetTime();
     sceneData.time = startTime;
-    sceneData.spp = 1;
-    sceneData.maxRayBounces = 3;
+    sceneData.spp = 16;
+    sceneData.maxRayBounces = 2;
 
     auto viewportHorizontal = viewportWidth * u;
     auto viewportVertical = viewportHeight * -v;
@@ -221,11 +119,69 @@ void Scene::initRayTracingInOneWeekendLastScene() {
         viewportUpperLeft +
         0.5f * (sceneData.pixelDeltaU + sceneData.pixelDeltaV);
 
-    sceneData.defocusAngle = 0.6f;
+    sceneData.defocusAngle = 0.0f;
     auto defocusRadius =
-        focusDistance * tanf(Deg2Rad(sceneData.defocusAngle / 2.0f));
+        focusDistance * tanf(glm::radians(sceneData.defocusAngle / 2.0f));
     sceneData.camDefocusDiskHorizontal = u * defocusRadius;
     sceneData.camDefocusDiskVertical = v * defocusRadius;
 
-    sceneData.sphereCount = spheres.size();
+    sceneData.triangleCount = triangles.size();
+}
+
+void Scene::initSimpleObjMeshData() {
+    // NOTE: this is ugly, but ok for now
+    auto currentPath = std::filesystem::current_path(); // this should be root
+    std::string modelsPathStr{currentPath.string() + std::string("\\models")};
+    if (!std::filesystem::is_directory(
+            std::filesystem::status(modelsPathStr))) {
+        std::string msg = "Please run the application from the project root,";
+        msg += " or modify access to the shaders directory manually.";
+        msg += " See also Engine::make_pipeline().";
+        throw std::runtime_error(msg);
+    }
+
+    std::string meshPath1 = modelsPathStr + "\\simpleTriangle.obj";
+    std::string meshPath2 = modelsPathStr + "\\simplePlane.obj";
+    std::string meshPath3 = modelsPathStr + "\\ground.obj";
+
+    std::vector<vkMesh::ObjMesh> meshes = {};
+
+    auto albedo = glm::vec3(0.2f, 0.6f, 0.8f);
+    auto genericProperty = glm::vec4(0.0f);
+    glm::mat4 modelMat = glm::mat4(1.0f);
+    modelMat = glm::translate(modelMat, glm::vec3(-2.0f, -0.5f, -2.0f));
+    vkMesh::ObjMesh mesh(MaterialType::DIFFUSE, albedo, genericProperty);
+    mesh.load(meshPath1, modelMat);
+    meshes.push_back(mesh);
+
+    albedo = glm::vec3(0.8f, 0.6f, 0.2f);
+    genericProperty = glm::vec4(0.1f);
+    modelMat = glm::mat4(1.0f);
+    modelMat = glm::translate(modelMat, glm::vec3(2.0f, -0.5f, -2.0f));
+    vkMesh::ObjMesh mesh2(MaterialType::METAL, albedo, genericProperty);
+    mesh2.load(meshPath2, modelMat);
+    meshes.push_back(mesh2);
+
+    albedo = glm::vec3(0.5f);
+    genericProperty = glm::vec4(0.0f);
+    modelMat = glm::mat4(1.0f);
+    modelMat = glm::translate(modelMat, glm::vec3(0.0f, -2.0f, 0.0f));
+    modelMat = glm::scale(modelMat, glm::vec3(5.0f));
+    vkMesh::ObjMesh mesh3(MaterialType::DIFFUSE, albedo, genericProperty);
+    mesh3.load(meshPath3, modelMat);
+    meshes.push_back(mesh3);
+
+    modelMat = glm::mat4(1.0f);
+    modelMat = glm::translate(modelMat, glm::vec3(0.0f, 0.0f, 10.0f));
+    modelMat = glm::scale(modelMat, glm::vec3(100.0f));
+    vkMesh::ObjMesh mesh4(MaterialType::EMITTER, glm::vec3(1.0f),
+                          genericProperty);
+    mesh4.load(meshPath2, modelMat);
+    meshes.push_back(mesh4);
+
+    for (const auto &mesh : meshes) {
+        for (const auto &triangle : mesh.triangles) {
+            triangles.push_back(triangle);
+        }
+    }
 }

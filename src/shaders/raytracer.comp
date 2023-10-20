@@ -8,9 +8,10 @@ const float INV_TWOPI = 0.15915494309189533577;
 const float INV_FOURPI = 0.07957747154594766788;
 
 // Material Types
-const uint DIFFUSE_TYPE = 0;
-const uint METAL_TYPE = 1;
-const uint DIELECTRIC_TYPE = 2;
+const int DIFFUSE_TYPE = 0;
+const int METAL_TYPE = 1;
+const int DIELECTRIC_TYPE = 2;
+const int EMITTER_TYPE = 3; 
 
 struct Sphere {
     vec3 center;
@@ -27,6 +28,33 @@ struct Sphere {
     //      *  - MaterialType.Dielectric:
     //      *    - x: Index of refraction.
     //      *    - Rest: Padding.
+};
+
+struct Triangle {
+    vec3 cornerA;
+    // padding: 0
+    vec3 cornerB;
+    // padding: 0
+    vec3 cornerC;
+    // padding: 0
+    vec3 albedo;
+    int materialType;
+    vec4 genericProperty;
+    // The use case are:
+    //      * 1. Parameter for material type:
+    //      *  - MaterialType.DIFFUSE: no use case.
+    //      *  - MaterialType.METAL:
+    //      *    - x: Fuzz.
+    //      *    - Rest: Padding.
+    //      *  - MaterialType.Dielectric:
+    //      *    - x: Index of refraction.
+    //      *    - Rest: Padding.
+    vec3 normalA;
+    // padding: 0
+    vec3 normalB;
+    // padding: 0
+    vec3 normalC;
+    // padding: 0
 };
 
 struct Ray {
@@ -60,12 +88,12 @@ struct BSDFRecord {
 layout (local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 layout (binding = 0, rgba8) uniform image2D colorBuffer;
 
-layout(std140, binding = 1) readonly buffer SphereData {
-    Sphere spheres[];
-} sphereData;
+layout(std140, binding = 1) readonly buffer TriangleData {
+    Triangle triangles[];
+} triangleData;
 layout(set = 0, binding = 2) uniform SceneData {
     vec3 camPixel00Location;
-    int sphereCount;
+    int triangleCount;
     vec3 camPixelDeltaU;
     float time;
     vec3 camPixelDeltaV;
@@ -86,13 +114,16 @@ float seed = 0.0;
 // Ray tracing related
 bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
                  inout Intersection its);
+bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
+                   inout Intersection its);
 vec3 rayAt(float t);
-vec3 rayColor(Ray ray);
+vec3 Li(Ray ray);
 bool rayIntersect(Ray ray, inout Intersection its);
 Ray makeRay(uvec2 screenPos);
 void sampleBSDF(inout BSDFRecord bRec, Intersection its);
 vec3 evalBSDF(Intersection its);
 float schlickApproximation(float cosTheta, float indexOfRefraction);
+vec3 evalEmitter(Intersection its);
 
 // vec related
 float lengthSquared(vec3 v);
@@ -128,7 +159,7 @@ void main() {
     vec3 pixelColor = vec3(0.0);
     for (int n = 0; n < uint(sceneData.spp); ++n) {
         Ray ray = makeRay(screenPos);
-        pixelColor += rayColor(ray);
+        pixelColor += Li(ray);
     }
     float scale = 1.0 / sceneData.spp;
     pixelColor *= scale;
@@ -145,8 +176,10 @@ bool rayIntersect(Ray ray, inout Intersection its) {
     float tMax = INFINITY;
     bool isHit = false;
 
-    for(int i = 0; i < sceneData.sphereCount; i++) {
-        if (isSphereHit(ray, sphereData.spheres[i], RAY_EPSILON, tMax, its)) {
+    for(int i = 0; i < sceneData.triangleCount; i++) {
+        if (isTriangleHit(ray, triangleData.triangles[i], RAY_EPSILON, tMax,
+                          its))
+        {
             tMax = its.t;
             isHit = true;
         }
@@ -155,7 +188,8 @@ bool rayIntersect(Ray ray, inout Intersection its) {
     return isHit;
 }
 
-vec3 rayColor(Ray r) {
+vec3 Li(Ray r) {
+    vec3 L = vec3(0.0);
     vec3 throughput = vec3(1.0);
     float depth = 0;
 
@@ -164,40 +198,36 @@ vec3 rayColor(Ray r) {
     ray.direction = r.direction;
     
     while (true) {
-        if (depth >= sceneData.maxRayBounces) {
-            break;
-        }
-
         Intersection its;
-        if (rayIntersect(ray, its)) {
-
-            BSDFRecord bRec;
-            bRec.wi = ray.direction;
-            sampleBSDF(bRec, its);
-            if (its.materialType == METAL_TYPE) {
-                if (dot(bRec.wo, its.n) <= 0.0) {
-                    break;
-                } 
-            }
-
-            ray.origin = its.p;
-            if (its.materialType == DIFFUSE_TYPE) {
-                ray.origin = its.p + its.n * RAY_EPSILON;
-            }
-            ray.direction = bRec.wo;
-
-            throughput *= evalBSDF(its);
-            depth++;
-        } else {
-            vec3 unitDir = normalize(ray.direction);
-            float a = 0.5 * (unitDir.y + 1.0);
-            throughput *= (1.0 - a) * vec3(1.0) + a * vec3(0.5, 0.7, 1.0);
+        bool isSceneHit = rayIntersect(ray, its);
+        if (depth >= sceneData.maxRayBounces || !isSceneHit) {
             break;
         }
 
+        if (its.materialType == EMITTER_TYPE) {
+            L += throughput * evalEmitter(its);
+            break;
+        }
+
+        BSDFRecord bRec;
+        bRec.wi = ray.direction;
+        sampleBSDF(bRec, its);
+        if (its.materialType == METAL_TYPE) {
+            if (dot(bRec.wo, its.n) <= 0.0) {
+                break;
+            } 
+        }
+        throughput *= evalBSDF(its);
+
+        ray.origin = its.p;
+        if (its.materialType == DIFFUSE_TYPE) {
+            ray.origin = its.p + its.n * RAY_EPSILON;
+        }
+        ray.direction = bRec.wo;
+        depth++;
     }
 
-    return throughput;
+    return L;
 }
 
 Ray makeRay(uvec2 screenPos) {
@@ -260,6 +290,75 @@ bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
     }
 
     return true;
+}
+
+bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
+                   inout Intersection its) {
+    // get the edge vectors a-b, a-c, and the normal
+    vec3 edgeAB = triangle.cornerB - triangle.cornerA;
+    vec3 edgeAC = triangle.cornerC - triangle.cornerA;
+    vec3 n = normalize(cross(edgeAB, edgeAC));
+
+    float rayDotTri = dot(-ray.direction, n);
+    if (abs(rayDotTri) < 1e-4f) {
+        // ray.dir tangent to dir of triangle: early exit
+        return false;
+    }
+
+    mat3 systemMatrix = mat3(ray.direction, -edgeAB, -edgeAC);
+    float denominator = determinant(systemMatrix);
+    if (abs(denominator) < 1e-4f) {
+        return false;
+    }
+
+    systemMatrix = mat3(
+        ray.direction,
+        triangle.cornerA - ray.origin,
+        -edgeAC
+    );
+    float u = determinant(systemMatrix) / denominator;
+    if (u < 0.0 || u > 1.0) {
+        return false;
+    }
+
+    systemMatrix = mat3(
+        ray.direction,
+        -edgeAB,
+        triangle.cornerA - ray.origin
+    );
+    float v = determinant(systemMatrix) / denominator;
+    if (v < 0.0 || u + v > 1.0) {
+        return false;
+    }
+
+    systemMatrix = mat3(
+        triangle.cornerA - ray.origin,
+        -edgeAB,
+        -edgeAC
+    );
+    float t = determinant(systemMatrix) / denominator;
+
+    if (t > tMin && t < tMax) {
+        its.t = t;
+        its.p = rayAt(ray, its.t);
+        its.materialType = triangle.materialType;
+        its.albedo = triangle.albedo;
+        its.genericProperty = triangle.genericProperty;
+
+        its.n = (1.0 - u - v) * triangle.normalA + u * triangle.normalB
+              + v * triangle.normalC;
+        if (dot(ray.direction, its.n) >= 0.0) {
+            its.n = -its.n;
+        } else {
+            if (its.materialType == DIELECTRIC_TYPE) {
+                its.genericProperty.x = 1.0 / its.genericProperty.x;
+            }
+        }
+
+        return true;
+    }
+
+    return false;
 }
 
 float lengthSquared(vec3 v) {
@@ -435,4 +534,9 @@ float schlickApproximation(float cosTheta, float indexOfRefraction) {
     float r0 = (1.0 - indexOfRefraction) / (1.0 + indexOfRefraction);
     r0 = r0 * r0;
     return r0 + (1.0 - r0) * pow((1.0 - cosTheta), 5);
+}
+
+vec3 evalEmitter(Intersection its) {
+    // TODO: not nice, maybe rename albedo to something else?
+    return its.albedo;
 }
