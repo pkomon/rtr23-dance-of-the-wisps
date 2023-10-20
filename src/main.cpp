@@ -8,7 +8,7 @@ int main() {
         imageHeight = (imageHeight < 1) ? 1 : imageHeight;
 
         Scene *scene = new Scene(imageWidth, imageHeight);
-        scene->initSimpleScene();
+        scene->initSimpleObjMeshScene();
         App *app = new App(scene);
         app->run();
         delete app;

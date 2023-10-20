@@ -5,7 +5,7 @@
 
 struct SceneData {
     glm::vec3 camPixel00Location;
-    int triangleData;
+    int triangleCount;
     glm::vec3 pixelDeltaU;
     float time;
     glm::vec3 pixelDeltaV;
@@ -16,8 +16,6 @@ struct SceneData {
     int maxRayBounces;
     glm::vec3 camDefocusDiskHorizontal;
 };
-
-enum class MaterialType { DIFFUSE, METAL, DIELECTRIC };
 
 class Scene {
 public:
@@ -30,8 +28,10 @@ public:
     float startTime;
 
     void initSimpleScene();
-
+    void initSimpleObjMeshScene();
 private:
     void initSimpleTriangleSceneData();
     void initSimpleTriangleData();
+    void initSimpleObjMeshSceneData();
+    void initSimpleObjMeshData();
 };

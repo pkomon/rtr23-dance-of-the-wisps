@@ -25,5 +25,7 @@ enum class PipelineTypes {
     RAYTRACE,
 };
 
+enum class MaterialType { DIFFUSE, METAL, DIELECTRIC };
+
 std::vector<std::string> split(std::string line, std::string delimiter);
 float Deg2Rad(float theta);

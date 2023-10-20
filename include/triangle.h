@@ -19,4 +19,7 @@ struct Triangle {
     alignas(16) glm::vec3 albedo;
     alignas(4) int materialType;
     alignas(16) glm::vec4 genericProperty;
+    alignas(16) glm::vec3 normalA;
+    alignas(16) glm::vec3 normalB;
+    alignas(16) glm::vec3 normalC;
 };

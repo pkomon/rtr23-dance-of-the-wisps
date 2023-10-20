@@ -48,11 +48,11 @@ struct Triangle {
     //      *  - MaterialType.Dielectric:
     //      *    - x: Index of refraction.
     //      *    - Rest: Padding.
-    // normalA: vec3<f32>,
-    // // padding: 0
-    // normalB: vec3<f32>,
-    // // padding: 0
-    // normalC: vec3<f32>,
+    vec3 normalA;
+    // padding: 0
+    vec3 normalB;
+    // padding: 0
+    vec3 normalC;
     // padding: 0
 };
 
@@ -346,10 +346,8 @@ bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
         its.albedo = triangle.albedo;
         its.genericProperty = triangle.genericProperty;
 
-        // TODO
-        // its.n = (1.0 - u - v) * triangle.normalA + u * triangle.normalB
-        //            + v * triangle.normalC;
-        its.n = n;
+        its.n = (1.0 - u - v) * triangle.normalA + u * triangle.normalB
+              + v * triangle.normalC;
         if (dot(ray.direction, its.n) >= 0.0) {
             its.n = -its.n;
         } else {
