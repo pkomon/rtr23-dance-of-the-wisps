@@ -20,7 +20,7 @@ void Scene::initSimpleTriangleSceneData() {
     auto viewUp = glm::vec3(0.0f, 1.0f, 0.0f);
 
     float vFov = 60.0f;
-    float theta = Deg2Rad(vFov);
+    float theta = glm::radians(vFov);
     float h = tanf(theta / 2.0f);
 
     // Distance from camera lookfrom point to plane of perfect focus
@@ -52,7 +52,7 @@ void Scene::initSimpleTriangleSceneData() {
 
     sceneData.defocusAngle = 0.0f;
     auto defocusRadius =
-        focusDistance * tanf(Deg2Rad(sceneData.defocusAngle / 2.0f));
+        focusDistance * tanf(glm::radians(sceneData.defocusAngle / 2.0f));
     sceneData.camDefocusDiskHorizontal = u * defocusRadius;
     sceneData.camDefocusDiskVertical = v * defocusRadius;
 
@@ -88,8 +88,8 @@ void Scene::initSimpleObjMeshSceneData() {
     auto lookAt = glm::vec3(0.0f, 0.0f, -1.0f);
     auto viewUp = glm::vec3(0.0f, 1.0f, 0.0f);
 
-    float vFov = 120.0f;
-    float theta = Deg2Rad(vFov);
+    float vFov = 90.0f;
+    float theta = glm::radians(vFov);
     float h = tanf(theta / 2.0f);
 
     // Distance from camera lookfrom point to plane of perfect focus
@@ -104,8 +104,8 @@ void Scene::initSimpleObjMeshSceneData() {
 
     startTime = glfwGetTime();
     sceneData.time = startTime;
-    sceneData.spp = 1;
-    sceneData.maxRayBounces = 1;
+    sceneData.spp = 16;
+    sceneData.maxRayBounces = 2;
 
     auto viewportHorizontal = viewportWidth * u;
     auto viewportVertical = viewportHeight * -v;
@@ -121,7 +121,7 @@ void Scene::initSimpleObjMeshSceneData() {
 
     sceneData.defocusAngle = 0.0f;
     auto defocusRadius =
-        focusDistance * tanf(Deg2Rad(sceneData.defocusAngle / 2.0f));
+        focusDistance * tanf(glm::radians(sceneData.defocusAngle / 2.0f));
     sceneData.camDefocusDiskHorizontal = u * defocusRadius;
     sceneData.camDefocusDiskVertical = v * defocusRadius;
 
@@ -142,25 +142,42 @@ void Scene::initSimpleObjMeshData() {
 
     std::string meshPath1 = modelsPathStr + "\\simpleTriangle.obj";
     std::string meshPath2 = modelsPathStr + "\\simplePlane.obj";
+    std::string meshPath3 = modelsPathStr + "\\ground.obj";
 
     std::vector<vkMesh::ObjMesh> meshes = {};
 
-    auto albedo = glm::vec3(1.0f, 0.0f, 0.0f);
-
+    auto albedo = glm::vec3(0.2f, 0.6f, 0.8f);
+    auto genericProperty = glm::vec4(0.0f);
     glm::mat4 modelMat = glm::mat4(1.0f);
-    modelMat = glm::translate(modelMat, glm::vec3(-1.0f, -0.5f, 0.0f));
-    modelMat = glm::scale(modelMat, glm::vec3(0.2f, 0.2f, 0.2f));
-
-    vkMesh::ObjMesh mesh(MaterialType::DIFFUSE, albedo, glm::vec4(0.0f));
+    modelMat = glm::translate(modelMat, glm::vec3(-2.0f, -0.5f, -2.0f));
+    vkMesh::ObjMesh mesh(MaterialType::DIFFUSE, albedo, genericProperty);
     mesh.load(meshPath1, modelMat);
     meshes.push_back(mesh);
 
+    albedo = glm::vec3(0.8f, 0.6f, 0.2f);
+    genericProperty = glm::vec4(0.1f);
     modelMat = glm::mat4(1.0f);
-    modelMat = glm::translate(modelMat, glm::vec3(1.0f, -0.5f, 0.0f));
-    modelMat = glm::scale(modelMat, glm::vec3(0.2f, 0.2f, 0.2f));
-    vkMesh::ObjMesh mesh2(MaterialType::DIFFUSE, albedo, glm::vec4(0.0f));
+    modelMat = glm::translate(modelMat, glm::vec3(2.0f, -0.5f, -2.0f));
+    vkMesh::ObjMesh mesh2(MaterialType::METAL, albedo, genericProperty);
     mesh2.load(meshPath2, modelMat);
     meshes.push_back(mesh2);
+
+    albedo = glm::vec3(0.5f);
+    genericProperty = glm::vec4(0.0f);
+    modelMat = glm::mat4(1.0f);
+    modelMat = glm::translate(modelMat, glm::vec3(0.0f, -2.0f, 0.0f));
+    modelMat = glm::scale(modelMat, glm::vec3(5.0f));
+    vkMesh::ObjMesh mesh3(MaterialType::DIFFUSE, albedo, genericProperty);
+    mesh3.load(meshPath3, modelMat);
+    meshes.push_back(mesh3);
+
+    modelMat = glm::mat4(1.0f);
+    modelMat = glm::translate(modelMat, glm::vec3(0.0f, 0.0f, 10.0f));
+    modelMat = glm::scale(modelMat, glm::vec3(100.0f));
+    vkMesh::ObjMesh mesh4(MaterialType::EMITTER, glm::vec3(1.0f),
+                          genericProperty);
+    mesh4.load(meshPath2, modelMat);
+    meshes.push_back(mesh4);
 
     for (const auto &mesh : meshes) {
         for (const auto &triangle : mesh.triangles) {

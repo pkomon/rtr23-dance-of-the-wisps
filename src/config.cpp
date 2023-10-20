@@ -14,7 +14,3 @@ std::vector<std::string> split(std::string line, std::string delimiter) {
 
     return split_line;
 }
-
-float Deg2Rad(float theta) {
-    return (theta * M_PI) / 180.0f;
-}
