@@ -29,9 +29,12 @@ public:
 
     void initSimpleScene();
     void initSimpleObjMeshScene();
+    void initCornellBoxScene();
 private:
     void initSimpleTriangleSceneData();
     void initSimpleTriangleData();
     void initSimpleObjMeshSceneData();
     void initSimpleObjMeshData();
+    void initCornellBoxSceneData();
+    void initCornellBoxMeshData();
 };
