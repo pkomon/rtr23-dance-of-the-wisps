@@ -12,3 +12,4 @@ You can download Vulkan SDK [here](https://vulkan.lunarg.com/sdk/home#windows).
 - Beware that shader files needs to be compiled before each build (_assuming there has been a change in the shader files_). For that please run ```./shader_compiler.bat``` in the __projectRoot/src/shaders__ folder. Make sure that the compilation ends with no errors. __In the future, please automate this process including running this script before each build and stop build process in case of encountered errors in shader files.__
 - Beware the Vulkan path entered in __src/shaders/shader_compiler.bat__. Modify it accordingly.\
 - For devs: Careful with the use of code formatter. The order of included files matter.
+- Beware that validation layers are "hardcodedly" on. In the future, this must be configurable by the user.
