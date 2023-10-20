@@ -1,0 +1,404 @@
+#include "engine.h"
+#include "commands.h"
+#include "compute_pipeline.h"
+#include "descriptor.h"
+#include "device.h"
+#include "instance.h"
+#include "mesh.h"
+#include "obj_mesh.h"
+#include "swapchain.h"
+#include "sync.h"
+
+Engine::Engine(GLFWwindow *window, Scene *scene) {
+    this->window = window;
+    this->scene = scene;
+
+    makeInstance();
+    makeDevice();
+    makeDescriptorSetLayouts();
+    makePipeline();
+    finalizeSetup();
+    makeAssets();
+}
+
+void Engine::makeInstance() {
+    instance = vkInit::makeInstance("ID Tech 12");
+    dldi = vk::DispatchLoaderDynamic(instance, vkGetInstanceProcAddr);
+
+    VkSurfaceKHR c_style_surface;
+    if (glfwCreateWindowSurface(instance, window, nullptr, &c_style_surface) !=
+        VK_SUCCESS) {
+        throw std::runtime_error(
+            "Failed to abstract the glfw surface for Vulkan.\n");
+    }
+
+    surface = c_style_surface;
+}
+
+void Engine::makeDevice() {
+    physicalDevice = vkInit::choosePhysicalDevice(instance);
+    device = vkInit::createLogicalDevice(physicalDevice, surface);
+    std::array<vk::Queue, 2> queues =
+        vkInit::getQueues(physicalDevice, device, surface);
+    graphicsQueue = queues[0];
+    presentQueue = queues[1];
+    makeSwapchain();
+    frameNumber = 0;
+}
+
+void Engine::makeSwapchain() {
+    vkInit::SwapChainBundle bundle =
+        vkInit::createSwapchain(device, physicalDevice, surface, width, height);
+    swapchain = bundle.swapchain;
+    swapchainFrames = bundle.frames;
+    swapchainFormat = bundle.format;
+    swapchainExtent = bundle.extent;
+    maxFramesInFlight = static_cast<int>(swapchainFrames.size());
+
+    for (vkUtil::SwapChainFrame &frame : swapchainFrames) {
+        frame.logicalDevice = device;
+        frame.physicalDevice = physicalDevice;
+        frame.width = swapchainExtent.width;
+        frame.height = swapchainExtent.height;
+    }
+}
+
+void Engine::recreateSwapchain() {
+    // stall the windowing library until we have valid width
+    width = 0, height = 0;
+    while (width == 0 || height == 0) {
+        glfwGetFramebufferSize(window, &width, &height);
+        glfwWaitEvents();
+    }
+
+    device.waitIdle();
+
+    cleanSwapchain();
+    makeSwapchain();
+    makeFrameResources();
+
+    // recreate command buffers for each frame
+    vkInit::CommandBufferInputChunk commandBufferInput = {device, commandPool,
+                                                          swapchainFrames};
+    vkInit::makeFrameCommandBuffers(commandBufferInput);
+}
+
+void Engine::makeDescriptorSetLayouts() {
+    vkInit::DescriptorSetLayoutData bindings;
+    bindings.count = 3;
+
+    // color buffer
+    bindings.indices.push_back(0);
+    bindings.types.push_back(vk::DescriptorType::eStorageImage);
+    bindings.counts.push_back(1);
+    bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
+
+    // triangle buffer
+    bindings.indices.push_back(1);
+    bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
+    bindings.counts.push_back(1);
+    bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
+
+    // scene data
+    bindings.indices.push_back(2);
+    bindings.types.push_back(vk::DescriptorType::eUniformBuffer);
+    bindings.counts.push_back(1);
+    bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
+
+    typeToFrameSetLayout[PipelineTypes::RAYTRACE] =
+        vkInit::makeDescriptorSetLayout(device, bindings);
+}
+
+void Engine::makePipeline() {
+    // NOTE: this is ugly, but ok for now
+    auto currentPath = std::filesystem::current_path(); // this should be root
+    std::string shadersPathStr{currentPath.string() +
+                               std::string("\\src\\shaders")};
+    if (!std::filesystem::is_directory(
+            std::filesystem::status(shadersPathStr))) {
+        std::string msg = "Please run the application from the project root,";
+        msg += " or modify access to the shaders directory manually.";
+        msg += " See also Engine::make_pipeline().";
+        throw std::runtime_error(msg);
+    }
+
+    // Compute: Raytrace
+    std::string computeShaderPath = shadersPathStr + "\\raytracer.spv";
+    vkInit::ComputePipelineBuilder computePipelineBuilder(device);
+    computePipelineBuilder.specifyComputeShader(computeShaderPath);
+    computePipelineBuilder.addDescriptorSetLayout(
+        typeToFrameSetLayout[PipelineTypes::RAYTRACE]);
+    vkInit::ComputePipelineOutBundle computeOutput =
+        computePipelineBuilder.build();
+    typeToPipelineLayout[PipelineTypes::RAYTRACE] = computeOutput.layout;
+    typeToPipeline[PipelineTypes::RAYTRACE] = computeOutput.pipeline;
+    computePipelineBuilder.reset();
+}
+
+void Engine::makeFrameResources() {
+    vkInit::DescriptorSetLayoutData bindings;
+    bindings.count = 3;
+
+    // color buffer
+    bindings.types.push_back(vk::DescriptorType::eStorageImage);
+
+    // triangle buffer
+    bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
+
+    // scene data
+    bindings.types.push_back(vk::DescriptorType::eUniformBuffer);
+
+    typeToFrameDescriptorPool[PipelineTypes::RAYTRACE] =
+        vkInit::makeDescriptorPool(device, swapchainFrames.size(), bindings);
+
+    for (vkUtil::SwapChainFrame &frame : swapchainFrames) {
+        // 1 fench for the draw commands
+        // 2 semiphores image availability and render finished
+        frame.imageAvailable = vkInit::makeSemaphore(device);
+        frame.renderFinished = vkInit::makeSemaphore(device);
+        frame.inFlight = vkInit::makeFence(device);
+
+        frame.makeDescriptorResources(
+            device, physicalDevice, scene->triangles.size() * sizeof(Triangle));
+        frame.typeToDescriptorSet[PipelineTypes::RAYTRACE] =
+            vkInit::allocateDescriptorSet(
+                device, typeToFrameDescriptorPool[PipelineTypes::RAYTRACE],
+                typeToFrameSetLayout[PipelineTypes::RAYTRACE]);
+        frame.recordWriteOperations();
+    }
+}
+
+void Engine::finalizeSetup() {
+    // 1. Command pool
+    commandPool = vkInit::makeCommandPool(device, physicalDevice, surface);
+
+    // 2. Command buffers
+    vkInit::CommandBufferInputChunk commandBufferInput = {device, commandPool,
+                                                          swapchainFrames};
+    mainCommandBuffer = vkInit::makeCommandBuffer(commandBufferInput);
+    vkInit::makeFrameCommandBuffers(commandBufferInput);
+
+    // 3. synch structures
+    makeFrameResources();
+}
+
+void Engine::makeAssets() {
+    for (int i = 0; i < maxFramesInFlight; i++) {
+        prepareFrame(i);
+    }
+}
+
+void Engine::prepareScene(vk::CommandBuffer commandBuffer) {}
+
+void Engine::prepareFrame(uint32_t imageIdx) {
+    vkUtil::SwapChainFrame &frame = swapchainFrames[imageIdx];
+
+    if (!loadedImageIndices.contains(imageIdx)) {
+        frame.triangleBuffer.copyMemory((void *)scene->triangles.data(),
+                                        scene->triangles.size() *
+                                            sizeof(Triangle));
+        loadedImageIndices.insert(imageIdx);
+    }
+
+    scene->sceneData.time = glfwGetTime() - scene->startTime;
+    frame.sceneBuffer.copyMemory((void *)&scene->sceneData, sizeof(SceneData));
+
+    frame.writeDescriptorSet();
+}
+
+void Engine::prepareRaytrace(vk::CommandBuffer commandBufer, vk::Image img) {
+    vk::ImageSubresourceRange imgSubresourceRange;
+    imgSubresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
+    imgSubresourceRange.baseMipLevel = 0;
+    imgSubresourceRange.levelCount = 1;
+    imgSubresourceRange.baseArrayLayer = 0;
+    imgSubresourceRange.layerCount = 1;
+
+    vk::ImageMemoryBarrier barrier;
+    barrier.oldLayout = vk::ImageLayout::eUndefined;
+    barrier.newLayout = vk::ImageLayout::eGeneral;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = img;
+    barrier.subresourceRange = imgSubresourceRange;
+
+    vk::PipelineStageFlags srcStage, dstStage;
+    barrier.srcAccessMask = vk::AccessFlagBits::eNoneKHR;
+    srcStage = vk::PipelineStageFlagBits::eTopOfPipe;
+
+    barrier.dstAccessMask = vk::AccessFlagBits::eMemoryWrite;
+    dstStage = vk::PipelineStageFlagBits::eComputeShader;
+
+    commandBufer.pipelineBarrier(srcStage, dstStage, vk::DependencyFlags(),
+                                 nullptr, nullptr, barrier);
+}
+
+void Engine::dispatchRaytrace(vk::CommandBuffer commandBufer, uint32_t imgIdx) {
+    commandBufer.bindPipeline(vk::PipelineBindPoint::eCompute,
+                              typeToPipeline[PipelineTypes::RAYTRACE]);
+    commandBufer.bindDescriptorSets(
+        vk::PipelineBindPoint::eCompute,
+        typeToPipelineLayout[PipelineTypes::RAYTRACE], 0,
+        swapchainFrames[imgIdx].typeToDescriptorSet[PipelineTypes::RAYTRACE],
+        nullptr);
+    commandBufer.dispatch(static_cast<uint32_t>(swapchainExtent.width / 8),
+                          static_cast<uint32_t>(swapchainExtent.height / 8), 1);
+}
+
+void Engine::preparePresent(vk::CommandBuffer commandBuffer, vk::Image img) {
+    vk::ImageSubresourceRange imgSubresourceRange;
+    imgSubresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
+    imgSubresourceRange.baseMipLevel = 0;
+    imgSubresourceRange.levelCount = 1;
+    imgSubresourceRange.baseArrayLayer = 0;
+    imgSubresourceRange.layerCount = 1;
+
+    vk::ImageMemoryBarrier barrier;
+    barrier.oldLayout = vk::ImageLayout::eGeneral;
+    barrier.newLayout = vk::ImageLayout::ePresentSrcKHR;
+    barrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    barrier.image = img;
+    barrier.subresourceRange = imgSubresourceRange;
+
+    vk::PipelineStageFlags srcStage, dstStage;
+    barrier.srcAccessMask = vk::AccessFlagBits::eMemoryWrite;
+    srcStage = vk::PipelineStageFlagBits::eComputeShader;
+
+    barrier.dstAccessMask = vk::AccessFlagBits::eNoneKHR;
+    dstStage = vk::PipelineStageFlagBits::eBottomOfPipe;
+    commandBuffer.pipelineBarrier(srcStage, dstStage, vk::DependencyFlags(),
+                                  nullptr, nullptr, barrier);
+}
+
+void Engine::render() {
+    // check if path clear (i.e. fence)
+    device.waitForFences(1, &(swapchainFrames[frameNumber].inFlight), VK_TRUE,
+                         UINT64_MAX);
+    device.resetFences(1, &(swapchainFrames[frameNumber].inFlight));
+
+    // grab image from swapchain
+    uint32_t imageIdx;
+    try {
+        vk::ResultValue acquireImg = device.acquireNextImageKHR(
+            swapchain, UINT64_MAX, swapchainFrames[frameNumber].imageAvailable,
+            nullptr);
+        imageIdx = acquireImg.value;
+    } catch (vk::OutOfDateKHRError err) {
+        recreateSwapchain();
+        return;
+    } catch (vk::IncompatibleDisplayKHRError error) {
+        recreateSwapchain();
+        return;
+    } catch (vk::SystemError err) {
+        std::cout << "Failed to acquire swapchain image!" << std::endl;
+    }
+
+    prepareFrame(imageIdx);
+
+    // compute raytrace
+    vk::CommandBuffer commandBuffer =
+        swapchainFrames[frameNumber].commandBuffer;
+    commandBuffer.reset();
+    vk::CommandBufferBeginInfo beginInfo = {};
+
+    try {
+        commandBuffer.begin(beginInfo);
+    } catch (vk::SystemError err) {
+        throw std::runtime_error("Failed to begin recording command buffer!");
+    }
+
+    // grabs the image and transitions it from Undefined to General layout
+    prepareRaytrace(commandBuffer, swapchainFrames[imageIdx].image);
+    dispatchRaytrace(commandBuffer, imageIdx);
+    // transition it from a General into a PresentSrcKHR layout
+    preparePresent(commandBuffer, swapchainFrames[imageIdx].image);
+
+    try {
+        commandBuffer.end();
+    } catch (vk::SystemError err) {
+        throw std::runtime_error("Failed to finish recording command buffer");
+    }
+
+    vk::SubmitInfo submitInfo = {};
+    vk::Semaphore waitSemaphores[] = {
+        swapchainFrames[frameNumber].imageAvailable};
+    vk::PipelineStageFlags waitStages[] = {
+        vk::PipelineStageFlagBits::eColorAttachmentOutput};
+    submitInfo.waitSemaphoreCount = 1;
+    submitInfo.pWaitSemaphores = waitSemaphores;
+    submitInfo.pWaitDstStageMask = waitStages;
+    submitInfo.commandBufferCount = 1;
+    submitInfo.pCommandBuffers = &commandBuffer;
+    vk::Semaphore signalSemaphores[] = {
+        swapchainFrames[frameNumber].renderFinished};
+    submitInfo.signalSemaphoreCount = 1;
+    submitInfo.pSignalSemaphores = signalSemaphores;
+
+    try {
+        graphicsQueue.submit(submitInfo, swapchainFrames[frameNumber].inFlight);
+    } catch (vk::SystemError err) {
+        throw std::runtime_error("Failed to submit draw command buffer");
+    }
+
+    // present to the screen (only after renderFinished)
+    vk::PresentInfoKHR presentInfo = {};
+    presentInfo.waitSemaphoreCount = 1;
+    presentInfo.pWaitSemaphores = signalSemaphores;
+    vk::SwapchainKHR swapchains[] = {swapchain};
+    presentInfo.swapchainCount = 1;
+    presentInfo.pSwapchains = swapchains;
+    presentInfo.pImageIndices = &imageIdx;
+
+    vk::Result presentResult;
+    try {
+        presentResult = presentQueue.presentKHR(presentInfo);
+    } catch (vk::OutOfDateKHRError err) {
+        presentResult = vk::Result::eErrorOutOfDateKHR;
+    }
+
+    if (presentResult == vk::Result::eErrorOutOfDateKHR ||
+        presentResult == vk::Result::eSuboptimalKHR) {
+        recreateSwapchain();
+        return;
+    }
+
+    // limiting to maxFramesInFlight
+    frameNumber = (frameNumber + 1) % maxFramesInFlight;
+}
+
+void Engine::cleanSwapchain() {
+    for (vkUtil::SwapChainFrame &frame : swapchainFrames) {
+        frame.destroy();
+    }
+
+    device.destroySwapchainKHR(swapchain);
+    device.destroyDescriptorPool(
+        typeToFrameDescriptorPool[PipelineTypes::RAYTRACE]);
+}
+
+Engine::~Engine() {
+    device.waitIdle();
+
+    device.destroyCommandPool(commandPool);
+
+    for (PipelineTypes type : pipelineTypes) {
+        device.destroyPipeline(typeToPipeline[type]);
+        device.destroyPipelineLayout(typeToPipelineLayout[type]);
+    }
+
+    cleanSwapchain();
+
+    for (PipelineTypes type : pipelineTypes) {
+        device.destroyDescriptorSetLayout(typeToFrameSetLayout[type]);
+    }
+
+    device.destroy();
+
+    delete scene;
+
+    instance.destroySurfaceKHR(surface);
+    instance.destroyDebugUtilsMessengerEXT(debugMessenger, nullptr, dldi);
+    instance.destroy();
+    glfwTerminate();
+}
