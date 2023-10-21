@@ -41,6 +41,7 @@ void vkMesh::ObjMesh::readVertexData(const std::vector<std::string> &words) {
                                      std::stof(words[3]), 1.0f);
     glm::vec3 transformed_vertex = glm::vec3(preTransform * new_vertex);
     v.push_back(transformed_vertex);
+    bBox = BoundingBox::Merge(bBox, transformed_vertex);
 }
 
 void vkMesh::ObjMesh::readTexcoordData(const std::vector<std::string> &words) {

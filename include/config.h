@@ -11,6 +11,7 @@
 #include <fstream>
 #include <unordered_map>
 #include <math.h>
+#include <limits>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>

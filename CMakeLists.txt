@@ -94,6 +94,8 @@ add_executable(
 	src/job.cpp
 	src/compute_pipeline.cpp
 	src/buffer.cpp
+	src/bounding_box.cpp
+	src/triangle.cpp
 )
 
 include_directories(ext/stb)

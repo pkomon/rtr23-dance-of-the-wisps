@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "triangle.h"
+#include "bounding_box.h"
 
 namespace vkMesh {
 
@@ -19,6 +20,7 @@ namespace vkMesh {
         glm::vec3 albedo;
         MaterialType materialType;
         glm::vec4 genericProperty;
+        BoundingBox bBox;
 
         std::vector<glm::vec3> v, vn;
         std::vector<glm::vec2> vt;
