@@ -5,7 +5,7 @@
 
 void vkUtil::SwapChainFrame::makeDescriptorResources(
     vk::Device logicalDevice, vk::PhysicalDevice physicalDevice,
-    size_t triangleSize) {
+    size_t triangleSize, size_t triangleIndexSize) {
     colorBufferDescriptor.imageLayout = vk::ImageLayout::eGeneral;
     colorBufferDescriptor.imageView = imageView;
     colorBufferDescriptor.sampler = nullptr;
@@ -18,13 +18,21 @@ void vkUtil::SwapChainFrame::makeDescriptorResources(
     input.size = triangleSize;
     input.usageFlags = vk::BufferUsageFlagBits::eStorageBuffer;
 
+    // triangle buffer
     triangleBuffer = vkUtil::createBuffer(input);
     triangleBuffer.createResources(logicalDevice);
 
+    // scene buffer
     input.size = sizeof(SceneData);
     input.usageFlags = vk::BufferUsageFlagBits::eUniformBuffer;
     sceneBuffer = vkUtil::createBuffer(input);
     sceneBuffer.createResources(logicalDevice);
+
+    // triangle index buffer
+    input.size = triangleIndexSize;
+    input.usageFlags = vk::BufferUsageFlagBits::eStorageBuffer;
+    triangleIndexBuffer = vkUtil::createBuffer(input);
+    triangleIndexBuffer.createResources(logicalDevice);
 }
 
 void vkUtil::SwapChainFrame::writeDescriptorSet() {
@@ -33,8 +41,10 @@ void vkUtil::SwapChainFrame::writeDescriptorSet() {
 
 void vkUtil::SwapChainFrame::recordWriteOperations() {
 
-    vk::WriteDescriptorSet colorBufferOp, triangleBufferOp, sceneBufferOp;
+    vk::WriteDescriptorSet colorBufferOp, triangleBufferOp, sceneBufferOp,
+        triangleIndexBufferOp;
 
+    // color buffer (i.e. image)
     colorBufferOp.dstSet = typeToDescriptorSet[PipelineTypes::RAYTRACE];
     colorBufferOp.dstBinding = 0;
     colorBufferOp.dstArrayElement = 0;
@@ -42,6 +52,7 @@ void vkUtil::SwapChainFrame::recordWriteOperations() {
     colorBufferOp.descriptorType = vk::DescriptorType::eStorageImage;
     colorBufferOp.pImageInfo = &colorBufferDescriptor;
 
+    // triangle buffer
     triangleBufferOp.dstSet = typeToDescriptorSet[PipelineTypes::RAYTRACE];
     triangleBufferOp.dstBinding = 1;
     triangleBufferOp.dstArrayElement = 0;
@@ -49,6 +60,7 @@ void vkUtil::SwapChainFrame::recordWriteOperations() {
     triangleBufferOp.descriptorType = vk::DescriptorType::eStorageBuffer;
     triangleBufferOp.pBufferInfo = &(triangleBuffer.descriptor);
 
+    // scene buffer
     sceneBufferOp.dstSet = typeToDescriptorSet[PipelineTypes::RAYTRACE];
     sceneBufferOp.dstBinding = 2;
     sceneBufferOp.dstArrayElement = 0;
@@ -56,7 +68,16 @@ void vkUtil::SwapChainFrame::recordWriteOperations() {
     sceneBufferOp.descriptorType = vk::DescriptorType::eUniformBuffer;
     sceneBufferOp.pBufferInfo = &(sceneBuffer.descriptor);
 
-    writeOps = {colorBufferOp, triangleBufferOp, sceneBufferOp};
+    // triangle index buffer
+    triangleIndexBufferOp.dstSet = typeToDescriptorSet[PipelineTypes::RAYTRACE];
+    triangleIndexBufferOp.dstBinding = 3;
+    triangleIndexBufferOp.dstArrayElement = 0;
+    triangleIndexBufferOp.descriptorCount = 1;
+    triangleIndexBufferOp.descriptorType = vk::DescriptorType::eStorageBuffer;
+    triangleIndexBufferOp.pBufferInfo = &(triangleIndexBuffer.descriptor);
+
+    writeOps = {colorBufferOp, triangleBufferOp, sceneBufferOp,
+                triangleIndexBufferOp};
 }
 
 void vkUtil::SwapChainFrame::destroy() {
@@ -66,4 +87,5 @@ void vkUtil::SwapChainFrame::destroy() {
     logicalDevice.destroySemaphore(renderFinished);
     triangleBuffer.destroy(logicalDevice);
     sceneBuffer.destroy(logicalDevice);
+    triangleIndexBuffer.destroy(logicalDevice);
 }

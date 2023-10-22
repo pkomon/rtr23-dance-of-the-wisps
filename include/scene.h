@@ -22,6 +22,7 @@ public:
     Scene(int width, int height);
 
     std::vector<Triangle> triangles;
+    std::vector<uint32_t> triangleIndices;
     SceneData sceneData;
 
     int width, height;
@@ -30,6 +31,7 @@ public:
     void initSimpleScene();
     void initSimpleObjMeshScene();
     void initCornellBoxScene();
+
 private:
     void initSimpleTriangleSceneData();
     void initSimpleTriangleData();
@@ -37,4 +39,16 @@ private:
     void initSimpleObjMeshData();
     void initCornellBoxSceneData();
     void initCornellBoxMeshData();
+
+    /**
+     * @brief Updates triangleIndices with the provided indices. Does not check
+     * whether provided indices already contained in this.triangleIndices (i.e.
+     * caller responsibility).
+     *
+     * @param newIndices new triangle indices of a mesh
+     * @param applyTransform if true, applies offset to each new index by
+     * accounting current amount of triangle indices
+     */
+    void updateTriangleIndices(const std::vector<uint32_t> &newIndices,
+                               const bool applyTransform = false);
 };

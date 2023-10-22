@@ -85,7 +85,7 @@ void Engine::recreateSwapchain() {
 
 void Engine::makeDescriptorSetLayouts() {
     vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = 3;
+    bindings.count = 4;
 
     // color buffer
     bindings.indices.push_back(0);
@@ -102,6 +102,12 @@ void Engine::makeDescriptorSetLayouts() {
     // scene data
     bindings.indices.push_back(2);
     bindings.types.push_back(vk::DescriptorType::eUniformBuffer);
+    bindings.counts.push_back(1);
+    bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
+
+    // triangle index buffer
+    bindings.indices.push_back(3);
+    bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
     bindings.counts.push_back(1);
     bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
 
@@ -137,7 +143,7 @@ void Engine::makePipeline() {
 
 void Engine::makeFrameResources() {
     vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = 3;
+    bindings.count = 4;
 
     // color buffer
     bindings.types.push_back(vk::DescriptorType::eStorageImage);
@@ -147,6 +153,9 @@ void Engine::makeFrameResources() {
 
     // scene data
     bindings.types.push_back(vk::DescriptorType::eUniformBuffer);
+
+    // triangle index buffer
+    bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
 
     typeToFrameDescriptorPool[PipelineTypes::RAYTRACE] =
         vkInit::makeDescriptorPool(device, swapchainFrames.size(), bindings);
@@ -159,7 +168,8 @@ void Engine::makeFrameResources() {
         frame.inFlight = vkInit::makeFence(device);
 
         frame.makeDescriptorResources(
-            device, physicalDevice, scene->triangles.size() * sizeof(Triangle));
+            device, physicalDevice, scene->triangles.size() * sizeof(Triangle),
+            scene->triangleIndices.size() * sizeof(uint32_t));
         frame.typeToDescriptorSet[PipelineTypes::RAYTRACE] =
             vkInit::allocateDescriptorSet(
                 device, typeToFrameDescriptorPool[PipelineTypes::RAYTRACE],
@@ -193,13 +203,18 @@ void Engine::prepareScene(vk::CommandBuffer commandBuffer) {}
 void Engine::prepareFrame(uint32_t imageIdx) {
     vkUtil::SwapChainFrame &frame = swapchainFrames[imageIdx];
 
+    // Trying to copy storage buffers once (not really neat but such is life)
     if (!loadedImageIndices.contains(imageIdx)) {
         frame.triangleBuffer.copyMemory((void *)scene->triangles.data(),
                                         scene->triangles.size() *
                                             sizeof(Triangle));
+        frame.triangleIndexBuffer.copyMemory(
+            (void *)scene->triangleIndices.data(),
+            scene->triangleIndices.size() * sizeof(uint32_t));
         loadedImageIndices.insert(imageIdx);
     }
 
+    // update SceneData every frame (hmm...)
     scene->sceneData.time = glfwGetTime() - scene->startTime;
     frame.sceneBuffer.copyMemory((void *)&scene->sceneData, sizeof(SceneData));
 

@@ -12,7 +12,7 @@ namespace vkMesh {
                 const glm::vec4 &genericProperty);
 
         std::vector<float> vertices;
-        std::vector<uint32_t> indices;
+        std::vector<uint32_t> triangleIndices;
         std::vector<Triangle> triangles;
 
         std::unordered_map<std::string, uint32_t> history;
