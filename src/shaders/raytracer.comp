@@ -1,5 +1,6 @@
 #version 450
 
+// Constants
 const float RAY_EPSILON = 1e-4f; // ray epsilon
 const float INFINITY = 999999.0; // not great but also life
 const float PI = 3.1415926535897932385;
@@ -13,6 +14,7 @@ const int METAL_TYPE = 1;
 const int DIELECTRIC_TYPE = 2;
 const int EMITTER_TYPE = 3; 
 
+// Structs
 struct Sphere {
     vec3 center;
     float radius;
@@ -85,9 +87,12 @@ struct BSDFRecord {
     vec3 wo;
 };
 
+// thread operations (hmm... there might be better numbers here. e.g. different
+// aspect ratios, computer architecture???)
 layout (local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
-layout (binding = 0, rgba8) uniform image2D colorBuffer;
 
+// Storage and uniform buffers
+layout (binding = 0, rgba8) uniform image2D colorBuffer;
 layout(std140, binding = 1) readonly buffer TriangleData {
     Triangle triangles[];
 } triangleData;
@@ -105,6 +110,14 @@ layout(set = 0, binding = 2) uniform SceneData {
     vec3 camDefocusDiskHorizontal;
     // padding: 0.0
 } sceneData;
+
+// Note by Can: Seriously... you wouldn't believe the stupid amount of time
+// that I spent to work this out. Apparently memory layout specifications such
+// as std140 matters... Learning things the hard way :-(
+// Tip for WGSL: to my knowledge you don't specify anything like this.
+layout(std430, binding = 3) readonly buffer TriangleIndexData {
+    uint triangleIndices[];
+} triangleIndexData;
 
 // Global variables
 float seed = 0.0;
@@ -152,6 +165,7 @@ vec3 squareToCosineHemisphere(vec2 p);
 float squareToCosineHemispherePdf(float cosTheta);
 vec3 squareToUniformTriangle(vec2 p);
 
+// Function implementations
 void main() {
     uvec2 screenPos = gl_GlobalInvocationID.xy;
     seed = float(baseHash(screenPos)) / float(0xffffffffU) + sceneData.time;
@@ -177,9 +191,11 @@ bool rayIntersect(Ray ray, inout Intersection its) {
     bool isHit = false;
 
     for(int i = 0; i < sceneData.triangleCount; i++) {
-        if (isTriangleHit(ray, triangleData.triangles[i], RAY_EPSILON, tMax,
-                          its))
-        {
+        // currently triangle indices are quite useless, but it will make more
+        // sense with BVHs
+        uint triangleIdx = triangleIndexData.triangleIndices[i];
+        Triangle triangle = triangleData.triangles[triangleIdx];
+        if (isTriangleHit(ray, triangle, RAY_EPSILON, tMax, its)) {
             tMax = its.t;
             isHit = true;
         }

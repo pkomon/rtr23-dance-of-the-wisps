@@ -1,4 +1,5 @@
 #include "obj_mesh.h"
+#include <numeric>
 
 vkMesh::ObjMesh::ObjMesh(const MaterialType &materialType,
                          const glm::vec3 &albedo,
@@ -34,6 +35,9 @@ void vkMesh::ObjMesh::load(const std::string &fileName,
     }
 
     file.close();
+
+    triangleIndices = std::vector<uint32_t>(triangles.size());
+    std::iota(std::begin(triangleIndices), std::end(triangleIndices), 0);
 }
 
 void vkMesh::ObjMesh::readVertexData(const std::vector<std::string> &words) {
@@ -41,6 +45,7 @@ void vkMesh::ObjMesh::readVertexData(const std::vector<std::string> &words) {
                                      std::stof(words[3]), 1.0f);
     glm::vec3 transformed_vertex = glm::vec3(preTransform * new_vertex);
     v.push_back(transformed_vertex);
+    bBox = BoundingBox::Merge(bBox, transformed_vertex);
 }
 
 void vkMesh::ObjMesh::readTexcoordData(const std::vector<std::string> &words) {
@@ -74,7 +79,7 @@ void vkMesh::ObjMesh::readFaceData(const std::vector<std::string> &words) {
 }
 
 void vkMesh::ObjMesh::readCorner(const std::string &vertex_description,
-                                 glm::vec3 &cornerX, glm::vec3& normalX) {
+                                 glm::vec3 &cornerX, glm::vec3 &normalX) {
 
     // NOTE: might be useful later
     // if (history.contains(vertex_description)) {

@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "triangle.h"
+#include "bounding_box.h"
 
 namespace vkMesh {
 
@@ -11,7 +12,7 @@ namespace vkMesh {
                 const glm::vec4 &genericProperty);
 
         std::vector<float> vertices;
-        std::vector<uint32_t> indices;
+        std::vector<uint32_t> triangleIndices;
         std::vector<Triangle> triangles;
 
         std::unordered_map<std::string, uint32_t> history;
@@ -19,6 +20,7 @@ namespace vkMesh {
         glm::vec3 albedo;
         MaterialType materialType;
         glm::vec4 genericProperty;
+        BoundingBox bBox;
 
         std::vector<glm::vec3> v, vn;
         std::vector<glm::vec2> vt;

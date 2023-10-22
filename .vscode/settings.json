@@ -81,6 +81,7 @@
       "xtree": "cpp",
       "xutility": "cpp",
       "filesystem": "cpp",
-      "xstddef": "cpp"
+      "xstddef": "cpp",
+      "numeric": "cpp"
     }
   }

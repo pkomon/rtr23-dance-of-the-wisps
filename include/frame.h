@@ -22,6 +22,7 @@ namespace vkUtil {
 
         // resources
         vkUtil::Buffer triangleBuffer;
+        vkUtil::Buffer triangleIndexBuffer;
         vkUtil::Buffer sceneBuffer;
 
         // resource descriptors
@@ -34,7 +35,8 @@ namespace vkUtil {
 
         void makeDescriptorResources(vk::Device logicalDevice,
                                      vk::PhysicalDevice physicalDevice,
-                                     size_t triangleSize);
+                                     size_t triangleSize,
+                                     size_t triangleIndexSize);
         void writeDescriptorSet();
         void recordWriteOperations();
         void destroy();
