@@ -5,16 +5,28 @@ Scene::Scene(int width, int height) : width(width), height(height) {}
 
 void Scene::initSimpleScene() {
     initSimpleTriangleData();
+    auto bvhBeginTime = glfwGetTime();
+    bvh.build(triangles);
+    std::cout << "BVH Build in " << (glfwGetTime() - bvhBeginTime) << "s."
+              << std::endl;
     initSimpleTriangleSceneData();
 }
 
 void Scene::initSimpleObjMeshScene() {
     initSimpleObjMeshData();
+    auto bvhBeginTime = glfwGetTime();
+    bvh.build(triangles);
+    std::cout << "BVH Build in " << (glfwGetTime() - bvhBeginTime) << "s."
+              << std::endl;
     initSimpleObjMeshSceneData();
 }
 
 void Scene::initCornellBoxScene() {
     initCornellBoxMeshData();
+    auto bvhBeginTime = glfwGetTime();
+    bvh.build(triangles);
+    std::cout << "BVH Build in " << (glfwGetTime() - bvhBeginTime) << "s."
+              << std::endl;
     initCornellBoxSceneData();
 }
 
@@ -157,7 +169,6 @@ void Scene::initSimpleObjMeshData() {
     modelMat = glm::translate(modelMat, glm::vec3(-2.0f, -0.5f, -2.0f));
     vkMesh::ObjMesh mesh(MaterialType::DIFFUSE, albedo, genericProperty);
     mesh.load(meshPath1, modelMat);
-    updateTriangleIndices(mesh.triangleIndices);
     meshes.push_back(mesh);
 
     albedo = glm::vec3(0.8f, 0.6f, 0.2f);
@@ -166,7 +177,6 @@ void Scene::initSimpleObjMeshData() {
     modelMat = glm::translate(modelMat, glm::vec3(2.0f, -0.5f, -2.0f));
     vkMesh::ObjMesh mesh2(MaterialType::METAL, albedo, genericProperty);
     mesh2.load(meshPath2, modelMat);
-    updateTriangleIndices(mesh2.triangleIndices, true);
     meshes.push_back(mesh2);
 
     albedo = glm::vec3(0.5f);
@@ -176,7 +186,6 @@ void Scene::initSimpleObjMeshData() {
     modelMat = glm::scale(modelMat, glm::vec3(5.0f));
     vkMesh::ObjMesh mesh3(MaterialType::DIFFUSE, albedo, genericProperty);
     mesh3.load(meshPath3, modelMat);
-    updateTriangleIndices(mesh3.triangleIndices, true);
     meshes.push_back(mesh3);
 
     modelMat = glm::mat4(1.0f);
@@ -185,7 +194,6 @@ void Scene::initSimpleObjMeshData() {
     vkMesh::ObjMesh mesh4(MaterialType::EMITTER, glm::vec3(1.0f),
                           genericProperty);
     mesh4.load(meshPath2, modelMat);
-    updateTriangleIndices(mesh4.triangleIndices, true);
     meshes.push_back(mesh4);
 
     for (const auto &mesh : meshes) {
@@ -269,37 +277,31 @@ void Scene::initCornellBoxMeshData() {
     vkMesh::ObjMesh cBoxBaseMesh(MaterialType::DIFFUSE, albedo,
                                  genericProperty);
     cBoxBaseMesh.load(cBoxBasePath, modelMat);
-    updateTriangleIndices(cBoxBaseMesh.triangleIndices);
     meshes.push_back(cBoxBaseMesh);
 
     albedo = glm::vec3(1.0f, 0.0f, 0.0f);
     vkMesh::ObjMesh cBoxRedMesh(MaterialType::DIFFUSE, albedo, genericProperty);
     cBoxRedMesh.load(cBoxRedPath, modelMat);
-    updateTriangleIndices(cBoxRedMesh.triangleIndices, true);
     meshes.push_back(cBoxRedMesh);
 
     albedo = glm::vec3(0.0f, 1.0f, 0.0f);
     vkMesh::ObjMesh cBoxGreenMesh(MaterialType::DIFFUSE, albedo,
                                   genericProperty);
     cBoxGreenMesh.load(cBoxGreenPath, modelMat);
-    updateTriangleIndices(cBoxGreenMesh.triangleIndices, true);
     meshes.push_back(cBoxGreenMesh);
 
     albedo = glm::vec3(0.5f);
     vkMesh::ObjMesh smallBox(MaterialType::DIFFUSE, albedo, genericProperty);
     smallBox.load(smallBoxPath, modelMat);
-    updateTriangleIndices(smallBox.triangleIndices, true);
     meshes.push_back(smallBox);
 
     vkMesh::ObjMesh largeBox(MaterialType::DIFFUSE, albedo, genericProperty);
     largeBox.load(largeBoxPath, modelMat);
-    updateTriangleIndices(largeBox.triangleIndices, true);
     meshes.push_back(largeBox);
 
     vkMesh::ObjMesh lightPanelMesh(MaterialType::EMITTER, glm::vec3(40.0f),
                                    genericProperty);
     lightPanelMesh.load(lightPanelPath, modelMat);
-    updateTriangleIndices(lightPanelMesh.triangleIndices, true);
     meshes.push_back(lightPanelMesh);
 
     for (const auto &mesh : meshes) {
@@ -309,22 +311,22 @@ void Scene::initCornellBoxMeshData() {
     }
 }
 
-void Scene::updateTriangleIndices(const std::vector<uint32_t> &newIndices,
-                                  const bool applyTransform) {
-    if (!applyTransform) {
-        // just add all new indices
-        triangleIndices.insert(std::end(triangleIndices),
-                               std::begin(newIndices), std::end(newIndices));
-        return;
-    }
+// void Scene::updateTriangleIndices(const std::vector<uint32_t> &newIndices,
+//                                   const bool applyTransform) {
+//     if (!applyTransform) {
+//         // just add all new indices
+//         triangleIndices.insert(std::end(triangleIndices),
+//                                std::begin(newIndices), std::end(newIndices));
+//         return;
+//     }
 
-    // apply offset (this->triangleIndices.size()) to each new index
-    auto offSetIndices = [&](uint32_t i) {
-        return (uint32_t)triangleIndices.size() + i;
-    };
-    std::vector<uint32_t> indices(newIndices.size());
-    std::transform(newIndices.begin(), newIndices.end(), indices.begin(),
-                   offSetIndices);
-    triangleIndices.insert(std::end(triangleIndices), std::begin(indices),
-                           std::end(indices));
-}
+//     // apply offset (this->triangleIndices.size()) to each new index
+//     auto offSetIndices = [&](uint32_t i) {
+//         return (uint32_t)triangleIndices.size() + i;
+//     };
+//     std::vector<uint32_t> indices(newIndices.size());
+//     std::transform(newIndices.begin(), newIndices.end(), indices.begin(),
+//                    offSetIndices);
+//     triangleIndices.insert(std::end(triangleIndices), std::begin(indices),
+//                            std::end(indices));
+// }

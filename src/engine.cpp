@@ -85,7 +85,7 @@ void Engine::recreateSwapchain() {
 
 void Engine::makeDescriptorSetLayouts() {
     vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = 4;
+    bindings.count = 5;
 
     // color buffer
     bindings.indices.push_back(0);
@@ -107,6 +107,12 @@ void Engine::makeDescriptorSetLayouts() {
 
     // triangle index buffer
     bindings.indices.push_back(3);
+    bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
+    bindings.counts.push_back(1);
+    bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
+
+    // (bottom level) bvh node buffer
+    bindings.indices.push_back(4);
     bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
     bindings.counts.push_back(1);
     bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
@@ -143,7 +149,7 @@ void Engine::makePipeline() {
 
 void Engine::makeFrameResources() {
     vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = 4;
+    bindings.count = 5;
 
     // color buffer
     bindings.types.push_back(vk::DescriptorType::eStorageImage);
@@ -155,6 +161,9 @@ void Engine::makeFrameResources() {
     bindings.types.push_back(vk::DescriptorType::eUniformBuffer);
 
     // triangle index buffer
+    bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
+
+    // (bottom level) bvh node buffer
     bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
 
     typeToFrameDescriptorPool[PipelineTypes::RAYTRACE] =
@@ -169,7 +178,8 @@ void Engine::makeFrameResources() {
 
         frame.makeDescriptorResources(
             device, physicalDevice, scene->triangles.size() * sizeof(Triangle),
-            scene->triangleIndices.size() * sizeof(uint32_t));
+            scene->bvh.triangleIndices.size() * sizeof(uint32_t),
+            scene->bvh.linearBVHNodes.size() * sizeof(LinearBVHNode));
         frame.typeToDescriptorSet[PipelineTypes::RAYTRACE] =
             vkInit::allocateDescriptorSet(
                 device, typeToFrameDescriptorPool[PipelineTypes::RAYTRACE],
@@ -205,12 +215,21 @@ void Engine::prepareFrame(uint32_t imageIdx) {
 
     // Trying to copy storage buffers once (not really neat but such is life)
     if (!loadedImageIndices.contains(imageIdx)) {
+        // copy triangles
         frame.triangleBuffer.copyMemory((void *)scene->triangles.data(),
                                         scene->triangles.size() *
                                             sizeof(Triangle));
+
+        // copy triangle indices
         frame.triangleIndexBuffer.copyMemory(
-            (void *)scene->triangleIndices.data(),
-            scene->triangleIndices.size() * sizeof(uint32_t));
+            (void *)scene->bvh.triangleIndices.data(),
+            scene->bvh.triangleIndices.size() * sizeof(uint32_t));
+
+        // copy LinearBVHNodes
+        frame.bvhNodeBuffer.copyMemory((void *)scene->bvh.linearBVHNodes.data(),
+                                       scene->bvh.linearBVHNodes.size() *
+                                           sizeof(LinearBVHNode));
+
         loadedImageIndices.insert(imageIdx);
     }
 

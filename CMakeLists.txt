@@ -96,6 +96,7 @@ add_executable(
 	src/buffer.cpp
 	src/bounding_box.cpp
 	src/triangle.cpp
+	src/bvh.cpp
 )
 
 include_directories(ext/stb)
