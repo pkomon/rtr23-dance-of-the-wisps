@@ -5,7 +5,7 @@
 #include "triangle.h"
 #include <memory>
 
-enum class PartitionStrategy { EqualCounts };
+enum class PartitionStrategy { SurfaceAreaHeuristic, EqualCounts };
 
 struct BVHPrimitive {
     BVHPrimitive();
@@ -27,6 +27,11 @@ struct BVHBuildNode {
     int splitAxis, firstPrimitiveOffset, primitiveCount;
 };
 
+struct SAHSplitBucket {
+    int count = 0;
+    BoundingBox bBox;
+};
+
 class BVH {
 public:
     BVH();
@@ -45,5 +50,16 @@ private:
     buildHierarchy(std::vector<BVHPrimitive> &bvhPrimitives, int start, int end,
                    int &totalNodes,
                    std::vector<uint32_t> &orderedPrimitiveIndices);
+    void partitionEqualCounts(std::vector<BVHPrimitive> &bvhPrimitives,
+                              const int splitAxis, const int start,
+                              const int mid, const int end);
+    bool partitionSurfaceAreaHeuristic(std::vector<BVHPrimitive> &bvhPrimitives,
+                                       const int splitAxis, const int start,
+                                       int &mid, const int end,
+                                       const BoundingBox &bBox,
+                                       const BoundingBox &centroidBBox);
     int flattenBVHTree(std::shared_ptr<BVHBuildNode> buildNode, int &offset);
+    int computeBucketIndex(const int bucketCount,
+                           const BoundingBox &centroidBBox,
+                           const glm::vec3 &pointOffset, const int splitAxis);
 };

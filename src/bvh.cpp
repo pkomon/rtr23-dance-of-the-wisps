@@ -25,7 +25,7 @@ void BVHBuildNode::initInnerNode(int splitAxis,
 }
 
 // hmm... what should be the default amount of primitive count at each leaf
-BVH::BVH() : BVH(4, PartitionStrategy::EqualCounts) {}
+BVH::BVH() : BVH(2, PartitionStrategy::SurfaceAreaHeuristic) {}
 
 BVH::BVH(const int maxPrimitivesInLeafNode, PartitionStrategy partitionStrategy)
     : maxPrimitivesInLeafNode(std::min(255, maxPrimitivesInLeafNode)),
@@ -73,16 +73,15 @@ BVH::buildHierarchy(std::vector<BVHPrimitive> &bvhPrimitives, int start,
         bBox = BoundingBox::Merge(bBox, bvhPrimitives[i].bBox);
     }
 
-    auto numberOfPrimitives = end - start;
-    if (bBox.surfaceArea() <= 1e-4f ||
-        numberOfPrimitives <= maxPrimitivesInLeafNode) {
+    auto primitiveCount = end - start;
+    if (bBox.surfaceArea() <= 1e-4f || primitiveCount <= 1) {
         // recursion bottomed out: create leaf node
         auto firstTriangleOffset = orderedPrimitiveIndices.size();
         for (int i = start; i < end; i++) {
             int primitiveIdx = bvhPrimitives[i].primitiveIdx;
             orderedPrimitiveIndices.push_back(primitiveIdx);
         }
-        node->initLeafNode(firstTriangleOffset, numberOfPrimitives, bBox);
+        node->initLeafNode(firstTriangleOffset, primitiveCount, bBox);
         return node;
     } else {
         // compute bounding box of primitive centroid and choose split axis
@@ -99,23 +98,42 @@ BVH::buildHierarchy(std::vector<BVHPrimitive> &bvhPrimitives, int start,
                 int primitiveIdx = bvhPrimitives[i].primitiveIdx;
                 orderedPrimitiveIndices.push_back(primitiveIdx);
             }
-            node->initLeafNode(firstTriangleOffset, numberOfPrimitives, bBox);
+            node->initLeafNode(firstTriangleOffset, primitiveCount, bBox);
             return node;
         }
 
         // partition triangles into two sets and build children
-        // TODO currently only implemented equal counts partition strategy
         auto splitAxis = centroidBBox.largestAxis();
         auto mid = (start + end) / 2;
-        auto startIterator = std::next(bvhPrimitives.begin(), start);
-        auto midIterator = std::next(bvhPrimitives.begin(), mid);
-        auto endIterator = std::next(bvhPrimitives.begin(), end - 1) + 1;
-        auto comparisionPredicate = [splitAxis](const BVHPrimitive &bvhPrim0,
-                                                const BVHPrimitive &bvhPrim1) {
-            return bvhPrim0.centroid[splitAxis] < bvhPrim1.centroid[splitAxis];
-        };
-        std::nth_element(startIterator, midIterator, endIterator,
-                         comparisionPredicate);
+        if (partitionStrategy == PartitionStrategy::SurfaceAreaHeuristic) {
+
+            if (primitiveCount <= 2) {
+                partitionEqualCounts(bvhPrimitives, splitAxis, start, mid, end);
+            } else {
+                // try to partition using SAH, beware the passed references
+                bool hasPartitioned = partitionSurfaceAreaHeuristic(
+                    bvhPrimitives, splitAxis, start, mid, end, bBox,
+                    centroidBBox);
+
+                // if hasn't partitioned, then create a leaf node
+                if (!hasPartitioned) {
+                    // create leaf node
+                    auto firstTriangleOffset = orderedPrimitiveIndices.size();
+                    for (int i = start; i < end; i++) {
+                        int primitiveIdx = bvhPrimitives[i].primitiveIdx;
+                        orderedPrimitiveIndices.push_back(primitiveIdx);
+                    }
+                    node->initLeafNode(firstTriangleOffset, primitiveCount,
+                                       bBox);
+                    return node;
+                }
+            }
+
+        } else if (partitionStrategy == PartitionStrategy::EqualCounts) {
+            partitionEqualCounts(bvhPrimitives, splitAxis, start, mid, end);
+        } else {
+            partitionEqualCounts(bvhPrimitives, splitAxis, start, mid, end);
+        }
 
         auto childOne = buildHierarchy(bvhPrimitives, start, mid, totalNodes,
                                        orderedPrimitiveIndices);
@@ -125,6 +143,98 @@ BVH::buildHierarchy(std::vector<BVHPrimitive> &bvhPrimitives, int start,
     }
 
     return node;
+}
+
+void BVH::partitionEqualCounts(std::vector<BVHPrimitive> &bvhPrimitives,
+                               const int splitAxis, const int start,
+                               const int mid, const int end) {
+    auto comparisionPredicate = [splitAxis](const BVHPrimitive &bvhPrim0,
+                                            const BVHPrimitive &bvhPrim1) {
+        return bvhPrim0.centroid[splitAxis] < bvhPrim1.centroid[splitAxis];
+    };
+    std::nth_element(&bvhPrimitives[start], &bvhPrimitives[mid],
+                     &bvhPrimitives[end - 1] + 1, comparisionPredicate);
+}
+
+bool BVH::partitionSurfaceAreaHeuristic(
+    std::vector<BVHPrimitive> &bvhPrimitives, const int splitAxis,
+    const int start, int &mid, const int end, const BoundingBox &bBox,
+    const BoundingBox &centroidBBox) {
+    const int primitiveCount = end - start;
+    /**
+     * @brief allocate SAHSplitBucket array
+     * @param bucketCount as mentioned in PBRT,
+     * increasing/decreasing this value when there are many/few
+     * primitives might be an improvement. TODO: It might be
+     * interesting to set this value dynamically.
+     */
+    constexpr int bucketCount = 12;
+    SAHSplitBucket buckets[bucketCount];
+
+    // initialize SAHSplitBucket for SAH partition buckets
+    for (int i = start; i < end; i++) {
+        auto bucketIdx = computeBucketIndex(
+            bucketCount, centroidBBox, bvhPrimitives[i].centroid, splitAxis);
+        buckets[bucketIdx].count++;
+        buckets[bucketIdx].bBox =
+            BoundingBox::Merge(buckets[bucketIdx].bBox, bvhPrimitives[i].bBox);
+    }
+
+    /**
+     * @brief Compute costs for splitting after each bucket. Loop
+     * over all buckets and initialize the estimated cost for
+     * splitting after the ith bucket.
+     * @param estimatedCosts no splitting is necessary after the
+     * last bucket since elements need not to be split after the
+     * last bucket
+     * @param traversalCost arbitrarily set value
+     */
+    float estimatedCosts[bucketCount - 1];
+    const float traversalCost = 1;
+    for (int i = 0; i < bucketCount - 1; i++) {
+        BoundingBox bBox0, bBox1;
+        int count0 = 0, count1 = 0;
+
+        for (int j = 0; j <= i; j++) {
+            bBox0 = BoundingBox::Merge(bBox0, buckets[j].bBox);
+            count0 += buckets[j].count;
+        }
+        for (int j = i + 1; j < bucketCount; j++) {
+            bBox1 = BoundingBox::Merge(bBox1, buckets[j].bBox);
+            count1 += buckets[j].count;
+        }
+
+        estimatedCosts[i] = traversalCost + (count0 * bBox0.surfaceArea() +
+                                             count1 * bBox1.surfaceArea()) /
+                                                bBox.surfaceArea();
+    }
+
+    // find bucket to split at that minimizes SAH metric
+    int minCostIdx = 0;
+    float minCost = estimatedCosts[0];
+    for (int i = 1; i < bucketCount - 1; i++) {
+        if (estimatedCosts[i] < minCost) {
+            minCost = estimatedCosts[i];
+            minCostIdx = i;
+        }
+    }
+
+    // try to split triangles at selected SAH bucket, otherwise return false
+    const float leafCost = primitiveCount * traversalCost;
+    if (primitiveCount > maxPrimitivesInLeafNode || minCost < leafCost) {
+        auto comparisonPredicate = [&](const BVHPrimitive &bvhPrim) {
+            auto bucketIdx = computeBucketIndex(bucketCount, centroidBBox,
+                                                bvhPrim.centroid, splitAxis);
+            return bucketIdx <= minCostIdx;
+        };
+        auto pMid =
+            std::partition(&bvhPrimitives[start], &bvhPrimitives[end - 1] + 1,
+                           comparisonPredicate);
+        mid = pMid - &bvhPrimitives[0];
+        return true;
+    }
+
+    return false;
 }
 
 int BVH::flattenBVHTree(std::shared_ptr<BVHBuildNode> buildNode, int &offset) {
@@ -146,4 +256,18 @@ int BVH::flattenBVHTree(std::shared_ptr<BVHBuildNode> buildNode, int &offset) {
         linearNode.childIndex = flattenBVHTree(buildNode->children[1], offset);
     }
     return nodeOffset;
+}
+
+int BVH::computeBucketIndex(const int bucketCount,
+                            const BoundingBox &centroidBoundingBox,
+                            const glm::vec3 &pointOffset, const int splitAxis) {
+    auto offset = centroidBoundingBox.offset(pointOffset)[splitAxis];
+    auto result = bucketCount * offset;
+    if (result < 0) {
+        result = 0;
+    }
+    if (result >= bucketCount || isnan(result)) {
+        result = bucketCount - 1;
+    }
+    return result;
 }
