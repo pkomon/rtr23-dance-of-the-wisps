@@ -5,28 +5,34 @@ Scene::Scene(int width, int height) : width(width), height(height) {}
 
 void Scene::initSimpleScene() {
     initSimpleTriangleData();
-    auto bvhBeginTime = glfwGetTime();
+    auto startTime = std::chrono::high_resolution_clock::now();
     bvh.build(triangles);
-    std::cout << "BVH Build in " << (glfwGetTime() - bvhBeginTime) << "s."
-              << std::endl;
+    auto endTime = std::chrono::high_resolution_clock::now();
+    auto duration =
+        std::chrono::duration_cast<std::chrono::seconds>(endTime - startTime);
+    std::cout << "BVH Build in " << duration << "." << std::endl;
     initSimpleTriangleSceneData();
 }
 
 void Scene::initSimpleObjMeshScene() {
     initSimpleObjMeshData();
-    auto bvhBeginTime = glfwGetTime();
+    auto startTime = std::chrono::high_resolution_clock::now();
     bvh.build(triangles);
-    std::cout << "BVH Build in " << (glfwGetTime() - bvhBeginTime) << "s."
-              << std::endl;
+    auto endTime = std::chrono::high_resolution_clock::now();
+    auto duration =
+        std::chrono::duration_cast<std::chrono::seconds>(endTime - startTime);
+    std::cout << "BVH Build in " << duration << "." << std::endl;
     initSimpleObjMeshSceneData();
 }
 
 void Scene::initCornellBoxScene() {
     initCornellBoxMeshData();
-    auto bvhBeginTime = glfwGetTime();
+    auto startTime = std::chrono::high_resolution_clock::now();
     bvh.build(triangles);
-    std::cout << "BVH Build in " << (glfwGetTime() - bvhBeginTime) << "s."
-              << std::endl;
+    auto endTime = std::chrono::high_resolution_clock::now();
+    auto duration =
+        std::chrono::duration_cast<std::chrono::seconds>(endTime - startTime);
+    std::cout << "BVH Build in " << duration << "." << std::endl;
     initCornellBoxSceneData();
 }
 
@@ -50,8 +56,8 @@ void Scene::initSimpleTriangleSceneData() {
     auto u = glm::normalize(glm::cross(viewUp, w));
     auto v = glm::cross(w, u);
 
-    startTime = glfwGetTime();
-    sceneData.time = startTime;
+    startTime = std::chrono::high_resolution_clock::now();
+    sceneData.time = 0.0f;
     sceneData.spp = 1;
     sceneData.maxRayBounces = 1;
 
@@ -119,8 +125,8 @@ void Scene::initSimpleObjMeshSceneData() {
     auto u = glm::normalize(glm::cross(viewUp, w));
     auto v = glm::cross(w, u);
 
-    startTime = glfwGetTime();
-    sceneData.time = startTime;
+    startTime = std::chrono::high_resolution_clock::now();
+    sceneData.time = 0.0f;
     sceneData.spp = 16;
     sceneData.maxRayBounces = 2;
 
@@ -223,8 +229,8 @@ void Scene::initCornellBoxSceneData() {
     auto u = glm::normalize(glm::cross(viewUp, w));
     auto v = glm::cross(w, u);
 
-    startTime = glfwGetTime();
-    sceneData.time = startTime;
+    startTime = std::chrono::high_resolution_clock::now();
+    sceneData.time = 0.0f;
     sceneData.spp = 16;
     sceneData.maxRayBounces = 3;
 

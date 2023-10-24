@@ -26,7 +26,7 @@ public:
     SceneData sceneData;
 
     int width, height;
-    float startTime;
+    std::chrono::steady_clock::time_point startTime;
 
     // at the moment we have only one bvh which operates for all triangles
     // that a scene uses
