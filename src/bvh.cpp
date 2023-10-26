@@ -24,29 +24,43 @@ void BVHBuildNode::initInnerNode(int splitAxis,
     primitiveCount = 0;
 }
 
-// hmm... what should be the default amount of primitive count at each leaf
-BVH::BVH() : BVH(2, PartitionStrategy::SurfaceAreaHeuristic) {}
-
 BVH::BVH(const int maxPrimitivesInLeafNode, PartitionStrategy partitionStrategy)
     : maxPrimitivesInLeafNode(std::min(255, maxPrimitivesInLeafNode)),
       partitionStrategy(partitionStrategy) {}
 
+void BVH::build(const std::vector<vkMesh::ObjMesh> &meshes) {
+    // initialize bvhPrimitives for meshes
+    auto meshCount = meshes.size();
+    std::vector<BVHPrimitive> bvhPrimitives(meshCount);
+    for (size_t i = 0; i < meshCount; i++) {
+        bvhPrimitives[i] = BVHPrimitive(i, meshes[i].bBox);
+    }
+
+    build(bvhPrimitives);
+}
+
 void BVH::build(const std::vector<Triangle> &triangles) {
     // initialize bvhTriangles for triangles
     auto triangleCount = triangles.size();
-    std::vector<BVHPrimitive> bvhTriangles(triangleCount);
+    std::vector<BVHPrimitive> bvhPrimitives(triangleCount);
     for (size_t i = 0; i < triangleCount; i++) {
-        bvhTriangles[i] = BVHPrimitive(i, triangles[i].getBoundingBox());
+        bvhPrimitives[i] = BVHPrimitive(i, triangles[i].getBoundingBox());
     }
 
-    // build BVH for triangles using bvhTriangles
+    build(bvhPrimitives);
+}
+
+void BVH::build(std::vector<BVHPrimitive>& bvhPrimitives) {
+    const int primitiveCount = bvhPrimitives.size();
+
+    // build BVH for primitives using bvhPrimitives
     auto totalNodes = 0;
-    std::vector<uint32_t> orderedTriangleIndices;
-    orderedTriangleIndices.reserve(triangleCount);
-    auto root = buildHierarchy(bvhTriangles, 0, triangleCount, totalNodes,
-                               orderedTriangleIndices);
-    triangleIndices.swap(orderedTriangleIndices);
-    bvhTriangles.clear();
+    std::vector<uint32_t> orderedPrimitiveIndices;
+    orderedPrimitiveIndices.reserve(primitiveCount);
+    auto root = buildHierarchy(bvhPrimitives, 0, primitiveCount, totalNodes,
+                               orderedPrimitiveIndices);
+    primitiveIndices.swap(orderedPrimitiveIndices);
+    bvhPrimitives.clear();
 
     // convert BVH into compact representation in nodes array
     linearBVHNodes.reserve(totalNodes);

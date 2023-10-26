@@ -44,6 +44,10 @@ struct LinearBVHNode {
     int childIndex;
 };
 
+struct TopLevelLeafNode {
+    uint32_t bottomLevelRootIndex;
+};
+
 enum class PipelineTypes {
     RAYTRACE,
 };

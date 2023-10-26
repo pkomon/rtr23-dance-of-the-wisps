@@ -14,6 +14,7 @@ namespace vkMesh {
         std::vector<float> vertices;
         std::vector<uint32_t> triangleIndices;
         std::vector<Triangle> triangles;
+        std::vector<LinearBVHNode> linearBVHNodes; // bottom level
 
         std::unordered_map<std::string, uint32_t> history;
         std::unordered_map<std::string, glm::vec3> colors;

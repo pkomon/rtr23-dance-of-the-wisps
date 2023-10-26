@@ -24,7 +24,10 @@ namespace vkUtil {
         vkUtil::Buffer triangleBuffer;
         vkUtil::Buffer triangleIndexBuffer;
         vkUtil::Buffer sceneBuffer;
-        vkUtil::Buffer bvhNodeBuffer;
+        vkUtil::Buffer bottomLevelBVHBuffer;
+        vkUtil::Buffer topLevelBVHBuffer;
+        vkUtil::Buffer objMeshIndexBuffer;
+        vkUtil::Buffer topLevelLeafNodesBuffer;
 
         // resource descriptors
         vk::DescriptorImageInfo colorBufferDescriptor;
@@ -37,7 +40,11 @@ namespace vkUtil {
         void makeDescriptorResources(vk::Device logicalDevice,
                                      vk::PhysicalDevice physicalDevice,
                                      size_t triangleSize,
-                                     size_t triangleIndexSize, size_t bvhSize);
+                                     size_t triangleIndexSize,
+                                     size_t bottomLevelBVHSize,
+                                     size_t topLevelBVHSize,
+                                     size_t objMeshIndicesSize,
+                                     size_t topLevelLeafNodesSize);
         void writeDescriptorSet();
         void recordWriteOperations();
         void destroy();

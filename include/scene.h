@@ -2,7 +2,6 @@
 
 #include "config.h"
 #include "triangle.h"
-#include "bvh.h"
 
 struct SceneData {
     glm::vec3 camPixel00Location;
@@ -22,17 +21,17 @@ class Scene {
 public:
     Scene(int width, int height);
 
+    std::vector<LinearBVHNode> topLevelBVH;
+    std::vector<uint32_t> objMeshIndices;
+    std::vector<TopLevelLeafNode> topLevelLeafNodes;
     std::vector<Triangle> triangles;
+    std::vector<LinearBVHNode> bottomLevelBVH;
+    std::vector<uint32_t> triangleIndices;
     SceneData sceneData;
 
     int width, height;
     std::chrono::steady_clock::time_point startTime;
 
-    // at the moment we have only one bvh which operates for all triangles
-    // that a scene uses
-    BVH bvh;
-
-    void initSimpleScene();
     void initSimpleObjMeshScene();
     void initCornellBoxScene();
 
@@ -53,6 +52,32 @@ private:
      * @param applyTransform if true, applies offset to each new index by
      * accounting current amount of triangle indices
      */
-    // void updateTriangleIndices(const std::vector<uint32_t> &newIndices,
-    //                            const bool applyTransform = false);
+    void updateTriangleIndices(const std::vector<uint32_t> &newIndices,
+                               const bool applyTransform = false);
+    /**
+     * @brief During loading an ObjMesh a (bottom level) BVH is built (see
+     * ObjMesh::load). Since we would like to pass every bvh (i.e.
+     * ObjMesh::linearBVHNodes) in a single array (i.e. each
+     * ObjMesh::linearBVHNodes is concatanated into one array), we need to
+     * update the LinearBVHNode::childIndex of each interior and leaf node. Not
+     * doing this would lead to ununique childIndex values. Hence this method
+     * updates each interior and leaf node' childIndex value and finally places
+     * it into the bottom level BVH.
+     *
+     * @param nodes nodes to update (ObjMesh::linearBVHNodes).
+     * @param nodesConsumed nodes that are already updated, beware that this is
+     * a non-const reference.
+     * @param triangleIndexConsumed triangle indices that are already accounted,
+     * beware that this is a non-const reference.
+     * @param trianglesSize amount of triangles that an ObjMesh has.
+     */
+    void updateBottomLevelBVHNodes(std::vector<LinearBVHNode> &nodes,
+                                   int &nodesConsumed,
+                                   int &triangleIndexConsumed,
+                                   const int trianglesSize);
+    /**
+     * @brief Updates Scene::topLevelLeafNodes taking into account consumed
+     * nodes. See also Scene::updateBottomLevelBVHNodes().
+     */
+    void updateTopLevelLeafNodes(const int nodesConsumed);
 };
