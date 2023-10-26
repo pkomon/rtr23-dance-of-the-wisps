@@ -22,6 +22,32 @@
 
 # define M_PI 3.14159265358979323846  /* pi */
 
+/**
+ * @brief Represents a BVH node. For efficiency reasons parameters
+ * primitiveCount and childIndex have different roles depending on whether node
+ * is a leaf or interior node.
+ * @param minCorner minimum corner of the bounding box
+ * @param primitiveCount amount of primitives. If primitiveCount > 0, we have a
+ * leaf node. Otherwise, it represents (negated) split axis of an interior node.
+ * @param maxCorner maximum corner of the bounding box
+ * @param childIndex represents a child index. If it's a leaf node it
+ * represents primitiveOffset (i.e. triangle indices index), otherwise
+ * secondChildOffset (pointer to the "right" child, remember left child comes
+ * always immediately after ). See also PBRT (e.g. Fig. 7.11 Linear Layout of a
+ * BVH in Memory is a good description), Pharr et al. chapter 7.
+ * @note Naming can be definitly improved.
+ */
+struct LinearBVHNode {
+    glm::vec3 minCorner;
+    int primitiveCount;
+    glm::vec3 maxCorner;
+    int childIndex;
+};
+
+struct TopLevelLeafNode {
+    uint32_t bottomLevelRootIndex;
+};
+
 enum class PipelineTypes {
     RAYTRACE,
 };
