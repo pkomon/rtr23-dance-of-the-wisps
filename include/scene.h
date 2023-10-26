@@ -36,8 +36,6 @@ public:
     void initCornellBoxScene();
 
 private:
-    void initSimpleTriangleSceneData();
-    void initSimpleTriangleData();
     void initSimpleObjMeshSceneData();
     void initSimpleObjMeshData();
     void initCornellBoxSceneData();
