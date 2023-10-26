@@ -1,39 +1,29 @@
 #include "scene.h"
+#include "bvh.h"
 #include "obj_mesh.h"
 
 Scene::Scene(int width, int height) : width(width), height(height) {}
 
-void Scene::initSimpleScene() {
-    initSimpleTriangleData();
-    auto startTime = std::chrono::high_resolution_clock::now();
-    bvh.build(triangles);
-    auto endTime = std::chrono::high_resolution_clock::now();
-    auto duration =
-        std::chrono::duration_cast<std::chrono::seconds>(endTime - startTime);
-    std::cout << "BVH Build in " << duration << "." << std::endl;
-    initSimpleTriangleSceneData();
-}
-
 void Scene::initSimpleObjMeshScene() {
-    initSimpleObjMeshData();
     auto startTime = std::chrono::high_resolution_clock::now();
-    bvh.build(triangles);
+    initSimpleObjMeshData();
+    initSimpleObjMeshSceneData();
     auto endTime = std::chrono::high_resolution_clock::now();
     auto duration =
         std::chrono::duration_cast<std::chrono::seconds>(endTime - startTime);
-    std::cout << "BVH Build in " << duration << "." << std::endl;
-    initSimpleObjMeshSceneData();
+    std::cout << "Scene (including bottom and top level BVH) built in "
+              << duration << "." << std::endl;
 }
 
 void Scene::initCornellBoxScene() {
-    initCornellBoxMeshData();
     auto startTime = std::chrono::high_resolution_clock::now();
-    bvh.build(triangles);
+    initCornellBoxMeshData();
+    initCornellBoxSceneData();
     auto endTime = std::chrono::high_resolution_clock::now();
     auto duration =
         std::chrono::duration_cast<std::chrono::seconds>(endTime - startTime);
-    std::cout << "BVH Build in " << duration << "." << std::endl;
-    initCornellBoxSceneData();
+    std::cout << "Scene (including bottom and top level BVH) built in "
+              << duration << "." << std::endl;
 }
 
 void Scene::initSimpleTriangleSceneData() {
@@ -127,7 +117,7 @@ void Scene::initSimpleObjMeshSceneData() {
 
     startTime = std::chrono::high_resolution_clock::now();
     sceneData.time = 0.0f;
-    sceneData.spp = 16;
+    sceneData.spp = 1;
     sceneData.maxRayBounces = 2;
 
     auto viewportHorizontal = viewportWidth * u;
@@ -175,6 +165,7 @@ void Scene::initSimpleObjMeshData() {
     modelMat = glm::translate(modelMat, glm::vec3(-2.0f, -0.5f, -2.0f));
     vkMesh::ObjMesh mesh(MaterialType::DIFFUSE, albedo, genericProperty);
     mesh.load(meshPath1, modelMat);
+    updateTriangleIndices(mesh.triangleIndices);
     meshes.push_back(mesh);
 
     albedo = glm::vec3(0.8f, 0.6f, 0.2f);
@@ -183,6 +174,7 @@ void Scene::initSimpleObjMeshData() {
     modelMat = glm::translate(modelMat, glm::vec3(2.0f, -0.5f, -2.0f));
     vkMesh::ObjMesh mesh2(MaterialType::METAL, albedo, genericProperty);
     mesh2.load(meshPath2, modelMat);
+    updateTriangleIndices(mesh2.triangleIndices, true);
     meshes.push_back(mesh2);
 
     albedo = glm::vec3(0.5f);
@@ -192,6 +184,7 @@ void Scene::initSimpleObjMeshData() {
     modelMat = glm::scale(modelMat, glm::vec3(5.0f));
     vkMesh::ObjMesh mesh3(MaterialType::DIFFUSE, albedo, genericProperty);
     mesh3.load(meshPath3, modelMat);
+    updateTriangleIndices(mesh3.triangleIndices, true);
     meshes.push_back(mesh3);
 
     modelMat = glm::mat4(1.0f);
@@ -200,13 +193,29 @@ void Scene::initSimpleObjMeshData() {
     vkMesh::ObjMesh mesh4(MaterialType::EMITTER, glm::vec3(1.0f),
                           genericProperty);
     mesh4.load(meshPath2, modelMat);
+    updateTriangleIndices(mesh4.triangleIndices, true);
     meshes.push_back(mesh4);
 
-    for (const auto &mesh : meshes) {
+    // beware the importance of sequence of events
+    // further encapsulation requires cross references etc. (avoiding for now)
+    auto nodesConsumed = 0;
+    auto triangleIndexConsumed = 0;
+    for (auto &mesh : meshes) {
         for (const auto &triangle : mesh.triangles) {
             triangles.push_back(triangle);
         }
+        updateBottomLevelBVHNodes(mesh.linearBVHNodes, nodesConsumed,
+                                  triangleIndexConsumed,
+                                  mesh.triangleIndices.size());
+        updateTopLevelLeafNodes();
+        concatanateBottomLevelBVHNodes(mesh.linearBVHNodes);
     }
+
+    // build top level bvh
+    BVH bvh(1, PartitionStrategy::SurfaceAreaHeuristic);
+    bvh.build(meshes);
+    objMeshIndices.swap(bvh.primitiveIndices);
+    topLevelBVH.swap(bvh.linearBVHNodes);
 }
 
 void Scene::initCornellBoxSceneData() {
@@ -231,7 +240,7 @@ void Scene::initCornellBoxSceneData() {
 
     startTime = std::chrono::high_resolution_clock::now();
     sceneData.time = 0.0f;
-    sceneData.spp = 16;
+    sceneData.spp = 1;
     sceneData.maxRayBounces = 3;
 
     auto viewportHorizontal = viewportWidth * u;
@@ -274,6 +283,8 @@ void Scene::initCornellBoxMeshData() {
     std::string smallBoxPath = cornellBoxDirPath + "\\small_box.obj";
     std::string largeBoxPath = cornellBoxDirPath + "\\large_box.obj";
     std::string lightPanelPath = cornellBoxDirPath + "\\light.obj";
+    std::string bunnyPath = cornellBoxDirPath + "\\bunny.obj";
+    // std::string dragonPath = cornellBoxDirPath + "\\dragon.obj";
 
     std::vector<vkMesh::ObjMesh> meshes = {};
 
@@ -283,56 +294,117 @@ void Scene::initCornellBoxMeshData() {
     vkMesh::ObjMesh cBoxBaseMesh(MaterialType::DIFFUSE, albedo,
                                  genericProperty);
     cBoxBaseMesh.load(cBoxBasePath, modelMat);
+    updateTriangleIndices(cBoxBaseMesh.triangleIndices);
     meshes.push_back(cBoxBaseMesh);
 
     albedo = glm::vec3(1.0f, 0.0f, 0.0f);
     vkMesh::ObjMesh cBoxRedMesh(MaterialType::DIFFUSE, albedo, genericProperty);
     cBoxRedMesh.load(cBoxRedPath, modelMat);
+    updateTriangleIndices(cBoxRedMesh.triangleIndices, true);
     meshes.push_back(cBoxRedMesh);
 
     albedo = glm::vec3(0.0f, 1.0f, 0.0f);
     vkMesh::ObjMesh cBoxGreenMesh(MaterialType::DIFFUSE, albedo,
                                   genericProperty);
     cBoxGreenMesh.load(cBoxGreenPath, modelMat);
+    updateTriangleIndices(cBoxGreenMesh.triangleIndices, true);
     meshes.push_back(cBoxGreenMesh);
 
     albedo = glm::vec3(0.5f);
     vkMesh::ObjMesh smallBox(MaterialType::DIFFUSE, albedo, genericProperty);
     smallBox.load(smallBoxPath, modelMat);
+    updateTriangleIndices(smallBox.triangleIndices, true);
     meshes.push_back(smallBox);
 
     vkMesh::ObjMesh largeBox(MaterialType::DIFFUSE, albedo, genericProperty);
     largeBox.load(largeBoxPath, modelMat);
+    updateTriangleIndices(largeBox.triangleIndices, true);
     meshes.push_back(largeBox);
+
+    vkMesh::ObjMesh bunny(MaterialType::DIFFUSE, albedo, genericProperty);
+    bunny.load(bunnyPath, modelMat);
+    updateTriangleIndices(bunny.triangleIndices, true);
+    meshes.push_back(bunny);
 
     vkMesh::ObjMesh lightPanelMesh(MaterialType::EMITTER, glm::vec3(40.0f),
                                    genericProperty);
     lightPanelMesh.load(lightPanelPath, modelMat);
+    updateTriangleIndices(lightPanelMesh.triangleIndices, true);
     meshes.push_back(lightPanelMesh);
 
-    for (const auto &mesh : meshes) {
+    // beware the importance of sequence of events
+    // further encapsulation requires cross references etc. (avoiding for now)
+    auto nodesConsumed = 0;
+    auto triangleIndexConsumed = 0;
+    for (auto &mesh : meshes) {
         for (const auto &triangle : mesh.triangles) {
             triangles.push_back(triangle);
         }
+        updateBottomLevelBVHNodes(mesh.linearBVHNodes, nodesConsumed,
+                                  triangleIndexConsumed,
+                                  mesh.triangleIndices.size());
+        updateTopLevelLeafNodes();
+        concatanateBottomLevelBVHNodes(mesh.linearBVHNodes);
     }
+
+    // build top level BVH
+    BVH bvh(1, PartitionStrategy::SurfaceAreaHeuristic);
+    bvh.build(meshes);
+    objMeshIndices.swap(bvh.primitiveIndices);
+    topLevelBVH.swap(bvh.linearBVHNodes);
 }
 
-// void Scene::updateTriangleIndices(const std::vector<uint32_t> &newIndices,
-//                                   const bool applyTransform) {
-//     if (!applyTransform) {
-//         // just add all new indices
-//         triangleIndices.insert(std::end(triangleIndices),
-//                                std::begin(newIndices), std::end(newIndices));
-//         return;
-//     }
+void Scene::updateTriangleIndices(const std::vector<uint32_t> &newIndices,
+                                  const bool applyTransform) {
+    if (!applyTransform) {
+        // just add all new indices
+        triangleIndices.insert(std::end(triangleIndices),
+                               std::begin(newIndices), std::end(newIndices));
+        return;
+    }
 
-//     // apply offset (this->triangleIndices.size()) to each new index
-//     auto offSetIndices = [&](uint32_t i) {
-//         return (uint32_t)triangleIndices.size() + i;
-//     };
-//     std::vector<uint32_t> indices(newIndices.size());
-//     std::transform(newIndices.begin(), newIndices.end(), indices.begin(),
-//                    offSetIndices);
-//     triangleIndices.insert(std::end(triangleIndices), std::begin(indices),
-//                            std::end(indices));
-// }
+    // apply offset (this->triangleIndices.size()) to each new index
+    auto offSetIndices = [&](uint32_t i) {
+        return (uint32_t)triangleIndices.size() + i;
+    };
+    std::vector<uint32_t> indices(newIndices.size());
+    std::transform(newIndices.begin(), newIndices.end(), indices.begin(),
+                   offSetIndices);
+    triangleIndices.insert(std::end(triangleIndices), std::begin(indices),
+                           std::end(indices));
+}
+
+void Scene::updateBottomLevelBVHNodes(std::vector<LinearBVHNode> &nodes,
+                                      int &nodesConsumed,
+                                      int &triangleIndexConsumed,
+                                      const int trianglesSize) {
+    const auto nodesUsed = nodes.size();
+    for (LinearBVHNode &nodeToUpdate : nodes) {
+        if (nodeToUpdate.primitiveCount > 0) {
+            // leaf node: since child index refers to triangle index location we
+            // need to apply an offset of triangleIndexConsumed
+            nodeToUpdate.childIndex += triangleIndexConsumed;
+        } else {
+            // interior node: since childIndex refers to index into the
+            // linearBVHNodes array, we need to apply an offset of nodesConsumed
+            nodeToUpdate.childIndex += nodesConsumed;
+        }
+    }
+
+    // lastly we need to update nodesConsumed and triangleIndexConsumed with the
+    // used amount nodes and triangles
+    nodesConsumed += nodesUsed;
+    triangleIndexConsumed += trianglesSize;
+}
+
+void Scene::updateTopLevelLeafNodes() {
+    TopLevelLeafNode topLevelLeafNode;
+    topLevelLeafNode.bottomLevelRootIndex = bottomLevelBVH.size();
+    topLevelLeafNodes.push_back(topLevelLeafNode);
+}
+
+void Scene::concatanateBottomLevelBVHNodes(
+    const std::vector<LinearBVHNode> &nodes) {
+    bottomLevelBVH.insert(std::end(bottomLevelBVH), std::begin(nodes),
+                          std::end(nodes));
+}
