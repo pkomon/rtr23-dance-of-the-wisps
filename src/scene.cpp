@@ -26,75 +26,6 @@ void Scene::initCornellBoxScene() {
               << duration << "." << std::endl;
 }
 
-void Scene::initSimpleTriangleSceneData() {
-    sceneData = {};
-    sceneData.camPosition = glm::vec3(0.0f, 0.0f, 1.0f);
-    auto lookAt = glm::vec3(0.0f, 0.0f, -1.0f);
-    auto viewUp = glm::vec3(0.0f, 1.0f, 0.0f);
-
-    float vFov = 60.0f;
-    float theta = glm::radians(vFov);
-    float h = tanf(theta / 2.0f);
-
-    // Distance from camera lookfrom point to plane of perfect focus
-    float focusDistance = glm::length(sceneData.camPosition - lookAt);
-    float viewportHeight = 2.0f * h * focusDistance;
-    float viewportWidth =
-        viewportHeight * (static_cast<double>(width) / height);
-
-    auto w = glm::normalize(sceneData.camPosition - lookAt);
-    auto u = glm::normalize(glm::cross(viewUp, w));
-    auto v = glm::cross(w, u);
-
-    startTime = std::chrono::high_resolution_clock::now();
-    sceneData.time = 0.0f;
-    sceneData.spp = 1;
-    sceneData.maxRayBounces = 1;
-
-    auto viewportHorizontal = viewportWidth * u;
-    auto viewportVertical = viewportHeight * -v;
-    sceneData.pixelDeltaU = viewportHorizontal / static_cast<float>(width);
-    sceneData.pixelDeltaV = viewportVertical / static_cast<float>(height);
-
-    auto viewportUpperLeft = sceneData.camPosition - (focusDistance * w) -
-                             (viewportHorizontal / 2.0f) -
-                             (viewportVertical / 2.0f);
-    sceneData.camPixel00Location =
-        viewportUpperLeft +
-        0.5f * (sceneData.pixelDeltaU + sceneData.pixelDeltaV);
-
-    sceneData.defocusAngle = 0.0f;
-    auto defocusRadius =
-        focusDistance * tanf(glm::radians(sceneData.defocusAngle / 2.0f));
-    sceneData.camDefocusDiskHorizontal = u * defocusRadius;
-    sceneData.camDefocusDiskVertical = v * defocusRadius;
-
-    sceneData.triangleCount = triangles.size();
-}
-
-void Scene::initSimpleTriangleData() {
-    Triangle triangle = {};
-    triangle.cornerA = glm::vec3(0.0f, 0.0f, 0.0f);
-    triangle.cornerB = glm::vec3(-0.5f, 0.0f, 0.0f);
-    triangle.cornerC = glm::vec3(-0.5f, 0.5f, 0.0f);
-    triangle.albedo = glm::vec3(0.0f, 0.0f, 1.0f);
-    triangle.materialType =
-        static_cast<std::underlying_type_t<MaterialType>>(MaterialType::METAL);
-    triangle.genericProperty = glm::vec4(1.0f);
-
-    Triangle triangle2 = {};
-    triangle2.cornerA = glm::vec3(0.0f, 0.0f, 0.0f);
-    triangle2.cornerB = glm::vec3(0.0f, 0.5f, 0.0f);
-    triangle2.cornerC = glm::vec3(-0.5f, 0.5f, 0.0f);
-    triangle2.albedo = glm::vec3(0.0f, 0.0f, 1.0f);
-    triangle2.materialType = static_cast<std::underlying_type_t<MaterialType>>(
-        MaterialType::DIFFUSE);
-    triangle2.genericProperty = glm::vec4(0.0f);
-
-    triangles.push_back(triangle);
-    triangles.push_back(triangle2);
-}
-
 void Scene::initSimpleObjMeshSceneData() {
     sceneData = {};
     sceneData.camPosition = glm::vec3(0.0f, 0.0f, 1.0f);
@@ -198,6 +129,12 @@ void Scene::initSimpleObjMeshData() {
 
     // beware the importance of sequence of events
     // further encapsulation requires cross references etc. (avoiding for now)
+    auto totalNodes = 0;
+    for (auto &mesh : meshes) {
+        totalNodes += mesh.linearBVHNodes.size();
+    }
+    bottomLevelBVH = std::vector<LinearBVHNode>(totalNodes);
+
     auto nodesConsumed = 0;
     auto triangleIndexConsumed = 0;
     for (auto &mesh : meshes) {
