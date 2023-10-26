@@ -61,29 +61,23 @@ private:
      * ObjMesh::linearBVHNodes is concatanated into one array), we need to
      * update the LinearBVHNode::childIndex of each interior and leaf node. Not
      * doing this would lead to ununique childIndex values. Hence this method
-     * updates each interior and leaf node' childIndex value.
+     * updates each interior and leaf node' childIndex value and finally places
+     * it into the bottom level BVH.
      *
-     * @param nodes nodes to update (ObjMesh::linearBVHNodes)
+     * @param nodes nodes to update (ObjMesh::linearBVHNodes).
      * @param nodesConsumed nodes that are already updated, beware that this is
      * a non-const reference.
      * @param triangleIndexConsumed triangle indices that are already accounted,
      * beware that this is a non-const reference.
-     * @param trianglesSize amount of triangles that an ObjMesh has
+     * @param trianglesSize amount of triangles that an ObjMesh has.
      */
     void updateBottomLevelBVHNodes(std::vector<LinearBVHNode> &nodes,
                                    int &nodesConsumed,
                                    int &triangleIndexConsumed,
                                    const int trianglesSize);
     /**
-     * @brief Updates Scene::topLevelLeafNodes. Beware that it depends on
-     * the size of Scene::bottomLevelBVH.
+     * @brief Updates Scene::topLevelLeafNodes taking into account consumed
+     * nodes. See also Scene::updateBottomLevelBVHNodes().
      */
-    void updateTopLevelLeafNodes();
-    /**
-     * @brief Concatanates nodes into Scene::linearBVHNodes.
-     * @param nodes nodes (ObjMesh::linearBVHNodes) to concatanate
-     * Scene::linearBVHNodes.
-     */
-    void
-    concatanateBottomLevelBVHNodes(const std::vector<LinearBVHNode> &nodes);
+    void updateTopLevelLeafNodes(const int nodesConsumed);
 };

@@ -38,7 +38,7 @@ void vkMesh::ObjMesh::load(const std::string &fileName,
     file.close();
     
     // build bottom level BVH
-    BVH bvh(2, PartitionStrategy::SurfaceAreaHeuristic);
+    BVH bvh(16, PartitionStrategy::SurfaceAreaHeuristic);
     bvh.build(triangles);
     triangleIndices.swap(bvh.primitiveIndices);
     linearBVHNodes.swap(bvh.linearBVHNodes);

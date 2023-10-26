@@ -35,18 +35,16 @@ struct SAHSplitBucket {
 
 class BVH {
 public:
-    // /**
-    //  * @brief Construct a new BVH::BVH object with the default
-    //  * maxPrimitivesInLeafNode value and SurfaceAreaHeuristic strategy.
-    //  * Currently the default value of maxPrimitivesInLeafNode is set to 64.
-    //  * For the moment this value seems to be ok if the scene has many triangles.
-    //  * However, when we have top and bottom level BVH's, a smaller value should
-    //  * perform better.
-    //  * @note Might be interesting to hear what other people say for the default
-    //  * value. There is definitely a room for improvement--would be interesting
-    //  * to read literature and experiment with different scenes.
-    //  */
-    // BVH();
+    /**
+     * @brief Construct a new BVH::BVH object with the given
+     * maxPrimitivesInLeafNode value and SurfaceAreaHeuristic strategy.
+     * Bottom level BVH uses 16 as default (hard coded) value. Top level BVH
+     * uses 1 as default (hard coded) value. For the moment these values seems
+     * to be ok.
+     * @note Might be interesting to hear what other people say for the default
+     * value. There is definitely room for improvement--would be interesting
+     * to read literature and experiment with different scenes.
+     */
     BVH(const int maxPrimitivesInLeafNode, PartitionStrategy partitionStrategy);
 
     /**

@@ -6,7 +6,8 @@
 void vkUtil::SwapChainFrame::makeDescriptorResources(
     vk::Device logicalDevice, vk::PhysicalDevice physicalDevice,
     size_t triangleSize, size_t triangleIndexSize, size_t bottomLevelBVHSize,
-    size_t topLevelBVHSize, size_t topLevelLeafNodesSize) {
+    size_t topLevelBVHSize, size_t objMeshIndicesSize,
+    size_t topLevelLeafNodesSize) {
     colorBufferDescriptor.imageLayout = vk::ImageLayout::eGeneral;
     colorBufferDescriptor.imageView = imageView;
     colorBufferDescriptor.sampler = nullptr;
@@ -47,6 +48,12 @@ void vkUtil::SwapChainFrame::makeDescriptorResources(
     topLevelBVHBuffer = vkUtil::createBuffer(input);
     topLevelBVHBuffer.createResources(logicalDevice);
 
+    // ObjMesh index buffer
+    input.size = objMeshIndicesSize;
+    input.usageFlags = vk::BufferUsageFlagBits::eStorageBuffer;
+    objMeshIndexBuffer = vkUtil::createBuffer(input);
+    objMeshIndexBuffer.createResources(logicalDevice);
+
     // top level leaf nodes buffer
     input.size = topLevelLeafNodesSize;
     input.usageFlags = vk::BufferUsageFlagBits::eStorageBuffer;
@@ -62,7 +69,8 @@ void vkUtil::SwapChainFrame::recordWriteOperations() {
 
     vk::WriteDescriptorSet colorBufferOp, triangleBufferOp, sceneBufferOp,
         triangleIndexBufferOp, bottomLevelBVHNodeBufferOp,
-        topLevelBVHNodeBufferOp, topLevelLeafNodesBufferOp;
+        topLevelBVHNodeBufferOp, objMeshIndexBufferOp,
+        topLevelLeafNodesBufferOp;
 
     // color buffer (i.e. image)
     colorBufferOp.dstSet = typeToDescriptorSet[PipelineTypes::RAYTRACE];
@@ -115,10 +123,18 @@ void vkUtil::SwapChainFrame::recordWriteOperations() {
     topLevelBVHNodeBufferOp.descriptorType = vk::DescriptorType::eStorageBuffer;
     topLevelBVHNodeBufferOp.pBufferInfo = &(topLevelBVHBuffer.descriptor);
 
+    // ObjMesh index buffer
+    objMeshIndexBufferOp.dstSet = typeToDescriptorSet[PipelineTypes::RAYTRACE];
+    objMeshIndexBufferOp.dstBinding = 6;
+    objMeshIndexBufferOp.dstArrayElement = 0;
+    objMeshIndexBufferOp.descriptorCount = 1;
+    objMeshIndexBufferOp.descriptorType = vk::DescriptorType::eStorageBuffer;
+    objMeshIndexBufferOp.pBufferInfo = &(objMeshIndexBuffer.descriptor);
+
     // top level leaf nodes buffer
     topLevelLeafNodesBufferOp.dstSet =
         typeToDescriptorSet[PipelineTypes::RAYTRACE];
-    topLevelLeafNodesBufferOp.dstBinding = 6;
+    topLevelLeafNodesBufferOp.dstBinding = 7;
     topLevelLeafNodesBufferOp.dstArrayElement = 0;
     topLevelLeafNodesBufferOp.descriptorCount = 1;
     topLevelLeafNodesBufferOp.descriptorType =
@@ -132,6 +148,7 @@ void vkUtil::SwapChainFrame::recordWriteOperations() {
                 triangleIndexBufferOp,
                 bottomLevelBVHNodeBufferOp,
                 topLevelBVHNodeBufferOp,
+                objMeshIndexBufferOp,
                 topLevelLeafNodesBufferOp};
 }
 
@@ -145,5 +162,6 @@ void vkUtil::SwapChainFrame::destroy() {
     triangleIndexBuffer.destroy(logicalDevice);
     bottomLevelBVHBuffer.destroy(logicalDevice);
     topLevelBVHBuffer.destroy(logicalDevice);
+    objMeshIndexBuffer.destroy(logicalDevice);
     topLevelLeafNodesBuffer.destroy(logicalDevice);
 }

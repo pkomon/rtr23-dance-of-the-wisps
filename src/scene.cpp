@@ -204,11 +204,10 @@ void Scene::initSimpleObjMeshData() {
         for (const auto &triangle : mesh.triangles) {
             triangles.push_back(triangle);
         }
+        updateTopLevelLeafNodes(nodesConsumed);
         updateBottomLevelBVHNodes(mesh.linearBVHNodes, nodesConsumed,
                                   triangleIndexConsumed,
                                   mesh.triangleIndices.size());
-        updateTopLevelLeafNodes();
-        concatanateBottomLevelBVHNodes(mesh.linearBVHNodes);
     }
 
     // build top level bvh
@@ -291,6 +290,7 @@ void Scene::initCornellBoxMeshData() {
     auto albedo = glm::vec3(0.5f);
     auto genericProperty = glm::vec4(0.0f);
     glm::mat4 modelMat = glm::mat4(1.0f);
+
     vkMesh::ObjMesh cBoxBaseMesh(MaterialType::DIFFUSE, albedo,
                                  genericProperty);
     cBoxBaseMesh.load(cBoxBasePath, modelMat);
@@ -334,17 +334,23 @@ void Scene::initCornellBoxMeshData() {
 
     // beware the importance of sequence of events
     // further encapsulation requires cross references etc. (avoiding for now)
+    auto totalNodes = 0;
+    for (auto &mesh : meshes) {
+        totalNodes += mesh.linearBVHNodes.size();
+    }
+    bottomLevelBVH = std::vector<LinearBVHNode>(totalNodes);
+
     auto nodesConsumed = 0;
     auto triangleIndexConsumed = 0;
     for (auto &mesh : meshes) {
         for (const auto &triangle : mesh.triangles) {
             triangles.push_back(triangle);
         }
+
+        updateTopLevelLeafNodes(nodesConsumed);
         updateBottomLevelBVHNodes(mesh.linearBVHNodes, nodesConsumed,
                                   triangleIndexConsumed,
                                   mesh.triangleIndices.size());
-        updateTopLevelLeafNodes();
-        concatanateBottomLevelBVHNodes(mesh.linearBVHNodes);
     }
 
     // build top level BVH
@@ -379,6 +385,7 @@ void Scene::updateBottomLevelBVHNodes(std::vector<LinearBVHNode> &nodes,
                                       int &triangleIndexConsumed,
                                       const int trianglesSize) {
     const auto nodesUsed = nodes.size();
+    auto i = 0;
     for (LinearBVHNode &nodeToUpdate : nodes) {
         if (nodeToUpdate.primitiveCount > 0) {
             // leaf node: since child index refers to triangle index location we
@@ -389,6 +396,10 @@ void Scene::updateBottomLevelBVHNodes(std::vector<LinearBVHNode> &nodes,
             // linearBVHNodes array, we need to apply an offset of nodesConsumed
             nodeToUpdate.childIndex += nodesConsumed;
         }
+
+        // place updated node into the bottom level BVH
+        bottomLevelBVH[nodesConsumed + i] = nodeToUpdate;
+        ++i;
     }
 
     // lastly we need to update nodesConsumed and triangleIndexConsumed with the
@@ -397,14 +408,8 @@ void Scene::updateBottomLevelBVHNodes(std::vector<LinearBVHNode> &nodes,
     triangleIndexConsumed += trianglesSize;
 }
 
-void Scene::updateTopLevelLeafNodes() {
+void Scene::updateTopLevelLeafNodes(const int nodesConsumed) {
     TopLevelLeafNode topLevelLeafNode;
-    topLevelLeafNode.bottomLevelRootIndex = bottomLevelBVH.size();
+    topLevelLeafNode.bottomLevelRootIndex = nodesConsumed;
     topLevelLeafNodes.push_back(topLevelLeafNode);
-}
-
-void Scene::concatanateBottomLevelBVHNodes(
-    const std::vector<LinearBVHNode> &nodes) {
-    bottomLevelBVH.insert(std::end(bottomLevelBVH), std::begin(nodes),
-                          std::end(nodes));
 }

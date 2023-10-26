@@ -140,9 +140,13 @@ layout(std140, binding = 5) readonly buffer TopLevelBVHData {
     BVHNode bvhNodes[];
 } topLevelBVH;
 
+layout(std430, binding = 6) readonly buffer ObjMeshIndexData {
+    uint objMeshIndices[];
+} objMeshIndexData;
+
 // beware that std430 is a good choice for now, but whenever we include a model
 // matrix std140 or something else(?) might be a better (or, correct) option
-layout(std430, binding = 6) readonly buffer TopLevelLeafData {
+layout(std430, binding = 7) readonly buffer TopLevelLeafData {
     TopLevelLeafNode topLevelLeafNodes[];
 } topLevelLeafData;
 
@@ -159,6 +163,7 @@ bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
 vec3 rayAt(float t);
 vec3 Li(Ray ray);
 vec3 LiNormals(Ray ray);
+bool rayIntersectScene(Ray ray, inout Intersection its);
 bool rayIntersectTopLevelBVH(Ray ray, inout Intersection its);
 bool rayIntersectBottomLevelBVH(Ray ray, inout Intersection its,
                                 TopLevelLeafNode topLevelLeafNode);
@@ -204,7 +209,7 @@ void main() {
     vec3 pixelColor = vec3(0.0);
     for (int n = 0; n < uint(sceneData.spp); ++n) {
         Ray ray = makeRay(screenPos);
-        pixelColor += LiNormals(ray);
+        pixelColor += Li(ray);
     }
     float scale = 1.0 / sceneData.spp;
     pixelColor *= scale;
@@ -217,10 +222,13 @@ vec3 rayAt(Ray ray, float t) {
     return ray.origin + t * ray.direction;
 }
 
+bool rayIntersectScene(Ray ray, inout Intersection its) {
+    its.t = INFINITY;
+    return rayIntersectTopLevelBVH(ray, its);
+}
+
 bool rayIntersectTopLevelBVH(Ray ray, inout Intersection its) {
-    float tMax = INFINITY;
     bool isHit = false;
-    its.t = tMax;
 
     int nodesToVisit[64];
     uint toVisitOffset = 0;
@@ -228,33 +236,37 @@ bool rayIntersectTopLevelBVH(Ray ray, inout Intersection its) {
     vec3 invDir = vec3(1.0) / ray.direction;
     bool dirIsNeg[3] = {invDir.x < 0, invDir.y < 0, invDir.z < 0};
 
-    // follow ray through bvh nodes to find triangle intersections
+    // top level bvh traversal
+    // beware that top and bottom level BVH traversal is not identical.
+    // Ray-Bounding Box intersection happens only at an interior node, since
+    // arrival into a top level leaf node **inherently** does ray bounding
+    // box intersection
     while (true) {
         BVHNode node = topLevelBVH.bvhNodes[currentNodeIdx];
 
-        // check ray against bvh node
-        if (isBoundingBoxHit(ray, node, invDir)) {
-            if (node.primitiveCount > 0) {
-                // top level leaf node: intersect with bottom level node(s)
-                for (int i = 0; i < node.primitiveCount; i++) {
-                    TopLevelLeafNode topLevelLeafNode = 
-                        topLevelLeafData.topLevelLeafNodes[
+        if (node.primitiveCount > 0) {
+            // top level leaf node: intersect with bottom level node(s)
+            for (int i = 0; i < node.primitiveCount; i++) {
+                TopLevelLeafNode topLevelLeafNode = 
+                    topLevelLeafData.topLevelLeafNodes[
+                        objMeshIndexData.objMeshIndices[
                             node.childIndex + i
-                        ];
-                    if (rayIntersectBottomLevelBVH(ray, its, topLevelLeafNode))
-                    {
-                        tMax = its.t;
-                        isHit = true;
-                    }
+                        ]
+                    ];
+                if (rayIntersectBottomLevelBVH(ray, its, topLevelLeafNode)) {
+                    isHit = true;
                 }
+            }
 
-                if (toVisitOffset == 0) {
-                    break;
-                }
-                toVisitOffset--;
-                currentNodeIdx = nodesToVisit[toVisitOffset];
-            } else {
-                // put far BVH node on nodesToVisit stack, advance to near node
+            if (toVisitOffset == 0) {
+                break;
+            }
+            toVisitOffset--;
+            currentNodeIdx = nodesToVisit[toVisitOffset];
+        } else {
+            // top level interior node
+            if (isBoundingBoxHit(ray, node, invDir)) {
+                // put far BVH node on nodesToVisit stack, advance to near node.
                 // interior node: node.primitiveCount is used as split axis but
                 // with negated sign. To use it, we need to get the abs().
                 if (dirIsNeg[int(abs(node.primitiveCount))]) {
@@ -266,13 +278,13 @@ bool rayIntersectTopLevelBVH(Ray ray, inout Intersection its) {
                     toVisitOffset++;
                     currentNodeIdx = currentNodeIdx + 1;
                 }
+            } else {
+                if (toVisitOffset == 0) {
+                    break;
+                }
+                toVisitOffset--;
+                currentNodeIdx = nodesToVisit[toVisitOffset];
             }
-        } else {
-            if (toVisitOffset == 0) {
-                break;
-            }
-            toVisitOffset--;
-            currentNodeIdx = nodesToVisit[toVisitOffset];
         }
     }
 
@@ -342,7 +354,7 @@ bool rayIntersectBottomLevelBVH(Ray ray, inout Intersection its,
 // normals integrator
 vec3 LiNormals(Ray ray) {
     Intersection its;
-    bool isSceneHit = rayIntersectTopLevelBVH(ray, its);
+    bool isSceneHit = rayIntersectScene(ray, its);
     if (isSceneHit) {
         return abs(its.n);
     }
@@ -360,7 +372,7 @@ vec3 Li(Ray r) {
     
     while (true) {
         Intersection its;
-        bool isSceneHit = rayIntersectTopLevelBVH(ray, its);
+        bool isSceneHit = rayIntersectScene(ray, its);
         if (depth >= sceneData.maxRayBounces || !isSceneHit) {
             break;
         }

@@ -26,6 +26,7 @@ namespace vkUtil {
         vkUtil::Buffer sceneBuffer;
         vkUtil::Buffer bottomLevelBVHBuffer;
         vkUtil::Buffer topLevelBVHBuffer;
+        vkUtil::Buffer objMeshIndexBuffer;
         vkUtil::Buffer topLevelLeafNodesBuffer;
 
         // resource descriptors
@@ -42,6 +43,7 @@ namespace vkUtil {
                                      size_t triangleIndexSize,
                                      size_t bottomLevelBVHSize,
                                      size_t topLevelBVHSize,
+                                     size_t objMeshIndicesSize,
                                      size_t topLevelLeafNodesSize);
         void writeDescriptorSet();
         void recordWriteOperations();

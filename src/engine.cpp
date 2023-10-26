@@ -85,7 +85,7 @@ void Engine::recreateSwapchain() {
 
 void Engine::makeDescriptorSetLayouts() {
     vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = 7;
+    bindings.count = 8;
 
     // color buffer
     bindings.indices.push_back(0);
@@ -123,8 +123,14 @@ void Engine::makeDescriptorSetLayouts() {
     bindings.counts.push_back(1);
     bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
 
-    // top level leaf nodes buffer
+    // ObjMesh index buffer
     bindings.indices.push_back(6);
+    bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
+    bindings.counts.push_back(1);
+    bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
+
+    // top level leaf nodes buffer
+    bindings.indices.push_back(7);
     bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
     bindings.counts.push_back(1);
     bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
@@ -161,7 +167,7 @@ void Engine::makePipeline() {
 
 void Engine::makeFrameResources() {
     vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = 7;
+    bindings.count = 8;
 
     // color buffer
     bindings.types.push_back(vk::DescriptorType::eStorageImage);
@@ -179,6 +185,9 @@ void Engine::makeFrameResources() {
     bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
 
     // (top level) bvh node buffer
+    bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
+
+    // ObjMesh index buffer
     bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
 
     // top level leaf nodes buffer
@@ -199,6 +208,7 @@ void Engine::makeFrameResources() {
             scene->triangleIndices.size() * sizeof(uint32_t),
             scene->bottomLevelBVH.size() * sizeof(LinearBVHNode),
             scene->topLevelBVH.size() * sizeof(LinearBVHNode),
+            scene->objMeshIndices.size() * sizeof(uint32_t),
             scene->topLevelLeafNodes.size() * sizeof(TopLevelLeafNode));
         frame.typeToDescriptorSet[PipelineTypes::RAYTRACE] =
             vkInit::allocateDescriptorSet(
@@ -254,6 +264,11 @@ void Engine::prepareFrame(uint32_t imageIdx) {
         frame.topLevelBVHBuffer.copyMemory((void *)scene->topLevelBVH.data(),
                                            scene->topLevelBVH.size() *
                                                sizeof(LinearBVHNode));
+
+        // copy ObjMesh indices
+        frame.objMeshIndexBuffer.copyMemory(
+            (void *)scene->objMeshIndices.data(),
+            scene->objMeshIndices.size() * sizeof(uint32_t));
 
         // copy top level leaf nodes
         frame.topLevelLeafNodesBuffer.copyMemory(
