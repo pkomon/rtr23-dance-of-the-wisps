@@ -10,7 +10,7 @@ vkJob::MakeModel::MakeModel(vkMesh::ObjMesh &mesh, const char *objFilePath,
 
 void vkJob::MakeModel::execute(vk::CommandBuffer commandBuffer,
                                vk::Queue queue) {
-    mesh.load(objFilePath, preTransform);
+    mesh.load(objFilePath);
     status = JobStatus::COMPLETE;
 }
 

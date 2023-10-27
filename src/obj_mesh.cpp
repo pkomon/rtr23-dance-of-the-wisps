@@ -1,18 +1,20 @@
 #include "obj_mesh.h"
-#include <numeric>
 #include "bvh.h"
+#include <numeric>
+
+size_t vkMesh::ObjMesh::meshCount = 0;
 
 vkMesh::ObjMesh::ObjMesh(const MaterialType &materialType,
                          const glm::vec3 &albedo,
-                         const glm::vec4 &genericProperty)
+                         const glm::vec4 &genericProperty,
+                         const glm::mat4 model)
     : materialType(materialType), albedo(albedo),
-      genericProperty(genericProperty) {}
+      genericProperty(genericProperty), model(model), id(meshCount) {
+    // count every initialized mesh    
+    meshCount++;
+}
 
-void vkMesh::ObjMesh::load(const std::string &fileName,
-                           glm::mat4 preTransform) {
-
-    this->preTransform = preTransform;
-
+void vkMesh::ObjMesh::load(const std::string &fileName) {
     std::ifstream file;
     std::string line;
     std::vector<std::string> words;
@@ -36,7 +38,7 @@ void vkMesh::ObjMesh::load(const std::string &fileName,
     }
 
     file.close();
-    
+
     // build bottom level BVH
     BVH bvh(16, PartitionStrategy::SurfaceAreaHeuristic);
     bvh.build(triangles);
@@ -45,11 +47,10 @@ void vkMesh::ObjMesh::load(const std::string &fileName,
 }
 
 void vkMesh::ObjMesh::readVertexData(const std::vector<std::string> &words) {
-    glm::vec4 new_vertex = glm::vec4(std::stof(words[1]), std::stof(words[2]),
-                                     std::stof(words[3]), 1.0f);
-    glm::vec3 transformed_vertex = glm::vec3(preTransform * new_vertex);
-    v.push_back(transformed_vertex);
-    bBox = BoundingBox::Merge(bBox, transformed_vertex);
+    auto newVertex = glm::vec3(std::stof(words[1]), std::stof(words[2]),
+                               std::stof(words[3]));
+    v.push_back(newVertex);
+    bBox = BoundingBox::Merge(bBox, newVertex);
 }
 
 void vkMesh::ObjMesh::readTexcoordData(const std::vector<std::string> &words) {
@@ -59,10 +60,9 @@ void vkMesh::ObjMesh::readTexcoordData(const std::vector<std::string> &words) {
 }
 
 void vkMesh::ObjMesh::readNormalData(const std::vector<std::string> &words) {
-    glm::vec4 new_normal = glm::vec4(std::stof(words[1]), std::stof(words[2]),
-                                     std::stof(words[3]), 0.0f);
-    glm::vec3 transformed_normal = glm::vec3(preTransform * new_normal);
-    vn.push_back(transformed_normal);
+    auto newNormal = glm::vec3(std::stof(words[1]), std::stof(words[2]),
+                               std::stof(words[3]));
+    vn.push_back(newNormal);
 }
 
 void vkMesh::ObjMesh::readFaceData(const std::vector<std::string> &words) {

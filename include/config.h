@@ -45,7 +45,8 @@ struct LinearBVHNode {
 };
 
 struct TopLevelLeafNode {
-    uint32_t bottomLevelRootIndex;
+    glm::mat4 inverseModel;
+    glm::vec4 bottomLevelRootIndex;
 };
 
 enum class PipelineTypes {

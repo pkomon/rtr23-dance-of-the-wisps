@@ -9,7 +9,9 @@ namespace vkMesh {
     class ObjMesh {
     public:
         ObjMesh(const MaterialType &materialType, const glm::vec3 &albedo,
-                const glm::vec4 &genericProperty);
+                const glm::vec4 &genericProperty, const glm::mat4 model);
+        
+        const size_t id;
 
         std::vector<float> vertices;
         std::vector<uint32_t> triangleIndices;
@@ -25,15 +27,19 @@ namespace vkMesh {
 
         std::vector<glm::vec3> v, vn;
         std::vector<glm::vec2> vt;
-        glm::mat4 preTransform;
+        glm::mat4 model;
 
-        void load(const std::string &fileName, glm::mat4 preTransform);
+        void load(const std::string &fileName);
         void readVertexData(const std::vector<std::string> &words);
         void readTexcoordData(const std::vector<std::string> &words);
         void readNormalData(const std::vector<std::string> &words);
         void readFaceData(const std::vector<std::string> &words);
         void readCorner(const std::string &vertexDescription,
                         glm::vec3 &cornerX, glm::vec3& normalX);
+
+        private:
+            /// counts initialized meshes
+            static size_t meshCount;
     };
 
 }

@@ -37,7 +37,8 @@ void Scene::initSimpleObjMeshSceneData() {
     float h = tanf(theta / 2.0f);
 
     // Distance from camera lookfrom point to plane of perfect focus
-    float focusDistance = glm::length(sceneData.camPosition - lookAt);
+    float focusDistance =
+        glm::length(sceneData.camPosition - glm::vec3(0, 0, -2.0f));
     float viewportHeight = 2.0f * h * focusDistance;
     float viewportWidth =
         viewportHeight * (static_cast<double>(width) / height);
@@ -48,8 +49,8 @@ void Scene::initSimpleObjMeshSceneData() {
 
     startTime = std::chrono::high_resolution_clock::now();
     sceneData.time = 0.0f;
-    sceneData.spp = 1;
-    sceneData.maxRayBounces = 2;
+    sceneData.spp = 32;
+    sceneData.maxRayBounces = 3;
 
     auto viewportHorizontal = viewportWidth * u;
     auto viewportVertical = viewportHeight * -v;
@@ -63,7 +64,7 @@ void Scene::initSimpleObjMeshSceneData() {
         viewportUpperLeft +
         0.5f * (sceneData.pixelDeltaU + sceneData.pixelDeltaV);
 
-    sceneData.defocusAngle = 0.0f;
+    sceneData.defocusAngle = 5.0f;
     auto defocusRadius =
         focusDistance * tanf(glm::radians(sceneData.defocusAngle / 2.0f));
     sceneData.camDefocusDiskHorizontal = u * defocusRadius;
@@ -87,6 +88,7 @@ void Scene::initSimpleObjMeshData() {
     std::string meshPath1 = modelsPathStr + "\\simpleTriangle.obj";
     std::string meshPath2 = modelsPathStr + "\\simplePlane.obj";
     std::string meshPath3 = modelsPathStr + "\\ground.obj";
+    std::string bunnyPath = modelsPathStr + "\\teapot.obj";
 
     std::vector<vkMesh::ObjMesh> meshes = {};
 
@@ -94,27 +96,29 @@ void Scene::initSimpleObjMeshData() {
     auto genericProperty = glm::vec4(0.0f);
     glm::mat4 modelMat = glm::mat4(1.0f);
     modelMat = glm::translate(modelMat, glm::vec3(-2.0f, -0.5f, -2.0f));
-    vkMesh::ObjMesh mesh(MaterialType::DIFFUSE, albedo, genericProperty);
-    mesh.load(meshPath1, modelMat);
+    vkMesh::ObjMesh mesh(MaterialType::DIFFUSE, albedo, genericProperty,
+                         modelMat);
+    mesh.load(meshPath1);
     updateTriangleIndices(mesh.triangleIndices);
     meshes.push_back(mesh);
 
     albedo = glm::vec3(0.8f, 0.6f, 0.2f);
-    genericProperty = glm::vec4(0.1f);
+    genericProperty = glm::vec4(0.0f);
     modelMat = glm::mat4(1.0f);
     modelMat = glm::translate(modelMat, glm::vec3(2.0f, -0.5f, -2.0f));
-    vkMesh::ObjMesh mesh2(MaterialType::METAL, albedo, genericProperty);
-    mesh2.load(meshPath2, modelMat);
+    vkMesh::ObjMesh mesh2(MaterialType::METAL, albedo, genericProperty,
+                          modelMat);
+    mesh2.load(meshPath2);
     updateTriangleIndices(mesh2.triangleIndices, true);
     meshes.push_back(mesh2);
 
     albedo = glm::vec3(0.5f);
-    genericProperty = glm::vec4(0.0f);
     modelMat = glm::mat4(1.0f);
     modelMat = glm::translate(modelMat, glm::vec3(0.0f, -2.0f, 0.0f));
     modelMat = glm::scale(modelMat, glm::vec3(5.0f));
-    vkMesh::ObjMesh mesh3(MaterialType::DIFFUSE, albedo, genericProperty);
-    mesh3.load(meshPath3, modelMat);
+    vkMesh::ObjMesh mesh3(MaterialType::DIFFUSE, albedo, genericProperty,
+                          modelMat);
+    mesh3.load(meshPath3);
     updateTriangleIndices(mesh3.triangleIndices, true);
     meshes.push_back(mesh3);
 
@@ -122,10 +126,20 @@ void Scene::initSimpleObjMeshData() {
     modelMat = glm::translate(modelMat, glm::vec3(0.0f, 0.0f, 10.0f));
     modelMat = glm::scale(modelMat, glm::vec3(100.0f));
     vkMesh::ObjMesh mesh4(MaterialType::EMITTER, glm::vec3(1.0f),
-                          genericProperty);
-    mesh4.load(meshPath2, modelMat);
+                          genericProperty, modelMat);
+    mesh4.load(meshPath2);
     updateTriangleIndices(mesh4.triangleIndices, true);
     meshes.push_back(mesh4);
+
+    albedo = glm::vec3(0.2f, 0.8f, 0.6f);
+    modelMat = glm::mat4(1.0f);
+    modelMat = glm::translate(modelMat, glm::vec3(-0.0f, -0.5f, -3.0f));
+    modelMat = glm::scale(modelMat, glm::vec3(0.3f));
+    vkMesh::ObjMesh mesh5(MaterialType::DIFFUSE, albedo, genericProperty,
+                          modelMat);
+    mesh5.load(bunnyPath);
+    updateTriangleIndices(mesh5.triangleIndices, true);
+    meshes.push_back(mesh5);
 
     // beware the importance of sequence of events
     // further encapsulation requires cross references etc. (avoiding for now)
@@ -141,7 +155,7 @@ void Scene::initSimpleObjMeshData() {
         for (const auto &triangle : mesh.triangles) {
             triangles.push_back(triangle);
         }
-        updateTopLevelLeafNodes(nodesConsumed);
+        updateTopLevelLeafNodes(nodesConsumed, mesh.model, mesh.id);
         updateBottomLevelBVHNodes(mesh.linearBVHNodes, nodesConsumed,
                                   triangleIndexConsumed,
                                   mesh.triangleIndices.size());
@@ -176,7 +190,7 @@ void Scene::initCornellBoxSceneData() {
 
     startTime = std::chrono::high_resolution_clock::now();
     sceneData.time = 0.0f;
-    sceneData.spp = 1;
+    sceneData.spp = 16;
     sceneData.maxRayBounces = 3;
 
     auto viewportHorizontal = viewportWidth * u;
@@ -219,8 +233,9 @@ void Scene::initCornellBoxMeshData() {
     std::string smallBoxPath = cornellBoxDirPath + "\\small_box.obj";
     std::string largeBoxPath = cornellBoxDirPath + "\\large_box.obj";
     std::string lightPanelPath = cornellBoxDirPath + "\\light.obj";
-    std::string bunnyPath = cornellBoxDirPath + "\\bunny.obj";
-    // std::string dragonPath = cornellBoxDirPath + "\\dragon.obj";
+    // std::string bunnyPath = cornellBoxDirPath + "\\bunny.obj";
+    std::string bunnyPath = cornellBoxDirPath + "\\bunny_low_poly.obj";
+    // std::string dragonPath = cornellBoxDirPath + "\\dragon_low_poly.obj";
 
     std::vector<vkMesh::ObjMesh> meshes = {};
 
@@ -228,44 +243,68 @@ void Scene::initCornellBoxMeshData() {
     auto genericProperty = glm::vec4(0.0f);
     glm::mat4 modelMat = glm::mat4(1.0f);
 
-    vkMesh::ObjMesh cBoxBaseMesh(MaterialType::DIFFUSE, albedo,
-                                 genericProperty);
-    cBoxBaseMesh.load(cBoxBasePath, modelMat);
+    vkMesh::ObjMesh cBoxBaseMesh(MaterialType::DIFFUSE, albedo, genericProperty,
+                                 modelMat);
+    cBoxBaseMesh.load(cBoxBasePath);
     updateTriangleIndices(cBoxBaseMesh.triangleIndices);
     meshes.push_back(cBoxBaseMesh);
 
     albedo = glm::vec3(1.0f, 0.0f, 0.0f);
-    vkMesh::ObjMesh cBoxRedMesh(MaterialType::DIFFUSE, albedo, genericProperty);
-    cBoxRedMesh.load(cBoxRedPath, modelMat);
+    vkMesh::ObjMesh cBoxRedMesh(MaterialType::DIFFUSE, albedo, genericProperty,
+                                modelMat);
+    cBoxRedMesh.load(cBoxRedPath);
     updateTriangleIndices(cBoxRedMesh.triangleIndices, true);
     meshes.push_back(cBoxRedMesh);
 
     albedo = glm::vec3(0.0f, 1.0f, 0.0f);
     vkMesh::ObjMesh cBoxGreenMesh(MaterialType::DIFFUSE, albedo,
-                                  genericProperty);
-    cBoxGreenMesh.load(cBoxGreenPath, modelMat);
+                                  genericProperty, modelMat);
+    cBoxGreenMesh.load(cBoxGreenPath);
     updateTriangleIndices(cBoxGreenMesh.triangleIndices, true);
     meshes.push_back(cBoxGreenMesh);
 
     albedo = glm::vec3(0.5f);
-    vkMesh::ObjMesh smallBox(MaterialType::DIFFUSE, albedo, genericProperty);
-    smallBox.load(smallBoxPath, modelMat);
+    vkMesh::ObjMesh smallBox(MaterialType::DIFFUSE, albedo, genericProperty,
+                             modelMat);
+    smallBox.load(smallBoxPath);
     updateTriangleIndices(smallBox.triangleIndices, true);
     meshes.push_back(smallBox);
 
-    vkMesh::ObjMesh largeBox(MaterialType::DIFFUSE, albedo, genericProperty);
-    largeBox.load(largeBoxPath, modelMat);
+    vkMesh::ObjMesh largeBox(MaterialType::DIFFUSE, albedo, genericProperty,
+                             modelMat);
+    largeBox.load(largeBoxPath);
     updateTriangleIndices(largeBox.triangleIndices, true);
     meshes.push_back(largeBox);
 
-    vkMesh::ObjMesh bunny(MaterialType::DIFFUSE, albedo, genericProperty);
-    bunny.load(bunnyPath, modelMat);
-    updateTriangleIndices(bunny.triangleIndices, true);
+    modelMat = glm::translate(modelMat, glm::vec3(-7.0f, 1.0f, 0.0f));
+    modelMat = glm::scale(modelMat, glm::vec3(0.75f));
+    vkMesh::ObjMesh bunny(MaterialType::DIFFUSE, albedo, genericProperty,
+                          modelMat);
+    bunny.load(bunnyPath);
+    auto origBunnyBBox = bunny.bBox;
+    bunny.bBox = BoundingBox::Transform(bunny.model, bunny.bBox);
+    auto updatedBunnyIndices =
+        updateTriangleIndices(bunny.triangleIndices, true);
     meshes.push_back(bunny);
 
+    // model reuse
+    modelMat = glm::mat4(1.0f);
+    modelMat = glm::translate(modelMat, glm::vec3(3.0f, 1.0f, 0.0f));
+    modelMat = glm::scale(modelMat, glm::vec3(0.75f));
+    vkMesh::ObjMesh bunny2(MaterialType::DIFFUSE, albedo, genericProperty,
+                           modelMat);
+    bunny2.bBox = BoundingBox::Transform(bunny2.model, origBunnyBBox);
+    meshes.push_back(bunny2);
+
+    // vkMesh::ObjMesh dragon(MaterialType::DIFFUSE, albedo, genericProperty);
+    // dragon.load(dragonPath, modelMat);
+    // updateTriangleIndices(dragon.triangleIndices, true);
+    // meshes.push_back(dragon);
+
+    modelMat = glm::mat4(1.0f);
     vkMesh::ObjMesh lightPanelMesh(MaterialType::EMITTER, glm::vec3(40.0f),
-                                   genericProperty);
-    lightPanelMesh.load(lightPanelPath, modelMat);
+                                   genericProperty, modelMat);
+    lightPanelMesh.load(lightPanelPath);
     updateTriangleIndices(lightPanelMesh.triangleIndices, true);
     meshes.push_back(lightPanelMesh);
 
@@ -284,11 +323,16 @@ void Scene::initCornellBoxMeshData() {
             triangles.push_back(triangle);
         }
 
-        updateTopLevelLeafNodes(nodesConsumed);
+        updateTopLevelLeafNodes(nodesConsumed, mesh.model, mesh.id);
         updateBottomLevelBVHNodes(mesh.linearBVHNodes, nodesConsumed,
                                   triangleIndexConsumed,
                                   mesh.triangleIndices.size());
     }
+
+    // we need to update top level leaf node' bottom level root index such that
+    // the mesh that we want to reuse points to the correct bottom level BVH
+    meshIdTotopLevelLeafNode[bunny2.id].bottomLevelRootIndex =
+        meshIdTotopLevelLeafNode[bunny.id].bottomLevelRootIndex;
 
     // build top level BVH
     BVH bvh(1, PartitionStrategy::SurfaceAreaHeuristic);
@@ -297,13 +341,14 @@ void Scene::initCornellBoxMeshData() {
     topLevelBVH.swap(bvh.linearBVHNodes);
 }
 
-void Scene::updateTriangleIndices(const std::vector<uint32_t> &newIndices,
-                                  const bool applyTransform) {
+std::vector<uint32_t>
+Scene::updateTriangleIndices(const std::vector<uint32_t> &newIndices,
+                             const bool applyTransform) {
     if (!applyTransform) {
         // just add all new indices
         triangleIndices.insert(std::end(triangleIndices),
                                std::begin(newIndices), std::end(newIndices));
-        return;
+        return newIndices;
     }
 
     // apply offset (this->triangleIndices.size()) to each new index
@@ -315,6 +360,7 @@ void Scene::updateTriangleIndices(const std::vector<uint32_t> &newIndices,
                    offSetIndices);
     triangleIndices.insert(std::end(triangleIndices), std::begin(indices),
                            std::end(indices));
+    return indices;
 }
 
 void Scene::updateBottomLevelBVHNodes(std::vector<LinearBVHNode> &nodes,
@@ -345,8 +391,12 @@ void Scene::updateBottomLevelBVHNodes(std::vector<LinearBVHNode> &nodes,
     triangleIndexConsumed += trianglesSize;
 }
 
-void Scene::updateTopLevelLeafNodes(const int nodesConsumed) {
+void Scene::updateTopLevelLeafNodes(const int nodesConsumed,
+                                    const glm::mat4 &model,
+                                    const size_t meshId) {
     TopLevelLeafNode topLevelLeafNode;
-    topLevelLeafNode.bottomLevelRootIndex = nodesConsumed;
-    topLevelLeafNodes.push_back(topLevelLeafNode);
+    topLevelLeafNode.inverseModel = glm::inverse(model);
+    topLevelLeafNode.bottomLevelRootIndex = glm::vec4(nodesConsumed);
+    meshIdTotopLevelLeafNode.insert(
+        std::pair<size_t, TopLevelLeafNode>(meshId, topLevelLeafNode));
 }
