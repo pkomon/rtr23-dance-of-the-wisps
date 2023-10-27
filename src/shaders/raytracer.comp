@@ -97,7 +97,8 @@ struct BVHNode {
 };
 
 struct TopLevelLeafNode {
-    int bottomLevelRootIndex;
+    mat4 inverseModel;
+    vec4 bottomLevelRootIndex;
 };
 
 // thread operations (hmm... there might be better numbers here. e.g. different
@@ -144,9 +145,7 @@ layout(std430, binding = 6) readonly buffer ObjMeshIndexData {
     uint objMeshIndices[];
 } objMeshIndexData;
 
-// beware that std430 is a good choice for now, but whenever we include a model
-// matrix std140 or something else(?) might be a better (or, correct) option
-layout(std430, binding = 7) readonly buffer TopLevelLeafData {
+layout(std140, binding = 7) readonly buffer TopLevelLeafData {
     TopLevelLeafNode topLevelLeafNodes[];
 } topLevelLeafData;
 
@@ -293,13 +292,20 @@ bool rayIntersectTopLevelBVH(Ray ray, inout Intersection its) {
 
 bool rayIntersectBottomLevelBVH(Ray ray, inout Intersection its,
                                 TopLevelLeafNode topLevelLeafNode) {
+    // we apply model transform only in the bottom level
+    Ray objectRay;
+    objectRay.origin = (
+        topLevelLeafNode.inverseModel * vec4(ray.origin, 1.0)).xyz;
+    objectRay.direction = (
+        topLevelLeafNode.inverseModel * vec4(ray.direction, 0.0)).xyz;
+
     float tMax = its.t;
     bool isHit = false;
 
     int nodesToVisit[64];
     uint toVisitOffset = 0;
-    int currentNodeIdx = topLevelLeafNode.bottomLevelRootIndex;
-    vec3 invDir = vec3(1.0) / ray.direction;
+    int currentNodeIdx = int(topLevelLeafNode.bottomLevelRootIndex.x);
+    vec3 invDir = vec3(1.0) / objectRay.direction;
     bool dirIsNeg[3] = {invDir.x < 0, invDir.y < 0, invDir.z < 0};
 
     // follow ray through bvh nodes to find triangle intersections
@@ -307,14 +313,16 @@ bool rayIntersectBottomLevelBVH(Ray ray, inout Intersection its,
         BVHNode node = bottomLevelBVH.bvhNodes[currentNodeIdx];
 
         // check ray against bvh node
-        if (isBoundingBoxHit(ray, node, invDir)) {
+        if (isBoundingBoxHit(objectRay, node, invDir)) {
             if (node.primitiveCount > 0) {
                 // leaf node: intersect ray with triangle(s)
                 for (int i = 0; i < node.primitiveCount; i++) {
                     Triangle triangle = triangleData.triangles[
                         triangleIndexData.triangleIndices[node.childIndex + i]
                     ];
-                    if (isTriangleHit(ray, triangle, RAY_EPSILON, tMax, its)) {
+                    bool isTriHit = isTriangleHit(objectRay, triangle,
+                                                  RAY_EPSILON, tMax, its);
+                    if (isTriHit) {
                         tMax = its.t;
                         isHit = true;
                     }

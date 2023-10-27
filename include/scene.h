@@ -23,7 +23,7 @@ public:
 
     std::vector<LinearBVHNode> topLevelBVH;
     std::vector<uint32_t> objMeshIndices;
-    std::vector<TopLevelLeafNode> topLevelLeafNodes;
+    std::unordered_map<size_t, TopLevelLeafNode> meshIdTotopLevelLeafNode;
     std::vector<Triangle> triangles;
     std::vector<LinearBVHNode> bottomLevelBVH;
     std::vector<uint32_t> triangleIndices;
@@ -49,9 +49,12 @@ private:
      * @param newIndices new triangle indices of a mesh
      * @param applyTransform if true, applies offset to each new index by
      * accounting current amount of triangle indices
+     * @return transformed new indices, if applyTransform is true, otherwise
+     * newIndices
      */
-    void updateTriangleIndices(const std::vector<uint32_t> &newIndices,
-                               const bool applyTransform = false);
+    std::vector<uint32_t>
+    updateTriangleIndices(const std::vector<uint32_t> &newIndices,
+                          const bool applyTransform = false);
     /**
      * @brief During loading an ObjMesh a (bottom level) BVH is built (see
      * ObjMesh::load). Since we would like to pass every bvh (i.e.
@@ -76,6 +79,10 @@ private:
     /**
      * @brief Updates Scene::topLevelLeafNodes taking into account consumed
      * nodes. See also Scene::updateBottomLevelBVHNodes().
+     * @param nodesConsumed nodes that are already updated
+     * @param model model matrix of the Mesh
+     * @param meshId id of the mesh
      */
-    void updateTopLevelLeafNodes(const int nodesConsumed);
+    void updateTopLevelLeafNodes(const int nodesConsumed,
+                                 const glm::mat4 &model, const size_t meshId);
 };

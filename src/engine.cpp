@@ -209,7 +209,7 @@ void Engine::makeFrameResources() {
             scene->bottomLevelBVH.size() * sizeof(LinearBVHNode),
             scene->topLevelBVH.size() * sizeof(LinearBVHNode),
             scene->objMeshIndices.size() * sizeof(uint32_t),
-            scene->topLevelLeafNodes.size() * sizeof(TopLevelLeafNode));
+            scene->meshIdTotopLevelLeafNode.size() * sizeof(TopLevelLeafNode));
         frame.typeToDescriptorSet[PipelineTypes::RAYTRACE] =
             vkInit::allocateDescriptorSet(
                 device, typeToFrameDescriptorPool[PipelineTypes::RAYTRACE],
@@ -271,9 +271,13 @@ void Engine::prepareFrame(uint32_t imageIdx) {
             scene->objMeshIndices.size() * sizeof(uint32_t));
 
         // copy top level leaf nodes
+        std::vector<TopLevelLeafNode> topLevelLeafNodes;
+        for (auto pair : scene->meshIdTotopLevelLeafNode) {
+            topLevelLeafNodes.push_back(pair.second);
+        }
         frame.topLevelLeafNodesBuffer.copyMemory(
-            (void *)scene->topLevelLeafNodes.data(),
-            scene->topLevelLeafNodes.size() * sizeof(TopLevelLeafNode));
+            (void *)topLevelLeafNodes.data(),
+            topLevelLeafNodes.size() * sizeof(TopLevelLeafNode));
 
         loadedImageIndices.insert(imageIdx);
     }

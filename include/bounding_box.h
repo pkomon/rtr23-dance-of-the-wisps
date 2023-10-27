@@ -50,4 +50,6 @@ public:
      * @return merged bounding box
      */
     static BoundingBox Merge(const BoundingBox &bBox0, const glm::vec3 &p);
+
+    static BoundingBox Transform(const glm::mat4& transform, const BoundingBox& bBox);
 };

@@ -55,3 +55,15 @@ BoundingBox BoundingBox::Merge(const BoundingBox &bBox, const glm::vec3 &p) {
     result.maxCorner = glm::max(bBox.maxCorner, p);
     return result;
 }
+
+BoundingBox BoundingBox::Transform(const glm::mat4 &transform,
+                                   const BoundingBox &bBox) {
+    BoundingBox result;
+    auto oldMinCorner =
+        glm::vec4(bBox.minCorner.x, bBox.minCorner.y, bBox.minCorner.z, 1.0);
+    auto oldMaxCorner =
+        glm::vec4(bBox.maxCorner.x, bBox.maxCorner.y, bBox.maxCorner.z, 1.0);
+    result.minCorner = glm::vec3(transform * oldMinCorner);
+    result.maxCorner = glm::vec3(transform * oldMaxCorner);
+    return result;
+}
