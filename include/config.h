@@ -46,7 +46,22 @@ struct LinearBVHNode {
 
 struct TopLevelLeafNode {
     glm::mat4 inverseModel;
-    glm::vec4 bottomLevelRootIndex;
+    glm::vec<4, int> mainProperties;
+    // The use case are:
+    //      *  - x: bottomLevelRootIndex
+    //      *  - y: materialType of the bottom level.
+    //      *  - Rest: Padding.
+    glm::vec4 genericProperty;
+    // The use case are:
+    //      * 1. Parameter for material type:
+    //      *  - MaterialType.DIFFUSE: no use case.
+    //      *  - MaterialType.METAL:
+    //      *    - x: Fuzz.
+    //      *    - Rest: Padding.
+    //      *  - MaterialType.Dielectric:
+    //      *    - x: Index of refraction.
+    //      *    - Rest: Padding.
+    glm::vec4 albedo;
 };
 
 enum class PipelineTypes {
