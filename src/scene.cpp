@@ -155,7 +155,9 @@ void Scene::initSimpleObjMeshData() {
         for (const auto &triangle : mesh.triangles) {
             triangles.push_back(triangle);
         }
-        updateTopLevelLeafNodes(nodesConsumed, mesh.model, mesh.id);
+        updateTopLevelLeafNodes(nodesConsumed, mesh.model, mesh.id,
+                                mesh.materialType, mesh.genericProperty,
+                                mesh.albedo);
         updateBottomLevelBVHNodes(mesh.linearBVHNodes, nodesConsumed,
                                   triangleIndexConsumed,
                                   mesh.triangleIndices.size());
@@ -323,7 +325,9 @@ void Scene::initCornellBoxMeshData() {
             triangles.push_back(triangle);
         }
 
-        updateTopLevelLeafNodes(nodesConsumed, mesh.model, mesh.id);
+        updateTopLevelLeafNodes(nodesConsumed, mesh.model, mesh.id,
+                                mesh.materialType, mesh.genericProperty,
+                                mesh.albedo);
         updateBottomLevelBVHNodes(mesh.linearBVHNodes, nodesConsumed,
                                   triangleIndexConsumed,
                                   mesh.triangleIndices.size());
@@ -331,8 +335,8 @@ void Scene::initCornellBoxMeshData() {
 
     // we need to update top level leaf node' bottom level root index such that
     // the mesh that we want to reuse points to the correct bottom level BVH
-    meshIdTotopLevelLeafNode[bunny2.id].bottomLevelRootIndex =
-        meshIdTotopLevelLeafNode[bunny.id].bottomLevelRootIndex;
+    meshIdTotopLevelLeafNode[bunny2.id].mainProperties.x =
+        meshIdTotopLevelLeafNode[bunny.id].mainProperties.x;
 
     // build top level BVH
     BVH bvh(1, PartitionStrategy::SurfaceAreaHeuristic);
@@ -392,11 +396,17 @@ void Scene::updateBottomLevelBVHNodes(std::vector<LinearBVHNode> &nodes,
 }
 
 void Scene::updateTopLevelLeafNodes(const int nodesConsumed,
-                                    const glm::mat4 &model,
-                                    const size_t meshId) {
+                                    const glm::mat4 &model, const size_t meshId,
+                                    const MaterialType materialType,
+                                    const glm::vec4 &genericProperty,
+                                    const glm::vec3 &albedo) {
     TopLevelLeafNode topLevelLeafNode;
     topLevelLeafNode.inverseModel = glm::inverse(model);
-    topLevelLeafNode.bottomLevelRootIndex = glm::vec4(nodesConsumed);
+    topLevelLeafNode.mainProperties = glm::vec<4, int>(
+        nodesConsumed,
+        static_cast<std::underlying_type_t<MaterialType>>(materialType), 0, 0);
+    topLevelLeafNode.genericProperty = genericProperty;
+    topLevelLeafNode.albedo = glm::vec4(albedo.x, albedo.y, albedo.z, 0.0);
     meshIdTotopLevelLeafNode.insert(
         std::pair<size_t, TopLevelLeafNode>(meshId, topLevelLeafNode));
 }

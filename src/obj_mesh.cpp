@@ -74,10 +74,6 @@ void vkMesh::ObjMesh::readFaceData(const std::vector<std::string> &words) {
         readCorner(words[1], triangle.cornerA, triangle.normalA);
         readCorner(words[2 + i], triangle.cornerB, triangle.normalB);
         readCorner(words[3 + i], triangle.cornerC, triangle.normalC);
-        triangle.albedo = albedo;
-        triangle.genericProperty = genericProperty;
-        triangle.materialType =
-            static_cast<std::underlying_type_t<MaterialType>>(materialType);
         triangles.push_back(triangle);
     }
 }

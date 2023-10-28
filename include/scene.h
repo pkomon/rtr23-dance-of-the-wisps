@@ -82,7 +82,13 @@ private:
      * @param nodesConsumed nodes that are already updated
      * @param model model matrix of the Mesh
      * @param meshId id of the mesh
+     * @param materialType material type of the mesh
+     * @param genericProperty generic property of the mesh
+     * @param albedo albedo of the mesh
      */
     void updateTopLevelLeafNodes(const int nodesConsumed,
-                                 const glm::mat4 &model, const size_t meshId);
+                                 const glm::mat4 &model, const size_t meshId,
+                                 const MaterialType materialType,
+                                 const glm::vec4 &genericProperty,
+                                 const glm::vec3 &albedo);
 };
