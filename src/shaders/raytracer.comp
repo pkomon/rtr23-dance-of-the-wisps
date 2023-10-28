@@ -52,11 +52,21 @@ struct Ray {
     vec3 direction;
 };
 
+/**
+ * @brief 3D orthonormal coordinate frame. Used to quickly convert between
+ *  different cartesian coordinate systems and efficiently compute quantities.
+ * @note Highly influenced from Nori and modified according to GLSL.
+ * @ref https://wjakob.github.io/nori/, Jakob et al.
+**/
+struct Frame {
+    vec3 s;
+    vec3 t;
+    vec3 n;
+};
+
 struct Intersection {
     vec3 p;
     float t;
-    vec3 n;
-    int materialType;
     vec4 genericProperty;
     // The use case are:
     //      * 1. Parameter for material type:
@@ -68,6 +78,9 @@ struct Intersection {
     //      *    - x: Index of refraction.
     //      *    - Rest: Padding.
     vec3 albedo;
+    int materialType;
+    Frame shadingFrame;   // based on the shading normal
+    Frame geometricFrame; // based on the true geometry
 };
 
 struct BSDFRecord {
@@ -178,6 +191,19 @@ vec3 evalBSDF(Intersection its);
 float schlickApproximation(float cosTheta, float indexOfRefraction);
 vec3 evalEmitter(Intersection its);
 bool isBoundingBoxHit(Ray ray, BVHNode node, vec3 invDir);
+
+// Frame related
+Frame makeFrame(vec3 n);
+vec3 frameToLocal(Frame frame, vec3 v);
+vec3 frameToWorld(Frame frame, vec3 v);
+float cosThetaInLocalFrame(vec3 v);
+float sinThetaInLocalFrame(vec3 v);
+float tanThetaInLocalFrame(vec3 v);
+float sinTheta2InLocalFrame(vec3 v);
+float sinPhiInLocalFrame(vec3 v);
+float cosPhiInLocalFrame(vec3 v);
+float sinPhi2InLocalFrame(vec3 v);
+float cosPhi2InLocalFrame(vec3 v);
 
 // vec related
 float lengthSquared(vec3 v);
@@ -390,7 +416,9 @@ vec3 LiAmbientOcclusion(Ray ray) {
         return vec3(0.0);
     }
 
-    float cosTheta = max(0.0, dot(-ray.direction, its.n));
+    
+    vec3 wo = squareToCosineHemisphere(randomVec2f());
+    float cosTheta = max(0.0, cosThetaInLocalFrame(wo));
     if (cosTheta < 1e-4f) {
         return vec3(0.0);
     }
@@ -401,8 +429,8 @@ vec3 LiAmbientOcclusion(Ray ray) {
     }
 
     Ray shadowRay;
-    shadowRay.origin = its.p + its.n * RAY_EPSILON;
-    shadowRay.direction = squareToCosineHemisphere(randomVec2f());
+    shadowRay.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
+    shadowRay.direction = frameToWorld(its.shadingFrame, wo);
     Intersection shadowIts; // not used
     isShadowRay = true;
     if (rayIntersectScene(shadowRay, isShadowRay, shadowIts)) {
@@ -423,7 +451,7 @@ vec3 LiNormals(Ray ray) {
     bool isShadowRay = false;
     bool isSceneHit = rayIntersectScene(ray, isShadowRay, its);
     if (isSceneHit) {
-        return abs(its.n);
+        return abs(its.shadingFrame.n);
     }
     return vec3(0.0);
 }
@@ -454,7 +482,7 @@ vec3 Li(Ray r) {
         bRec.wi = ray.direction;
         sampleBSDF(bRec, its);
         if (its.materialType == METAL_TYPE) {
-            if (dot(bRec.wo, its.n) <= 0.0) {
+            if (dot(bRec.wo, its.shadingFrame.n) <= 0.0) {
                 break;
             } 
         }
@@ -462,7 +490,7 @@ vec3 Li(Ray r) {
 
         ray.origin = its.p;
         if (its.materialType == DIFFUSE_TYPE) {
-            ray.origin = its.p + its.n * RAY_EPSILON;
+            ray.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
         }
         ray.direction = bRec.wo;
         depth++;
@@ -520,10 +548,10 @@ bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
     its.albedo = sphere.albedo;
     its.genericProperty = sphere.genericProperty;
 
-    its.n = (its.p - sphere.center) / sphere.radius;
-    if (dot(ray.direction, its.n) >= 0.0) {
+    its.shadingFrame.n = (its.p - sphere.center) / sphere.radius;
+    if (dot(ray.direction, its.shadingFrame.n) >= 0.0) {
         // ray is inside the sphere
-        its.n = -its.n;
+        its.shadingFrame.n = -its.shadingFrame.n;
     } else {
         if (its.materialType == DIELECTRIC_TYPE) {
             its.genericProperty.x = 1.0 / its.genericProperty.x;
@@ -592,11 +620,19 @@ bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
             its.albedo = leafNode.albedo.xyz;
             its.genericProperty = leafNode.genericProperty;
 
-            its.n = (1.0 - u - v) * triangle.normalA + u * triangle.normalB
-                + v * triangle.normalC;
-            if (dot(ray.direction, its.n) >= 0.0) {
-                its.n = -its.n;
-            } else {
+            // assuming we have vertex normals(!)
+            Frame shadingFrame;
+            shadingFrame.n = (1.0 - u - v) * triangle.normalA 
+                           + u * triangle.normalB + v * triangle.normalC;
+            shadingFrame.n = normalize(shadingFrame.n); // being safe
+            its.geometricFrame = makeFrame(n);
+            its.shadingFrame = makeFrame(shadingFrame.n);
+
+            float cosTheta = dot(
+                its.shadingFrame.n,
+                frameToLocal(its.shadingFrame, -ray.direction)
+            );
+            if (cosTheta < 0.0) {
                 if (its.materialType == DIELECTRIC_TYPE) {
                     its.genericProperty.x = 1.0 / its.genericProperty.x;
                 }
@@ -719,23 +755,16 @@ vec3 squareToUniformTriangle(vec2 p) {
 
 void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
     if (its.materialType == DIFFUSE_TYPE) {
-        // TODO: not sure if squareToCosineHemisphere() works
-        // ray.direction = squareToCosineHemisphere(randomVec2f());
-        vec3 wo = its.n + squareToUniformSphere(randomVec2f());
-        if (isNearZero(wo, 1e-8f)) {
-            wo = its.n;
-        } else {
-            bRec.wo = wo;
-        }
+        bRec.wo = squareToCosineHemisphere(randomVec2f());
     } else if (its.materialType == METAL_TYPE) {
-        vec3 wo = reflect(normalize(bRec.wi), its.n);
+        vec3 wo = reflect(normalize(bRec.wi), its.shadingFrame.n);
         float fuzz = its.genericProperty.x;
         bRec.wo = wo + fuzz * squareToUniformSphere(randomVec2f());
     } else if (its.materialType == DIELECTRIC_TYPE) {
         float indexOfRefraction = its.genericProperty.x;
 
         vec3 unitBRecWi = normalize(bRec.wi);
-        float cosTheta = min(dot(-unitBRecWi, its.n), 1.0);
+        float cosTheta = min(dot(-unitBRecWi, its.shadingFrame.n), 1.0);
         float sinTheta = sqrt(1.0 - cosTheta * cosTheta);
         
         bool isReflection = (
@@ -743,13 +772,14 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
             schlickApproximation(cosTheta, indexOfRefraction) > randomFloat()
         );
         if (isReflection) {
-            bRec.wo = reflect(unitBRecWi, its.n);
+            bRec.wo = reflect(unitBRecWi, its.shadingFrame.n);
         } else {
-            bRec.wo = refract(unitBRecWi, its.n, indexOfRefraction);
+            bRec.wo = refract(unitBRecWi, its.shadingFrame.n,
+                              indexOfRefraction);
         }
     } else {
         // Default: DIFFUSE
-        bRec.wo = its.n + squareToUniformSphere(randomVec2f());
+        bRec.wo = squareToCosineHemisphere(randomVec2f());
     }
 }
 
@@ -802,4 +832,94 @@ bool isBoundingBoxHit(Ray ray, BVHNode node, vec3 invDir) {
     } else {
         return true;
     }
+}
+
+Frame makeFrame(vec3 n) {
+    Frame frame;
+
+    frame.n = n;
+    if (abs(n.x) > abs(n.y)) {
+        float invLen = 1.0 / sqrt(n.x * n.x + n.z * n.z);
+        frame.t = vec3(n.z * invLen, 0.0, -n.x * invLen);
+    } else {
+        float invLen = 1.0 / sqrt(n.y * n.y + n.z * n.z);
+        frame.t = vec3(0.0, n.z * invLen, -n.y * invLen);
+    }
+    frame.s = cross(frame.t, n);
+
+    return frame;
+}
+
+// converts from world to local coordinates using the given Frame
+vec3 frameToLocal(Frame frame, vec3 v) {
+    return vec3(dot(v, frame.s), dot(v, frame.t), dot(v, frame.n));
+}
+
+// converts from local to world coordinates using the given Frame
+vec3 frameToWorld(Frame frame, vec3 v) {
+    return  frame.s * v.x + frame.t * v.y + frame.n * v.z;
+}
+
+// returns the cosine of the angle between the normal and v, assuming given
+// vector is in the local coordinate system
+float cosThetaInLocalFrame(vec3 v) {
+    return v.z;
+}
+
+// returns the sine of the angle between the normal and v, assuming given
+// vector is in the local coordinate system
+float sinThetaInLocalFrame(vec3 v) {
+    float tmp = sinTheta2InLocalFrame(v);
+    if (tmp <= 0.0) {
+        return 0.0;
+    }
+    return sqrt(tmp);
+}
+
+// returns the tangent of the angle between the normal and v, assuming given
+// vector is in the local coordinate system
+float tanThetaInLocalFrame(vec3 v) {
+    float tmp = 1.0 - v.z * v.z;
+    if (tmp <= 0.0) {
+        return 0.0;
+    }
+    return sqrt(tmp) / v.z;
+}
+
+// returns the squared sine of the angle between the normal and v, assuming
+// given vector is in the local coordinate system
+float sinTheta2InLocalFrame(vec3 v) {
+    return 1.0 - v.z * v.z;
+}
+
+// returns the sine of the phi parameter in spherical coordinates, assuming
+// given vector is in the local coordinate system
+float sinPhiInLocalFrame(vec3 v) {
+    float sin_theta = sinThetaInLocalFrame(v);
+    if (sin_theta == 0.0) {
+        return 1.0;
+    }
+    return clamp(v.y / sin_theta, -1.0, 1.0);
+}
+
+// returns the cosine of the phi parameter in spherical coordinates, assuming
+// given vector is in the local coordinate system
+float cosPhiInLocalFrame(vec3 v) {
+    float sin_theta = sinThetaInLocalFrame(v);
+    if (sin_theta == 0.0) {
+        return 1.0;
+    }
+    return clamp(v.x / sin_theta, -1.0, 1.0);
+}
+
+// returns the squared sine of the phi parameter in spherical coordinates,
+// assuming given vector is in the local coordinate system
+float sinPhi2InLocalFrame(vec3 v) {
+    return clamp(v.y * v.y / sinTheta2InLocalFrame(v), 0.0, 1.0);
+}
+
+// returns the squared cosine of the phi parameter in spherical coordinates,
+// assuming given vector is in the local coordinate system
+float cosPhi2InLocalFrame(vec3 v) {
+    return clamp(v.x * v.x / sinTheta2InLocalFrame(v), 0.0, 1.0);
 }

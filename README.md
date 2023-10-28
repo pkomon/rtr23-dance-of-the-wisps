@@ -13,3 +13,4 @@ You can download Vulkan SDK [here](https://vulkan.lunarg.com/sdk/home#windows).
 - Beware the Vulkan path entered in __src/shaders/shader_compiler.bat__. Modify it accordingly.\
 - For devs: Careful with the use of code formatter. The order of included files matter.
 - Beware that validation layers are "hardcodedly" on. In the future, this must be configurable by the user.
+- Beware that all loaded meshes (i.e. triangles) must have corresponding normals per each vertex.
