@@ -192,7 +192,7 @@ void Scene::initCornellBoxSceneData() {
 
     startTime = std::chrono::high_resolution_clock::now();
     sceneData.time = 0.0f;
-    sceneData.spp = 16;
+    sceneData.spp = 32;
     sceneData.maxRayBounces = 3;
 
     auto viewportHorizontal = viewportWidth * u;
@@ -304,7 +304,7 @@ void Scene::initCornellBoxMeshData() {
     // meshes.push_back(dragon);
 
     modelMat = glm::mat4(1.0f);
-    vkMesh::ObjMesh lightPanelMesh(MaterialType::EMITTER, glm::vec3(40.0f),
+    vkMesh::ObjMesh lightPanelMesh(MaterialType::EMITTER, glm::vec3(10.0f),
                                    genericProperty, modelMat);
     lightPanelMesh.load(lightPanelPath);
     updateTriangleIndices(lightPanelMesh.triangleIndices, true);
