@@ -161,13 +161,16 @@ float seed = 0.0;
 bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
                  inout Intersection its);
 bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
-                   inout Intersection its, TopLevelLeafNode leafNode);
+                   bool isShadowRay, inout Intersection its,
+                   TopLevelLeafNode leafNode);
 vec3 rayAt(float t);
 vec3 Li(Ray ray);
 vec3 LiNormals(Ray ray);
-bool rayIntersectScene(Ray ray, inout Intersection its);
-bool rayIntersectTopLevelBVH(Ray ray, inout Intersection its);
-bool rayIntersectBottomLevelBVH(Ray ray, inout Intersection its,
+vec3 LiAmbientOcclusion(Ray ray);
+bool rayIntersectScene(Ray ray, bool isShadowRay, inout Intersection its);
+bool rayIntersectTopLevelBVH(Ray ray, bool isShadowRay, inout Intersection its);
+bool rayIntersectBottomLevelBVH(Ray ray, bool isShadowRay,
+                                inout Intersection its,
                                 TopLevelLeafNode topLevelLeafNode);
 Ray makeRay(uvec2 screenPos);
 void sampleBSDF(inout BSDFRecord bRec, Intersection its);
@@ -211,7 +214,7 @@ void main() {
     vec3 pixelColor = vec3(0.0);
     for (int n = 0; n < uint(sceneData.spp); ++n) {
         Ray ray = makeRay(screenPos);
-        pixelColor += Li(ray);
+        pixelColor += LiAmbientOcclusion(ray);
     }
     float scale = 1.0 / sceneData.spp;
     pixelColor *= scale;
@@ -224,12 +227,13 @@ vec3 rayAt(Ray ray, float t) {
     return ray.origin + t * ray.direction;
 }
 
-bool rayIntersectScene(Ray ray, inout Intersection its) {
+bool rayIntersectScene(Ray ray, bool isShadowRay, inout Intersection its) {
     its.t = INFINITY;
-    return rayIntersectTopLevelBVH(ray, its);
+    return rayIntersectTopLevelBVH(ray, isShadowRay, its);
 }
 
-bool rayIntersectTopLevelBVH(Ray ray, inout Intersection its) {
+bool rayIntersectTopLevelBVH(Ray ray, bool isShadowRay,
+                             inout Intersection its) {
     bool isHit = false;
 
     int nodesToVisit[64];
@@ -255,8 +259,15 @@ bool rayIntersectTopLevelBVH(Ray ray, inout Intersection its) {
                             node.childIndex + i
                         ]
                     ];
-                if (rayIntersectBottomLevelBVH(ray, its, topLevelLeafNode)) {
+                bool isBottomLevelHit = rayIntersectBottomLevelBVH(
+                    ray, isShadowRay, its, topLevelLeafNode);
+                if (isBottomLevelHit) {
                     isHit = true;
+                    if (isShadowRay) {
+                        // we know ray hits something, since this is only a
+                        // shadow ray, we don't need shading related information
+                        return true;
+                    }
                 }
             }
 
@@ -293,7 +304,8 @@ bool rayIntersectTopLevelBVH(Ray ray, inout Intersection its) {
     return isHit;
 }
 
-bool rayIntersectBottomLevelBVH(Ray ray, inout Intersection its,
+bool rayIntersectBottomLevelBVH(Ray ray, bool isShadowRay,
+                                inout Intersection its,
                                 TopLevelLeafNode topLevelLeafNode) {
     // we apply model transform only in the bottom level
     Ray objectRay;
@@ -324,11 +336,17 @@ bool rayIntersectBottomLevelBVH(Ray ray, inout Intersection its,
                         triangleIndexData.triangleIndices[node.childIndex + i]
                     ];
                     bool isTriHit = isTriangleHit(objectRay, triangle,
-                                                  RAY_EPSILON, tMax, its,
+                                                  RAY_EPSILON, tMax,
+                                                  isShadowRay, its,
                                                   topLevelLeafNode);
                     if (isTriHit) {
-                        tMax = its.t;
                         isHit = true;
+                        if (isShadowRay) {
+                            // we know ray hits something, since this is only a
+                            // shadow ray, we don't need shading related info
+                            return true;
+                        }
+                        tMax = its.t;
                     }
                 }
 
@@ -363,10 +381,47 @@ bool rayIntersectBottomLevelBVH(Ray ray, inout Intersection its,
     return isHit;
 }
 
+vec3 LiAmbientOcclusion(Ray ray) {
+    // for this integrator we are assuming only diffuse type
+    
+    Intersection its;
+    bool isShadowRay = false;
+    if (!rayIntersectScene(ray, isShadowRay, its)) {
+        return vec3(0.0);
+    }
+
+    float cosTheta = max(0.0, dot(-ray.direction, its.n));
+    if (cosTheta < 1e-4f) {
+        return vec3(0.0);
+    }
+
+    float pdf = squareToCosineHemispherePdf(cosTheta);
+    if (pdf < 1e-4f) {
+        return vec3(0.0);
+    }
+
+    Ray shadowRay;
+    shadowRay.origin = its.p + its.n * RAY_EPSILON;
+    shadowRay.direction = squareToCosineHemisphere(randomVec2f());
+    Intersection shadowIts; // not used
+    isShadowRay = true;
+    if (rayIntersectScene(shadowRay, isShadowRay, shadowIts)) {
+        // inital position must be in shadow (i.e. occluded)
+        return vec3(0.0);
+    }
+
+    // Position is not occluded. Diffuse BRDF is simply albedo / pi.
+    // For ambient occlusion integrator we set albedo to vec3(1.0).
+    float diffuseBRDF = INV_PI;
+    vec3 f = vec3(diffuseBRDF * cosTheta);
+    return f / pdf;
+}
+
 // normals integrator
 vec3 LiNormals(Ray ray) {
     Intersection its;
-    bool isSceneHit = rayIntersectScene(ray, its);
+    bool isShadowRay = false;
+    bool isSceneHit = rayIntersectScene(ray, isShadowRay, its);
     if (isSceneHit) {
         return abs(its.n);
     }
@@ -384,7 +439,8 @@ vec3 Li(Ray r) {
     
     while (true) {
         Intersection its;
-        bool isSceneHit = rayIntersectScene(ray, its);
+        bool isShadowRay = false;
+        bool isSceneHit = rayIntersectScene(ray, isShadowRay, its);
         if (depth >= sceneData.maxRayBounces || !isSceneHit) {
             break;
         }
@@ -478,7 +534,8 @@ bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
 }
 
 bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
-                   inout Intersection its, TopLevelLeafNode leafNode) {
+                   bool isShadowRay, inout Intersection its,
+                   TopLevelLeafNode leafNode) {
     // get the edge vectors a-b, a-c, and the normal
     vec3 edgeAB = triangle.cornerB - triangle.cornerA;
     vec3 edgeAC = triangle.cornerC - triangle.cornerA;
@@ -524,23 +581,29 @@ bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
     float t = determinant(systemMatrix) / denominator;
 
     if (t > tMin && t < tMax) {
-        its.t = t;
-        its.p = rayAt(ray, its.t);
-        its.materialType = leafNode.mainProperties.y;
-        its.albedo = leafNode.albedo.xyz;
-        its.genericProperty = leafNode.genericProperty;
-
-        its.n = (1.0 - u - v) * triangle.normalA + u * triangle.normalB
-              + v * triangle.normalC;
-        if (dot(ray.direction, its.n) >= 0.0) {
-            its.n = -its.n;
+        // intersection found
+        if (isShadowRay) {
+            // we can return immediately since this is only a shadow ray query
+            return true;
         } else {
-            if (its.materialType == DIELECTRIC_TYPE) {
-                its.genericProperty.x = 1.0 / its.genericProperty.x;
-            }
-        }
+            its.t = t;
+            its.p = rayAt(ray, its.t);
+            its.materialType = leafNode.mainProperties.y;
+            its.albedo = leafNode.albedo.xyz;
+            its.genericProperty = leafNode.genericProperty;
 
-        return true;
+            its.n = (1.0 - u - v) * triangle.normalA + u * triangle.normalB
+                + v * triangle.normalC;
+            if (dot(ray.direction, its.n) >= 0.0) {
+                its.n = -its.n;
+            } else {
+                if (its.materialType == DIELECTRIC_TYPE) {
+                    its.genericProperty.x = 1.0 / its.genericProperty.x;
+                }
+            }
+
+            return true;
+        }
     }
 
     return false;
