@@ -177,7 +177,7 @@ bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
                    bool isShadowRay, inout Intersection its,
                    TopLevelLeafNode leafNode);
 vec3 rayAt(float t);
-vec3 Li(Ray ray);
+vec3 LiBSDFSampling(Ray ray);
 vec3 LiNormals(Ray ray);
 vec3 LiAmbientOcclusion(Ray ray);
 vec3 LiDirectBSDFSampling(Ray ray);
@@ -242,7 +242,7 @@ void main() {
     vec3 pixelColor = vec3(0.0);
     for (int n = 0; n < uint(sceneData.spp); ++n) {
         Ray ray = makeRay(screenPos);
-        pixelColor += LiDirectBSDFSampling(ray);
+        pixelColor += LiBSDFSampling(ray);
     }
     float scale = 1.0 / sceneData.spp;
     pixelColor *= scale;
@@ -497,7 +497,8 @@ vec3 LiNormals(Ray ray) {
     return vec3(0.0);
 }
 
-vec3 Li(Ray r) {
+// implements a path tracer using only BSDF sampling
+vec3 LiBSDFSampling(Ray r) {
     vec3 L = vec3(0.0);
     vec3 throughput = vec3(1.0);
     float depth = 0;
@@ -505,10 +506,10 @@ vec3 Li(Ray r) {
     Ray ray;
     ray.origin = r.origin;
     ray.direction = r.direction;
+    bool isShadowRay = false; // always false
     
     while (true) {
         Intersection its;
-        bool isShadowRay = false;
         bool isSceneHit = rayIntersectScene(ray, isShadowRay, its);
         if (depth >= sceneData.maxRayBounces || !isSceneHit) {
             break;
@@ -520,20 +521,30 @@ vec3 Li(Ray r) {
         }
 
         BSDFRecord bRec;
-        bRec.wi = ray.direction;
+        bRec.wi = frameToLocal(its.shadingFrame, -ray.direction);
+        float absCosTheta = abs(cosThetaInLocalFrame(bRec.wi));
+        if (absCosTheta < 1e-4f) {
+            break;
+        }
+
         sampleBSDF(bRec, its);
         if (its.materialType == METAL_TYPE) {
             if (dot(bRec.wo, its.shadingFrame.n) <= 0.0) {
                 break;
             } 
         }
-        throughput *= evalBSDF(its);
+
+        float pdf = computeBSDFPdf(its, bRec.wo);
+        if (pdf < 1e-4f) {
+            break;
+        }
+        throughput *= evalBSDF(its) * absCosTheta / pdf;
 
         ray.origin = its.p;
         if (its.materialType == DIFFUSE_TYPE) {
             ray.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
         }
-        ray.direction = bRec.wo;
+        ray.direction = frameToWorld(its.shadingFrame, bRec.wo);
         depth++;
     }
 
