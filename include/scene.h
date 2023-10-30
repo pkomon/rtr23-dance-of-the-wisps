@@ -17,6 +17,17 @@ struct SceneData {
     glm::vec3 camDefocusDiskHorizontal;
 };
 
+struct EmitterData {
+    /**
+     * @brief The use case are:
+     *  - x: start triangle index
+     *  - y: end triangle index
+     *  - z: area of the emitter
+     *  - Rest: padding
+     */
+    glm::vec4 properties;
+};
+
 class Scene {
 public:
     Scene(int width, int height);
@@ -27,6 +38,7 @@ public:
     std::vector<Triangle> triangles;
     std::vector<LinearBVHNode> bottomLevelBVH;
     std::vector<uint32_t> triangleIndices;
+    std::vector<EmitterData> emitterData;
     SceneData sceneData;
 
     int width, height;

@@ -28,6 +28,7 @@ namespace vkUtil {
         vkUtil::Buffer topLevelBVHBuffer;
         vkUtil::Buffer objMeshIndexBuffer;
         vkUtil::Buffer topLevelLeafNodesBuffer;
+        vkUtil::Buffer emitterDataBuffer;
 
         // resource descriptors
         vk::DescriptorImageInfo colorBufferDescriptor;
@@ -44,7 +45,8 @@ namespace vkUtil {
                                      size_t bottomLevelBVHSize,
                                      size_t topLevelBVHSize,
                                      size_t objMeshIndicesSize,
-                                     size_t topLevelLeafNodesSize);
+                                     size_t topLevelLeafNodesSize,
+                                     size_t emitterDataSize);
         void writeDescriptorSet();
         void recordWriteOperations();
         void destroy();

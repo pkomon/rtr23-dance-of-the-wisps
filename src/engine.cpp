@@ -85,7 +85,7 @@ void Engine::recreateSwapchain() {
 
 void Engine::makeDescriptorSetLayouts() {
     vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = 8;
+    bindings.count = 9;
 
     // color buffer
     bindings.indices.push_back(0);
@@ -135,6 +135,12 @@ void Engine::makeDescriptorSetLayouts() {
     bindings.counts.push_back(1);
     bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
 
+    // emitter buffer
+    bindings.indices.push_back(8);
+    bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
+    bindings.counts.push_back(1);
+    bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
+
     typeToFrameSetLayout[PipelineTypes::RAYTRACE] =
         vkInit::makeDescriptorSetLayout(device, bindings);
 }
@@ -167,7 +173,7 @@ void Engine::makePipeline() {
 
 void Engine::makeFrameResources() {
     vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = 8;
+    bindings.count = 9;
 
     // color buffer
     bindings.types.push_back(vk::DescriptorType::eStorageImage);
@@ -193,6 +199,9 @@ void Engine::makeFrameResources() {
     // top level leaf nodes buffer
     bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
 
+    // emitter buffer
+    bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
+
     typeToFrameDescriptorPool[PipelineTypes::RAYTRACE] =
         vkInit::makeDescriptorPool(device, swapchainFrames.size(), bindings);
 
@@ -209,7 +218,8 @@ void Engine::makeFrameResources() {
             scene->bottomLevelBVH.size() * sizeof(LinearBVHNode),
             scene->topLevelBVH.size() * sizeof(LinearBVHNode),
             scene->objMeshIndices.size() * sizeof(uint32_t),
-            scene->meshIdTotopLevelLeafNode.size() * sizeof(TopLevelLeafNode));
+            scene->meshIdTotopLevelLeafNode.size() * sizeof(TopLevelLeafNode),
+            scene->emitterData.size() * sizeof(EmitterData));
         frame.typeToDescriptorSet[PipelineTypes::RAYTRACE] =
             vkInit::allocateDescriptorSet(
                 device, typeToFrameDescriptorPool[PipelineTypes::RAYTRACE],
@@ -278,6 +288,11 @@ void Engine::prepareFrame(uint32_t imageIdx) {
         frame.topLevelLeafNodesBuffer.copyMemory(
             (void *)topLevelLeafNodes.data(),
             topLevelLeafNodes.size() * sizeof(TopLevelLeafNode));
+
+        // copy emitter data
+        frame.emitterDataBuffer.copyMemory(
+            (void *)scene->emitterData.data(),
+            scene->emitterData.size() * sizeof(EmitterData));
 
         loadedImageIndices.insert(imageIdx);
     }

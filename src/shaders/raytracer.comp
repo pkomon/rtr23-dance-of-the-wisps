@@ -117,6 +117,23 @@ struct TopLevelLeafNode {
     vec4 albedo;
 };
 
+struct Emitter {
+    vec4 properties;
+    // The use case are:
+    //      *  - x: start triangle index
+    //      *  - y: end triangle index
+    //      *  - z: area of the emitter
+    //      *  - Rest: Padding
+};
+
+struct EmitterRecord {
+    vec3 p;
+    float area;
+    vec3 pRef;
+    vec3 wo;
+    vec3 n;
+};
+
 // thread operations (hmm... there might be better numbers here. e.g. different
 // aspect ratios, computer architecture???)
 layout (local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
@@ -165,27 +182,17 @@ layout(std140, binding = 7) readonly buffer TopLevelLeafData {
     TopLevelLeafNode topLevelLeafNodes[];
 } topLevelLeafData;
 
+layout(std140, binding = 8) readonly buffer EmitterData {
+    Emitter emitters[];
+} emitterData;
+
 // Global variables
 float seed = 0.0;
 
 // Function declarations
 
 // Ray tracing related
-bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
-                 inout Intersection its);
-bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
-                   bool isShadowRay, inout Intersection its,
-                   TopLevelLeafNode leafNode);
 vec3 rayAt(float t);
-vec3 LiBSDFSampling(Ray ray);
-vec3 LiNormals(Ray ray);
-vec3 LiAmbientOcclusion(Ray ray);
-vec3 LiDirectBSDFSampling(Ray ray);
-bool rayIntersectScene(Ray ray, bool isShadowRay, inout Intersection its);
-bool rayIntersectTopLevelBVH(Ray ray, bool isShadowRay, inout Intersection its);
-bool rayIntersectBottomLevelBVH(Ray ray, bool isShadowRay,
-                                inout Intersection its,
-                                TopLevelLeafNode topLevelLeafNode);
 Ray makeRay(uvec2 screenPos);
 void sampleBSDF(inout BSDFRecord bRec, Intersection its);
 vec3 evalBSDF(Intersection its);
@@ -193,6 +200,28 @@ float schlickApproximation(float cosTheta, float indexOfRefraction);
 vec3 evalEmitter(Intersection its);
 bool isBoundingBoxHit(Ray ray, BVHNode node, vec3 invDir);
 float computeBSDFPdf(Intersection its, vec3 wo);
+void sampleEmitter(inout EmitterRecord eRec);
+void sampleTriangleSurface(int randTriangleIdx, inout EmitterRecord eRec);
+float computeLightPdf(EmitterRecord eRec);
+
+// Intersection tests
+bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
+                 inout Intersection its);
+bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
+                   bool isShadowRay, inout Intersection its,
+                   TopLevelLeafNode leafNode);
+bool rayIntersectScene(Ray ray, bool isShadowRay, inout Intersection its);
+bool rayIntersectTopLevelBVH(Ray ray, bool isShadowRay, inout Intersection its);
+bool rayIntersectBottomLevelBVH(Ray ray, bool isShadowRay,
+                                inout Intersection its,
+                                TopLevelLeafNode topLevelLeafNode);
+
+// Integrators
+vec3 LiBSDFSampling(Ray ray);
+vec3 LiNormals(Ray ray);
+vec3 LiAmbientOcclusion(Ray ray);
+vec3 LiDirectBSDFSampling(Ray ray);
+vec3 LiDirectLightSampling(Ray ray);
 
 // Frame related
 Frame makeFrame(vec3 n);
@@ -217,7 +246,7 @@ uint baseHash(uvec2 p);
 vec2 hash2(inout float seed);
 vec3 hash3(inout float seed);
 float randomFloat();
-uint randomUInt(uint min, uint max);
+int randomInt(int min, int max);
 vec2 randomVec2f();
 vec3 randomVec3f();
 vec4 randomVec4f();
@@ -242,7 +271,7 @@ void main() {
     vec3 pixelColor = vec3(0.0);
     for (int n = 0; n < uint(sceneData.spp); ++n) {
         Ray ray = makeRay(screenPos);
-        pixelColor += LiBSDFSampling(ray);
+        pixelColor += LiDirectLightSampling(ray);
     }
     float scale = 1.0 / sceneData.spp;
     pixelColor *= scale;
@@ -486,6 +515,53 @@ vec3 LiDirectBSDFSampling(Ray ray) {
     return f / pdf;
 }
 
+// direct light integrator (i.e. depth = 1) using only Emitter sampling
+vec3 LiDirectLightSampling(Ray ray) {
+    Intersection its;
+    bool isShadowRay = false;
+    if (!rayIntersectScene(ray, isShadowRay, its)) {
+        return vec3(0.0);
+    }
+
+    if (its.materialType == EMITTER_TYPE) {
+        return evalEmitter(its);
+    }
+
+    vec3 localWi = frameToLocal(its.shadingFrame, -ray.direction);
+    float absCosTheta = abs(cosThetaInLocalFrame(localWi));
+    if (absCosTheta < 1e-4f) {
+        return vec3(0.0);
+    }
+
+    EmitterRecord eRec;
+    eRec.pRef = its.p;
+    sampleEmitter(eRec);
+
+    Ray shadowRay;
+    shadowRay.origin = its.p;
+    if (its.materialType == DIFFUSE_TYPE) {
+        shadowRay.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
+    }
+    shadowRay.direction = eRec.wo;
+    
+    Intersection shadowIts;
+    isShadowRay = true;
+    bool isSceneHit = rayIntersectScene(shadowRay, isShadowRay, shadowIts);
+    bool isLightHit = isSceneHit && areVec3fClose(shadowIts.p, eRec.p, 1e-3f)
+                    && shadowIts.materialType == EMITTER_TYPE;
+    if (!isLightHit) {
+        return vec3(0.0);
+    }
+
+    float lightPdf = computeLightPdf(eRec);
+    if (lightPdf < 1e-4f) {
+        return vec3(0.0);
+    }
+
+    vec3 f = evalBSDF(its) * evalEmitter(shadowIts) * absCosTheta;
+    return f / lightPdf;
+}
+
 // normals integrator
 vec3 LiNormals(Ray ray) {
     Intersection its;
@@ -661,25 +737,26 @@ bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
     float t = determinant(systemMatrix) / denominator;
 
     if (t > tMin && t < tMax) {
+        its.t = t;
+        its.p = rayAt(ray, its.t);
         its.materialType = leafNode.mainProperties.y;
         its.albedo = leafNode.albedo.xyz;
         its.genericProperty = leafNode.genericProperty;
+        its.geometricFrame.n = n;
+
+        // assuming we have vertex normals(!)
+        vec3 interpolatedNormal = (1.0 - u - v) * triangle.normalA 
+                                + u * triangle.normalB + v * triangle.normalC;
+        interpolatedNormal = normalize(interpolatedNormal); // being safe
+        its.shadingFrame.n = interpolatedNormal;
 
         // intersection found
         if (isShadowRay) {
             // we can return immediately since this is only a shadow ray query
             return true;
         } else {
-            its.t = t;
-            its.p = rayAt(ray, its.t);
-
-            // assuming we have vertex normals(!)
-            Frame shadingFrame;
-            shadingFrame.n = (1.0 - u - v) * triangle.normalA 
-                           + u * triangle.normalB + v * triangle.normalC;
-            shadingFrame.n = normalize(shadingFrame.n); // being safe
             its.geometricFrame = makeFrame(n);
-            its.shadingFrame = makeFrame(shadingFrame.n);
+            its.shadingFrame = makeFrame(interpolatedNormal);
 
             float cosTheta = dot(
                 its.shadingFrame.n,
@@ -726,14 +803,15 @@ vec3 hash3(inout float seed) {
 // Hash functions by Nimitz ENDS
 
 float randomFloat() {
-    return baseHash(floatBitsToUint(vec2(seed += 0.1, seed += 0.1)));
+    return baseHash(floatBitsToUint(vec2(seed += 0.1, seed += 0.1))) /
+           float(0x7fffffff);
 }
 
-uint randomUInt(uint min, uint max) {
+int randomInt(int min, int max) {
     if (min == max) {
         return min;
     }
-    return uint(randomFloatMinMax(uint(min), uint(max)));
+    return int(randomFloatMinMax(min, max));
 }
 
 vec2 randomVec2f() {
@@ -985,4 +1063,45 @@ float computeBSDFPdf(Intersection its, vec3 wo) {
     } else {
         return 0.0;
     }
+}
+
+void sampleEmitter(inout EmitterRecord eRec) {
+    int randIdx = randomInt(0, emitterData.emitters.length() - 1);
+    Emitter randEmitter = emitterData.emitters[randIdx];
+    
+    int meshStartIdx = int(randEmitter.properties.x);
+    int meshEndIdx = int(randEmitter.properties.y);
+    int randTriangleIdx = randomInt(meshStartIdx, meshEndIdx);
+    sampleTriangleSurface(randTriangleIdx, eRec);
+    eRec.area = randEmitter.properties.z;
+    eRec.wo = normalize(eRec.p - eRec.pRef);
+}
+
+void sampleTriangleSurface(int randTriangleIdx, inout EmitterRecord eRec) {
+    vec3 triSample = squareToUniformTriangle(randomVec2f());
+    eRec.p = triSample.x * triangleData.triangles[randTriangleIdx].cornerA
+           + triSample.y * triangleData.triangles[randTriangleIdx].cornerB
+           + triSample.z * triangleData.triangles[randTriangleIdx].cornerC;
+
+    // TODO: this might be wobbly, but seems to works ok (hmm...)
+    eRec.n = triSample.x * triangleData.triangles[randTriangleIdx].normalA
+           + triSample.y * triangleData.triangles[randTriangleIdx].normalB
+           + triSample.z * triangleData.triangles[randTriangleIdx].normalC;
+    eRec.n = normalize(eRec.n);
+
+    // safer approach
+    // get the edge vectors a-b, a-c, and the normal
+    // vec3 edgeAB = triangle.cornerB - triangle.cornerA;
+    // vec3 edgeAC = triangle.cornerC - triangle.cornerA;
+    // vec3 n = normalize(cross(edgeAB, edgeAC));
+}
+
+float computeLightPdf(EmitterRecord eRec) {
+    float cosTheta = abs(dot(eRec.n, -eRec.wo));
+    if (abs(cosTheta) < 1e-4f) {
+        return 0.0;
+    }
+
+    float lightPdf = eRec.area * distance(eRec.p, eRec.pRef) / cosTheta;
+    return lightPdf;
 }

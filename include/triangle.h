@@ -15,4 +15,5 @@ struct Triangle {
     alignas(16) glm::vec3 normalC;
 
     BoundingBox getBoundingBox() const;
+    float getArea() const;
 };

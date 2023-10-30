@@ -36,6 +36,7 @@ namespace vkMesh {
         void readFaceData(const std::vector<std::string> &words);
         void readCorner(const std::string &vertexDescription,
                         glm::vec3 &cornerX, glm::vec3& normalX);
+        float getArea();
 
         private:
             /// counts initialized meshes
