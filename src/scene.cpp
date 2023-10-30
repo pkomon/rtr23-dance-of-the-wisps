@@ -192,7 +192,7 @@ void Scene::initCornellBoxSceneData() {
 
     startTime = std::chrono::high_resolution_clock::now();
     sceneData.time = 0.0f;
-    sceneData.spp = 32;
+    sceneData.spp = 4;
     sceneData.maxRayBounces = 3;
 
     auto viewportHorizontal = viewportWidth * u;
@@ -237,7 +237,7 @@ void Scene::initCornellBoxMeshData() {
     std::string lightPanelPath = cornellBoxDirPath + "\\light.obj";
     // std::string bunnyPath = cornellBoxDirPath + "\\bunny.obj";
     std::string bunnyPath = cornellBoxDirPath + "\\bunny_low_poly.obj";
-    // std::string dragonPath = cornellBoxDirPath + "\\dragon_low_poly.obj";
+    std::string dragonPath = cornellBoxDirPath + "\\dragon_low_poly.obj";
 
     std::vector<vkMesh::ObjMesh> meshes = {};
 
@@ -298,15 +298,23 @@ void Scene::initCornellBoxMeshData() {
     bunny2.bBox = BoundingBox::Transform(bunny2.model, origBunnyBBox);
     meshes.push_back(bunny2);
 
-    // vkMesh::ObjMesh dragon(MaterialType::DIFFUSE, albedo, genericProperty);
-    // dragon.load(dragonPath, modelMat);
-    // updateTriangleIndices(dragon.triangleIndices, true);
-    // meshes.push_back(dragon);
+    modelMat = glm::mat4(1.0f);
+    vkMesh::ObjMesh dragon(MaterialType::DIFFUSE, albedo, genericProperty, modelMat);
+    dragon.load(dragonPath);
+    updateTriangleIndices(dragon.triangleIndices, true);
+    meshes.push_back(dragon);
 
     modelMat = glm::mat4(1.0f);
-    vkMesh::ObjMesh lightPanelMesh(MaterialType::EMITTER, glm::vec3(10.0f),
+    vkMesh::ObjMesh lightPanelMesh(MaterialType::EMITTER, glm::vec3(40.0f),
                                    genericProperty, modelMat);
     lightPanelMesh.load(lightPanelPath);
+    EmitterData emitter;
+    int firstTriangleIdx = triangleIndices.size();
+    int endTriangleIdx =
+        firstTriangleIdx + lightPanelMesh.triangleIndices.size() - 1;
+    emitter.properties = glm::vec4(firstTriangleIdx, endTriangleIdx,
+                                   lightPanelMesh.getArea(), 0);
+    emitterData.push_back(emitter);
     updateTriangleIndices(lightPanelMesh.triangleIndices, true);
     meshes.push_back(lightPanelMesh);
 
@@ -339,7 +347,7 @@ void Scene::initCornellBoxMeshData() {
         meshIdTotopLevelLeafNode[bunny.id].mainProperties.x;
 
     // build top level BVH
-    BVH bvh(1, PartitionStrategy::SurfaceAreaHeuristic);
+    BVH bvh(4, PartitionStrategy::SurfaceAreaHeuristic);
     bvh.build(meshes);
     objMeshIndices.swap(bvh.primitiveIndices);
     topLevelBVH.swap(bvh.linearBVHNodes);

@@ -10,7 +10,7 @@ vkMesh::ObjMesh::ObjMesh(const MaterialType &materialType,
                          const glm::mat4 model)
     : materialType(materialType), albedo(albedo),
       genericProperty(genericProperty), model(model), id(meshCount) {
-    // count every initialized mesh    
+    // count every initialized mesh
     meshCount++;
 }
 
@@ -40,7 +40,7 @@ void vkMesh::ObjMesh::load(const std::string &fileName) {
     file.close();
 
     // build bottom level BVH
-    BVH bvh(16, PartitionStrategy::SurfaceAreaHeuristic);
+    BVH bvh(2, PartitionStrategy::SurfaceAreaHeuristic);
     bvh.build(triangles);
     triangleIndices.swap(bvh.primitiveIndices);
     linearBVHNodes.swap(bvh.linearBVHNodes);
@@ -122,4 +122,12 @@ void vkMesh::ObjMesh::readCorner(const std::string &vertex_description,
     // vertices.push_back(normal[0]);
     // vertices.push_back(normal[1]);
     // vertices.push_back(normal[2]);
+}
+
+float vkMesh::ObjMesh::getArea() {
+    float result = 0.0;
+    for (const Triangle &triangle : triangles) {
+        result += triangle.getArea();
+    }
+    return result;
 }

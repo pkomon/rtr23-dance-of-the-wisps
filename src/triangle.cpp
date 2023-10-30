@@ -7,3 +7,7 @@ BoundingBox Triangle::getBoundingBox() const {
     result = BoundingBox::Merge(result, cornerC);
     return result;
 }
+
+float Triangle::getArea() const {
+    return 0.5 * glm::length(glm::cross(cornerB - cornerA, cornerC - cornerA));
+}
