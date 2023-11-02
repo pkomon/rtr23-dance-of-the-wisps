@@ -42,7 +42,7 @@ public:
     SceneData sceneData;
 
     int width, height;
-    std::chrono::steady_clock::time_point startTime;
+    std::chrono::high_resolution_clock::time_point startTime;
 
     void initSimpleObjMeshScene();
     void initCornellBoxScene();

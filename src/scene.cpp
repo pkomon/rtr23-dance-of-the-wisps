@@ -12,7 +12,7 @@ void Scene::initSimpleObjMeshScene() {
     auto duration =
         std::chrono::duration_cast<std::chrono::seconds>(endTime - startTime);
     std::cout << "Scene (including bottom and top level BVH) built in "
-              << duration << "." << std::endl;
+              << duration.count() << "s." << std::endl;
 }
 
 void Scene::initCornellBoxScene() {
@@ -23,7 +23,7 @@ void Scene::initCornellBoxScene() {
     auto duration =
         std::chrono::duration_cast<std::chrono::seconds>(endTime - startTime);
     std::cout << "Scene (including bottom and top level BVH) built in "
-              << duration << "." << std::endl;
+              << duration.count() << "s." << std::endl;
 }
 
 void Scene::initSimpleObjMeshSceneData() {
