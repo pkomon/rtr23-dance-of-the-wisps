@@ -2,6 +2,7 @@
 
 #include "config.h"
 #include "triangle.h"
+#include "input_handler.h"
 
 struct SceneData {
     glm::vec3 camPixel00Location;
@@ -15,6 +16,31 @@ struct SceneData {
     glm::vec3 camDefocusDiskVertical;
     int maxRayBounces;
     glm::vec3 camDefocusDiskHorizontal;
+};
+
+// TODO move to own header file
+class Camera {
+public:
+    Camera() = default;
+    Camera(SceneData& sceneData);
+
+    // need to call update() after changing any of these values
+    glm::vec3 position;
+    glm::vec3 lookAt;
+    glm::vec3 viewUp = glm::vec3(0.0f, 1.0f, 0.0f);
+    float verticalFov = 35.0f; // in degrees
+    float defocusAngle = 0.0f;
+    int width;
+    int height;
+
+    //updates base vectors and SceneData according to fields
+    void update();
+
+    void translateLocal(const glm::vec3 &translation);
+
+private:
+    glm::vec3 w, u, v;
+    SceneData* sceneData = nullptr;
 };
 
 struct EmitterData {
@@ -47,7 +73,11 @@ public:
     void initSimpleObjMeshScene();
     void initCornellBoxScene();
 
+    Camera& getCamera();
+
 private:
+    Camera camera = Camera(sceneData);
+
     void initSimpleObjMeshSceneData();
     void initSimpleObjMeshData();
     void initCornellBoxSceneData();

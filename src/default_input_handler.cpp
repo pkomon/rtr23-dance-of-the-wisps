@@ -1,0 +1,63 @@
+#include "default_input_handler.h"
+#include "config.h"
+
+DefaultInputHandler::DefaultInputHandler(Scene *scene): scene(scene) {}
+
+void DefaultInputHandler::keyCallback(int key, int scancode, int action, int mods) {
+    if (key == GLFW_KEY_LEFT_SHIFT) {
+        isOrbit = action == GLFW_RELEASE;
+    }
+}
+
+//TODO maybe move to utility header?
+static glm::vec3 toSpherical(glm::vec3 center, glm::vec3 point) {
+    auto diff = point - center;
+    float radius = glm::length(diff);
+    float theta = std::atan2(diff.z, diff.x);
+    float phi = std::acos(diff.y / radius);
+    return {radius, phi, theta};
+}
+
+// TODO maybe move to utility header?
+static glm::vec3 toCartesian(glm::vec3 center, float radius, float phi, float theta) {
+    return center + glm::vec3(
+        radius * std::sin(phi) * std::cos(theta),
+        radius * std::cos(phi),
+        radius * std::sin(phi) * std::sin(theta)
+    );
+}
+
+void DefaultInputHandler::cursorPosCallback(double xPos, double yPos) {
+    if (isMousePressed) {
+        const auto xDiff = static_cast<float>(xPosLast - xPos);
+        const auto yDiff = static_cast<float>(yPosLast - yPos);
+
+        auto& camera = scene->getCamera();
+
+        if (isOrbit) {
+            // transform to spherical, apply rotation, transform back to cartesian
+            // there are probably faster ways of doing this, but good enough for now
+            auto spherical = toSpherical(camera.lookAt, camera.position);
+            //std::cout << "r=" << spherical.x << ", phi=" << spherical.y << ", theta=" << spherical.z << std::endl;
+            spherical.y += yDiff * ORBIT_SENSITIVITY;
+            spherical.z -= xDiff * ORBIT_SENSITIVITY;
+            auto cartesian = toCartesian(camera.lookAt, spherical.x, spherical.y, spherical.z);
+            //std::cout << "x=" << spherical.x << ", y=" << spherical.y << ", z=" << spherical.z << std::endl;
+            camera.position = cartesian;
+        } else {
+            auto move = DRAG_SENSITIVITY * glm::vec3(xDiff, -yDiff, 0);
+            camera.translateLocal(move);
+        }
+
+        camera.update();
+    }
+    xPosLast = xPos;
+    yPosLast = yPos;
+}
+
+void DefaultInputHandler::mouseButtonCallback(int button, int action, int mods) {
+    InputHandler::mouseButtonCallback(button, action, mods);
+    if (button == GLFW_MOUSE_BUTTON_LEFT) {
+        isMousePressed = action == GLFW_PRESS;
+    }
+}

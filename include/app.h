@@ -3,11 +3,13 @@
 #include "config.h"
 #include "engine.h"
 #include "scene.h"
+#include "input_handler.h"
 
 class App {
 private:
     Engine *graphicsEngine;
     GLFWwindow *window;
+    GlfwInputAdapter inputAdapter;
 
     double lastTime, currentTime;
     int numFrames;
@@ -18,7 +20,7 @@ private:
     void initTimer();
 
 public:
-    App(Scene* scene);
+    App(Scene* scene, InputHandler* handler);
     ~App();
     void run();
 };

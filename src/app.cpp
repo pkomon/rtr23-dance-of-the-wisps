@@ -1,9 +1,11 @@
 #include "app.h"
 
-App::App(Scene *scene) {
+App::App(Scene *scene, InputHandler *handler) {
     buildGlfwWindow(scene->width, scene->height);
     initTimer();
     graphicsEngine = new Engine(window, scene);
+    inputAdapter = GlfwInputAdapter(*window, *handler);
+    inputAdapter.setup();
 }
 
 void App::buildGlfwWindow(int width, int height) {
