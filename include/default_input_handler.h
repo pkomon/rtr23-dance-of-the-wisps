@@ -16,10 +16,12 @@ public:
     void keyCallback(int key, int scancode, int action, int mods) override;
     void cursorPosCallback(double xPos, double yPos) override;
     void mouseButtonCallback(int button, int action, int mods) override;
+    void scrollCallback(double xOffset, double yOffset) override;
 
 private:
     const float ORBIT_SENSITIVITY = 0.01f;
     const float DRAG_SENSITIVITY = 0.05f;
+    const float SCROLL_SENSITIVITY = 2.0f;
 
     Scene* scene;
     bool isMousePressed = false;

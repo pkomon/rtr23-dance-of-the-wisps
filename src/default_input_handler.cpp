@@ -77,3 +77,14 @@ void DefaultInputHandler::mouseButtonCallback(int button, int action, int mods) 
         isMousePressed = action == GLFW_PRESS;
     }
 }
+
+// adjust orbit radius by scrolling
+void DefaultInputHandler::scrollCallback(double xOffset, double yOffset) {
+    float sign = (yOffset > 0) ? 1.0f : -1.0f;
+    auto& camera = scene->getCamera();
+    auto spherical = toSpherical(camera.lookAt, camera.position);
+    spherical.x += SCROLL_SENSITIVITY * sign;
+    auto cartesian = toCartesian(camera.lookAt, spherical.x, spherical.y, spherical.z);
+    camera.position = cartesian;
+    camera.update();
+}
