@@ -2,21 +2,11 @@
 #include "input_handler.h"
 
 // empty implementations for convenience
-void InputHandler::keyCallback(int key, int scancode, int action, int mods) {
-    std::cout << "keyCallback" << std::endl; //TODO log event properties
-}
-void InputHandler::cursorPosCallback(double xPos, double yPos) {
-    std::cout << "cursorPosCallback" << std::endl; //TODO log event properties
-}
-void InputHandler::cursorEnterCallback(int entered) {
-    std::cout << "cursorEnterCallback" << std::endl; //TODO log event properties
-}
-void InputHandler::mouseButtonCallback(int button, int action, int mods) {
-    std::cout << "mouseButtonCallback" << std::endl; //TODO log event properties
-}
-void InputHandler::scrollCallback(double xOffset, double yOffset) {
-    std::cout << "scrollCallback" << std::endl; //TODO log event properties
-}
+void InputHandler::keyCallback(int key, int scancode, int action, int mods) {}
+void InputHandler::cursorPosCallback(double xPos, double yPos) {}
+void InputHandler::cursorEnterCallback(int entered) {}
+void InputHandler::mouseButtonCallback(int button, int action, int mods) {}
+void InputHandler::scrollCallback(double xOffset, double yOffset) {}
 
 void GlfwInputAdapter::glfwKeyCallback(GLFWwindow *window, int key, int scancode, int action, int mods) {
     auto inputHandler = static_cast<InputHandler*>(glfwGetWindowUserPointer(window));

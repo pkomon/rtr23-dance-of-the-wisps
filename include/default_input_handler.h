@@ -1,5 +1,14 @@
 #include "input_handler.h"
 
+class LogInputHandler : public InputHandler {
+    void keyCallback(int key, int scancode, int action, int mods) override;
+    void cursorPosCallback(double xPos, double yPos) override;
+    void cursorEnterCallback(int entered) override;
+    void mouseButtonCallback(int button, int action, int mods) override;
+    void scrollCallback(double xOffset, double yOffset) override;
+};
+
+// TODO find better name
 class DefaultInputHandler : public InputHandler {
 public:
     DefaultInputHandler(Scene* scene);

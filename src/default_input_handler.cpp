@@ -1,6 +1,22 @@
 #include "default_input_handler.h"
 #include "config.h"
 
+void LogInputHandler::keyCallback(int key, int scancode, int action, int mods) {
+    std::cout << "cursorKeyCallback" << std::endl; //TODO log event properties
+}
+void LogInputHandler::cursorPosCallback(double xPos, double yPos) {
+    std::cout << "cursorPosCallback" << std::endl; //TODO log event properties
+}
+void LogInputHandler::cursorEnterCallback(int entered) {
+    std::cout << "cursorEnterCallback" << std::endl; //TODO log event properties
+}
+void LogInputHandler::mouseButtonCallback(int button, int action, int mods) {
+    std::cout << "mouseButtonCallback" << std::endl; //TODO log event properties
+}
+void LogInputHandler::scrollCallback(double xOffset, double yOffset) {
+    std::cout << "scrollCallback" << std::endl; //TODO log event properties
+}
+
 DefaultInputHandler::DefaultInputHandler(Scene *scene): scene(scene) {}
 
 void DefaultInputHandler::keyCallback(int key, int scancode, int action, int mods) {
