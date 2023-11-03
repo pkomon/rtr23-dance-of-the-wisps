@@ -25,7 +25,7 @@ private:
 
     Scene* scene;
     bool isMousePressed = false;
-    bool isOrbit = true;
+    bool isShiftPressed = true;
     double xPosLast;
     double yPosLast;
 };

@@ -21,7 +21,7 @@ DefaultInputHandler::DefaultInputHandler(Scene *scene): scene(scene) {}
 
 void DefaultInputHandler::keyCallback(int key, int scancode, int action, int mods) {
     if (key == GLFW_KEY_LEFT_SHIFT) {
-        isOrbit = action == GLFW_RELEASE;
+        isShiftPressed = action == GLFW_RELEASE;
     }
 }
 
@@ -50,7 +50,7 @@ void DefaultInputHandler::cursorPosCallback(double xPos, double yPos) {
 
         auto& camera = scene->getCamera();
 
-        if (isOrbit) {
+        if (isShiftPressed) {
             // transform to spherical, apply rotation, transform back to cartesian
             // there are probably faster ways of doing this, but good enough for now
             auto spherical = toSpherical(camera.lookAt, camera.position);
@@ -82,9 +82,16 @@ void DefaultInputHandler::mouseButtonCallback(int button, int action, int mods) 
 void DefaultInputHandler::scrollCallback(double xOffset, double yOffset) {
     float sign = (yOffset > 0) ? 1.0f : -1.0f;
     auto& camera = scene->getCamera();
-    auto spherical = toSpherical(camera.lookAt, camera.position);
-    spherical.x += SCROLL_SENSITIVITY * sign;
-    auto cartesian = toCartesian(camera.lookAt, spherical.x, spherical.y, spherical.z);
-    camera.position = cartesian;
-    camera.update();
+    if (isShiftPressed) {
+        auto spherical = toSpherical(camera.lookAt, camera.position);
+        spherical.x = std::max(1.0f, spherical.x + SCROLL_SENSITIVITY * sign);
+        std::cout << "radius: " << spherical.x << std::endl;
+        auto cartesian = toCartesian(camera.lookAt, spherical.x, spherical.y, spherical.z);
+        camera.position = cartesian;
+        camera.update();
+    } else {
+        camera.focusDistance = std::max(1.0f, camera.focusDistance + SCROLL_SENSITIVITY * sign);
+        std::cout << "focus distance: " << camera.focusDistance << std::endl;
+        camera.update();
+    }
 }
