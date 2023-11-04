@@ -644,7 +644,7 @@ Ray makeRay(uvec2 screenPos) {
                    + (p.x * sceneData.camDefocusDiskHorizontal)
                    + (p.y * sceneData.camDefocusDiskVertical);
     }
-    ray.direction = pixelSample - ray.origin;
+    ray.direction = normalize(pixelSample - ray.origin);
     return ray;
 }
 
@@ -1097,11 +1097,12 @@ void sampleTriangleSurface(int randTriangleIdx, inout EmitterRecord eRec) {
 }
 
 float computeLightPdf(EmitterRecord eRec) {
-    float cosTheta = abs(dot(eRec.n, -eRec.wo));
+    float cosTheta = dot(eRec.n, -eRec.wo);
     if (abs(cosTheta) < 1e-4f) {
         return 0.0;
     }
 
-    float lightPdf = eRec.area * distance(eRec.p, eRec.pRef) / cosTheta;
-    return lightPdf;
+    float denominator = cosTheta / dot(eRec.p - eRec.pRef, eRec.p - eRec.pRef)
+                      * eRec.area;
+    return 1.0 / denominator;
 }
