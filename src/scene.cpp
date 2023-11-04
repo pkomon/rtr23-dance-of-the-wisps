@@ -2,6 +2,57 @@
 #include "bvh.h"
 #include "obj_mesh.h"
 
+Camera::Camera(SceneData& sceneData): sceneData(&sceneData) {}
+
+void Camera::update() {
+    // TODO keep track of changes since last update and only do necessary calculations
+
+    float theta = glm::radians(verticalFov);
+    float h = tanf(theta / 2.0f);
+
+    // Distance from camera lookfrom point to plane of perfect focus
+    float focusDistance = glm::length(position - lookAt);
+    float viewportHeight = 2.0f * h * focusDistance;
+    float viewportWidth = viewportHeight * (static_cast<float>(width) / static_cast<float>(height));
+
+    w = glm::normalize(position - lookAt);
+    u = glm::normalize(glm::cross(viewUp, w));
+    v = glm::cross(w, u);
+
+    auto viewportHorizontal = viewportWidth * u;
+    auto viewportVertical = viewportHeight * -v;
+
+    auto pixelDeltaU = viewportHorizontal / static_cast<float>(width);
+    auto pixelDeltaV = viewportVertical / static_cast<float>(height);
+
+    auto viewportUpperLeft = position - (focusDistance * w) -
+                             (viewportHorizontal / 2.0f) -
+                             (viewportVertical / 2.0f);
+    auto camPixel00Location =
+            viewportUpperLeft +
+            0.5f * (pixelDeltaU + pixelDeltaV);
+
+    auto defocusRadius = focusDistance * tanf(glm::radians(defocusAngle / 2.0f));
+    auto camDefocusDiskHorizontal = u * defocusRadius;
+    auto camDefocusDiskVertical = v * defocusRadius;
+
+    // update cpu-side of shader data (which will be used to update GPU-side on next frame)
+    sceneData->camPosition = position;
+    sceneData->pixelDeltaU = pixelDeltaU;
+    sceneData->pixelDeltaV = pixelDeltaV;
+    sceneData->camPixel00Location = camPixel00Location;
+    sceneData->defocusAngle = defocusAngle;
+    sceneData->camDefocusDiskHorizontal = camDefocusDiskHorizontal;
+    sceneData->camDefocusDiskVertical = camDefocusDiskVertical;
+}
+
+void Camera::translateLocal(const glm::vec3 &translation) {
+    auto globalTranslation = translation.x * u + translation.y * v + translation.z * w;
+    this->position += globalTranslation;
+    this->lookAt += globalTranslation;
+
+}
+
 Scene::Scene(int width, int height) : width(width), height(height) {}
 
 void Scene::initSimpleObjMeshScene() {
@@ -12,7 +63,7 @@ void Scene::initSimpleObjMeshScene() {
     auto duration =
         std::chrono::duration_cast<std::chrono::seconds>(endTime - startTime);
     std::cout << "Scene (including bottom and top level BVH) built in "
-              << duration << "." << std::endl;
+              << duration.count() << "s." << std::endl;
 }
 
 void Scene::initCornellBoxScene() {
@@ -23,8 +74,10 @@ void Scene::initCornellBoxScene() {
     auto duration =
         std::chrono::duration_cast<std::chrono::seconds>(endTime - startTime);
     std::cout << "Scene (including bottom and top level BVH) built in "
-              << duration << "." << std::endl;
+              << duration.count() << "s." << std::endl;
 }
+
+Camera& Scene::getCamera() { return camera; }
 
 void Scene::initSimpleObjMeshSceneData() {
     sceneData = {};
@@ -172,48 +225,19 @@ void Scene::initSimpleObjMeshData() {
 
 void Scene::initCornellBoxSceneData() {
     sceneData = {};
-    sceneData.camPosition = glm::vec3(-0.42621f, 0.217299f, 95.7483f);
-    auto lookAt = glm::vec3(0.0f, 0.0f, -1.0f);
-    auto viewUp = glm::vec3(0.0f, 1.0f, 0.0f);
-
-    float vFov = 35.0f;
-    float theta = glm::radians(vFov);
-    float h = tanf(theta / 2.0f);
-
-    // Distance from camera lookfrom point to plane of perfect focus
-    float focusDistance = glm::length(sceneData.camPosition - lookAt);
-    float viewportHeight = 2.0f * h * focusDistance;
-    float viewportWidth =
-        viewportHeight * (static_cast<double>(width) / height);
-
-    auto w = glm::normalize(sceneData.camPosition - lookAt);
-    auto u = glm::normalize(glm::cross(viewUp, w));
-    auto v = glm::cross(w, u);
-
     startTime = std::chrono::high_resolution_clock::now();
     sceneData.time = 0.0f;
     sceneData.spp = 4;
     sceneData.maxRayBounces = 3;
-
-    auto viewportHorizontal = viewportWidth * u;
-    auto viewportVertical = viewportHeight * -v;
-    sceneData.pixelDeltaU = viewportHorizontal / static_cast<float>(width);
-    sceneData.pixelDeltaV = viewportVertical / static_cast<float>(height);
-
-    auto viewportUpperLeft = sceneData.camPosition - (focusDistance * w) -
-                             (viewportHorizontal / 2.0f) -
-                             (viewportVertical / 2.0f);
-    sceneData.camPixel00Location =
-        viewportUpperLeft +
-        0.5f * (sceneData.pixelDeltaU + sceneData.pixelDeltaV);
-
-    sceneData.defocusAngle = 0.0f;
-    auto defocusRadius =
-        focusDistance * tanf(glm::radians(sceneData.defocusAngle / 2.0f));
-    sceneData.camDefocusDiskHorizontal = u * defocusRadius;
-    sceneData.camDefocusDiskVertical = v * defocusRadius;
-
     sceneData.triangleCount = triangles.size();
+
+    camera.width = width;
+    camera.height = height;
+    camera.position = {0.0f, 0.0f, 100.0f};
+    camera.lookAt = {0.0f, 0.0f, -1.0f};
+    camera.verticalFov = 35.0f;
+    camera.defocusAngle = 0.0f;
+    camera.update();
 }
 
 void Scene::initCornellBoxMeshData() {

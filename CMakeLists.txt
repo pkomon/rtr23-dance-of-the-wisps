@@ -97,6 +97,8 @@ add_executable(
 	src/bounding_box.cpp
 	src/triangle.cpp
 	src/bvh.cpp
+	src/input_handler.cpp
+	src/default_input_handler.cpp
 )
 
 include_directories(ext/stb)
