@@ -10,8 +10,6 @@ void Camera::update() {
     float theta = glm::radians(verticalFov);
     float h = tanf(theta / 2.0f);
 
-    // Distance from camera lookfrom point to plane of perfect focus
-    float focusDistance = glm::length(position - lookAt);
     float viewportHeight = 2.0f * h * focusDistance;
     float viewportWidth = viewportHeight * (static_cast<float>(width) / static_cast<float>(height));
 
