@@ -99,9 +99,11 @@ add_executable(
 	src/bvh.cpp
 	src/input_handler.cpp
 	src/default_input_handler.cpp
+	src/scene_loader.cpp
 )
 
 include_directories(ext/stb)
+include_directories(ext/tinygltf)
 
 target_include_directories(${PROJECT_NAME} PUBLIC include)
 target_include_directories(${PROJECT_NAME} PUBLIC src/shaders)
