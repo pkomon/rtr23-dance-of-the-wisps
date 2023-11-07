@@ -21,7 +21,9 @@ DefaultInputHandler::DefaultInputHandler(Scene *scene): scene(scene) {}
 
 void DefaultInputHandler::keyCallback(int key, int scancode, int action, int mods) {
     if (key == GLFW_KEY_LEFT_SHIFT) {
-        isShiftPressed = action == GLFW_RELEASE;
+        isShiftPressed = action != GLFW_RELEASE;
+    } else if (key == GLFW_KEY_LEFT_CONTROL) {
+        isCtrlPressed = action != GLFW_RELEASE;
     }
 }
 
@@ -44,13 +46,16 @@ static glm::vec3 toCartesian(glm::vec3 center, float radius, float phi, float th
 }
 
 void DefaultInputHandler::cursorPosCallback(double xPos, double yPos) {
-    if (isMousePressed) {
+    if (isLeftMousePressed) {
         const auto xDiff = static_cast<float>(xPosLast - xPos);
         const auto yDiff = static_cast<float>(yPosLast - yPos);
 
         auto& camera = scene->getCamera();
 
         if (isShiftPressed) {
+            auto move = DRAG_SENSITIVITY * glm::vec3(xDiff, -yDiff, 0);
+            camera.translateLocal(move);
+        } else {
             // transform to spherical, apply rotation, transform back to cartesian
             // there are probably faster ways of doing this, but good enough for now
             auto spherical = toSpherical(camera.lookAt, camera.position);
@@ -60,9 +65,6 @@ void DefaultInputHandler::cursorPosCallback(double xPos, double yPos) {
             auto cartesian = toCartesian(camera.lookAt, spherical.x, spherical.y, spherical.z);
             //std::cout << "x=" << spherical.x << ", y=" << spherical.y << ", z=" << spherical.z << std::endl;
             camera.position = cartesian;
-        } else {
-            auto move = DRAG_SENSITIVITY * glm::vec3(xDiff, -yDiff, 0);
-            camera.translateLocal(move);
         }
 
         camera.update();
@@ -72,26 +74,30 @@ void DefaultInputHandler::cursorPosCallback(double xPos, double yPos) {
 }
 
 void DefaultInputHandler::mouseButtonCallback(int button, int action, int mods) {
-    InputHandler::mouseButtonCallback(button, action, mods);
     if (button == GLFW_MOUSE_BUTTON_LEFT) {
-        isMousePressed = action == GLFW_PRESS;
+        isLeftMousePressed = action == GLFW_PRESS;
     }
 }
 
 // adjust orbit radius by scrolling
+// adjust focus distance by scrolling + left shift
+// adjust defocus angle by scrolling + left ctrl
 void DefaultInputHandler::scrollCallback(double xOffset, double yOffset) {
     float sign = (yOffset > 0) ? 1.0f : -1.0f;
     auto& camera = scene->getCamera();
     if (isShiftPressed) {
+        camera.focusDistance = std::max(1.0f, camera.focusDistance + SCROLL_SENSITIVITY * sign);
+        std::cout << "focus distance: " << camera.focusDistance << std::endl;
+    } else if (isCtrlPressed) {
+        camera.defocusAngle = std::max(0.0f, camera.defocusAngle + DEFOCUS_ANGLE_SENSITIVITY * sign);
+        std::cout << "defocus angle: " << camera.defocusAngle << std::endl;
+    } else {
         auto spherical = toSpherical(camera.lookAt, camera.position);
         spherical.x = std::max(1.0f, spherical.x + SCROLL_SENSITIVITY * sign);
         std::cout << "radius: " << spherical.x << std::endl;
         auto cartesian = toCartesian(camera.lookAt, spherical.x, spherical.y, spherical.z);
         camera.position = cartesian;
-        camera.update();
-    } else {
-        camera.focusDistance = std::max(1.0f, camera.focusDistance + SCROLL_SENSITIVITY * sign);
-        std::cout << "focus distance: " << camera.focusDistance << std::endl;
-        camera.update();
     }
+    camera.update();
+
 }

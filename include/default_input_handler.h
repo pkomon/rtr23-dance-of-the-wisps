@@ -22,10 +22,12 @@ private:
     const float ORBIT_SENSITIVITY = 0.01f;
     const float DRAG_SENSITIVITY = 0.05f;
     const float SCROLL_SENSITIVITY = 2.0f;
+    const float DEFOCUS_ANGLE_SENSITIVITY = 2.0f;
 
     Scene* scene;
-    bool isMousePressed = false;
-    bool isShiftPressed = true;
+    bool isLeftMousePressed = false;
+    bool isShiftPressed = false;
+    bool isCtrlPressed = false;
     double xPosLast;
     double yPosLast;
 };
