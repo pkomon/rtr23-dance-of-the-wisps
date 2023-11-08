@@ -131,3 +131,7 @@ float vkMesh::ObjMesh::getArea() {
     }
     return result;
 }
+
+const BoundingBox &vkMesh::ObjMesh::getBoundingBox() const {
+    return bBox;
+}

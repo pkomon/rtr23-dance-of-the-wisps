@@ -28,27 +28,6 @@ BVH::BVH(const int maxPrimitivesInLeafNode, PartitionStrategy partitionStrategy)
     : maxPrimitivesInLeafNode(std::min(255, maxPrimitivesInLeafNode)),
       partitionStrategy(partitionStrategy) {}
 
-void BVH::build(const std::vector<vkMesh::ObjMesh> &meshes) {
-    // initialize bvhPrimitives for meshes
-    auto meshCount = meshes.size();
-    std::vector<BVHPrimitive> bvhPrimitives(meshCount);
-    for (size_t i = 0; i < meshCount; i++) {
-        bvhPrimitives[i] = BVHPrimitive(i, meshes[i].bBox);
-    }
-
-    build(bvhPrimitives);
-}
-
-void BVH::build(const std::vector<Triangle> &triangles) {
-    // initialize bvhTriangles for triangles
-    auto triangleCount = triangles.size();
-    std::vector<BVHPrimitive> bvhPrimitives(triangleCount);
-    for (size_t i = 0; i < triangleCount; i++) {
-        bvhPrimitives[i] = BVHPrimitive(i, triangles[i].getBoundingBox());
-    }
-
-    build(bvhPrimitives);
-}
 
 void BVH::build(std::vector<BVHPrimitive>& bvhPrimitives) {
     const int primitiveCount = bvhPrimitives.size();

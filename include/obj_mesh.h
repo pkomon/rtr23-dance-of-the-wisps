@@ -19,7 +19,7 @@ namespace vkMesh {
         std::vector<LinearBVHNode> linearBVHNodes; // bottom level
 
         std::unordered_map<std::string, uint32_t> history;
-        std::unordered_map<std::string, glm::vec3> colors;
+        std::unordered_map<std::string, glm::vec3> colors; //TODO remove, unused?
         glm::vec3 albedo;
         MaterialType materialType;
         glm::vec4 genericProperty;
@@ -37,6 +37,8 @@ namespace vkMesh {
         void readCorner(const std::string &vertexDescription,
                         glm::vec3 &cornerX, glm::vec3& normalX);
         float getArea();
+
+        const BoundingBox& getBoundingBox() const;
 
         private:
             /// counts initialized meshes

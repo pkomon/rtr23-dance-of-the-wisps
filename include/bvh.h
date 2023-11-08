@@ -2,8 +2,6 @@
 
 #include "bounding_box.h"
 #include "config.h"
-#include "triangle.h"
-#include "obj_mesh.h"
 #include <memory>
 
 enum class PartitionStrategy { SurfaceAreaHeuristic, EqualCounts };
@@ -33,6 +31,16 @@ struct SAHSplitBucket {
     BoundingBox bBox;
 };
 
+/**
+ * a type satisfies BoundingBoxable if it has a method getBoundingBox() that returns a BoundingBox object
+ * tbh I just wanted to try out C++20 concepts
+ */
+template <typename T>
+concept BoundingBoxable = requires(T obj) {
+    { obj.getBoundingBox() } -> std::convertible_to<BoundingBox>;
+};
+
+
 class BVH {
 public:
     /**
@@ -48,15 +56,20 @@ public:
     BVH(const int maxPrimitivesInLeafNode, PartitionStrategy partitionStrategy);
 
     /**
-     * @brief Builds BVH using ObjMeshes as primitive. It can be thought as
-     * building the top level BVH.
+     * @brief Builds BVH using any type as primitive, from which a bounding box can be obtained.
+     * Using type Triangle, can be thought of as building the bottom-level BVH.
+     * Using type ObjMesh, can be thought of as building the top-level BVH.
      */
-    void build(const std::vector<vkMesh::ObjMesh> &meshes);
-    /**
-     * @brief Builds BVH using triangles as primitive. It can be thought as
-     * building the bottom level BVH.
-     */
-    void build(const std::vector<Triangle> &triangles);
+    template <BoundingBoxable T>
+    void build(const std::vector<T> &objects) {
+        // initialize bvhPrimitives for objects to insert
+        auto meshCount = objects.size();
+        std::vector<BVHPrimitive> bvhPrimitives(meshCount);
+        for (size_t i = 0; i < meshCount; i++) {
+            bvhPrimitives[i] = BVHPrimitive(i, objects[i].getBoundingBox());
+        }
+        build(bvhPrimitives);
+    }
 
     std::vector<uint32_t> primitiveIndices;
     std::vector<LinearBVHNode> linearBVHNodes;
