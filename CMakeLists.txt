@@ -100,6 +100,7 @@ add_executable(
 	src/input_handler.cpp
 	src/default_input_handler.cpp
 	src/scene_loader.cpp
+	src/mesh.cpp
 )
 
 include_directories(ext/stb)

@@ -3,15 +3,14 @@
 #include "config.h"
 #include "triangle.h"
 #include "bounding_box.h"
+#include "mesh.h"
 
 namespace vkMesh {
 
-    class ObjMesh {
+    class ObjMesh : public AbstractMesh {
     public:
-        ObjMesh(const MaterialType &materialType, const glm::vec3 &albedo,
-                const glm::vec4 &genericProperty, const glm::mat4 model);
-        
-        const size_t id;
+        ObjMesh() = default;
+        ObjMesh(const ObjMesh&) = default;
 
         std::vector<float> vertices;
         std::vector<uint32_t> triangleIndices;
@@ -20,9 +19,7 @@ namespace vkMesh {
 
         std::unordered_map<std::string, uint32_t> history;
         std::unordered_map<std::string, glm::vec3> colors; //TODO remove, unused?
-        glm::vec3 albedo;
-        MaterialType materialType;
-        glm::vec4 genericProperty;
+
         BoundingBox bBox;
 
         std::vector<glm::vec3> v, vn;
@@ -36,9 +33,10 @@ namespace vkMesh {
         void readFaceData(const std::vector<std::string> &words);
         void readCorner(const std::string &vertexDescription,
                         glm::vec3 &cornerX, glm::vec3& normalX);
-        float getArea();
 
-        const BoundingBox& getBoundingBox() const;
+        float getArea() const override;
+        BoundingBox getBoundingBox() const override;
+        std::vector<Triangle> getTriangleList() const override;
 
         private:
             /// counts initialized meshes

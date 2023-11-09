@@ -3,6 +3,8 @@
 #include "config.h"
 #include "triangle.h"
 #include "input_handler.h"
+#include "obj_mesh.h"
+#include "mesh.h"
 
 struct SceneData {
     glm::vec3 camPixel00Location;
@@ -55,6 +57,29 @@ struct EmitterData {
     glm::vec4 properties;
 };
 
+struct Material {
+    MaterialType type;
+    glm::vec3 albedo;
+    glm::vec4 genericProperty;
+};
+
+struct GraphicsObject {
+    size_t meshId;
+    size_t materialId;
+    glm::mat4 transform;
+
+    //TODO avoid using both, pointers and indices
+    AbstractMesh* mesh;
+    Material* material;
+
+    BoundingBox getBoundingBox() const;
+};
+
+struct MeshBvhPair {
+    Mesh mesh;
+    BVH bvh;
+};
+
 class Scene {
 public:
     Scene(int width, int height);
@@ -75,6 +100,15 @@ public:
     void initCornellBoxScene();
 
     Camera& getCamera();
+
+    std::vector<std::shared_ptr<AbstractMesh>> meshes;
+    std::vector<BVH> bottomLevelBVHs;
+    std::vector<Material> materials;
+    std::vector<GraphicsObject> objects;
+
+    void initScene();
+
+    size_t addMesh(const std::shared_ptr<AbstractMesh>& mesh);
 
 private:
     Camera camera = Camera(sceneData);

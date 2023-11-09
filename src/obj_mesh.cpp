@@ -2,18 +2,6 @@
 #include "bvh.h"
 #include <numeric>
 
-size_t vkMesh::ObjMesh::meshCount = 0;
-
-vkMesh::ObjMesh::ObjMesh(const MaterialType &materialType,
-                         const glm::vec3 &albedo,
-                         const glm::vec4 &genericProperty,
-                         const glm::mat4 model)
-    : materialType(materialType), albedo(albedo),
-      genericProperty(genericProperty), model(model), id(meshCount) {
-    // count every initialized mesh
-    meshCount++;
-}
-
 void vkMesh::ObjMesh::load(const std::string &fileName) {
     std::ifstream file;
     std::string line;
@@ -36,14 +24,7 @@ void vkMesh::ObjMesh::load(const std::string &fileName) {
             readFaceData(words);
         }
     }
-
     file.close();
-
-    // build bottom level BVH
-    BVH bvh(2, PartitionStrategy::SurfaceAreaHeuristic);
-    bvh.build(triangles);
-    triangleIndices.swap(bvh.primitiveIndices);
-    linearBVHNodes.swap(bvh.linearBVHNodes);
 }
 
 void vkMesh::ObjMesh::readVertexData(const std::vector<std::string> &words) {
@@ -124,7 +105,7 @@ void vkMesh::ObjMesh::readCorner(const std::string &vertex_description,
     // vertices.push_back(normal[2]);
 }
 
-float vkMesh::ObjMesh::getArea() {
+float vkMesh::ObjMesh::getArea() const {
     float result = 0.0;
     for (const Triangle &triangle : triangles) {
         result += triangle.getArea();
@@ -132,6 +113,10 @@ float vkMesh::ObjMesh::getArea() {
     return result;
 }
 
-const BoundingBox &vkMesh::ObjMesh::getBoundingBox() const {
+BoundingBox vkMesh::ObjMesh::getBoundingBox() const {
     return bBox;
+}
+
+std::vector<Triangle> vkMesh::ObjMesh::getTriangleList() const {
+    return triangles;
 }
