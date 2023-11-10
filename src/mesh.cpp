@@ -4,13 +4,13 @@
 #include "mesh.h"
 
 Mesh::Mesh(const std::vector<Vertex> &vertices, const std::vector<Normal> &normals, const std::vector<Uv> &uvs,
-           const std::vector<std::array<Index, 3>> &indices) :
+           const std::vector<Index> &indices) :
         vertices(vertices),
         normals(normals),
         uvs(uvs),
         indices(indices)
 {
-    calculateAabbAndArea();
+    calculateAll();
 }
 
 BoundingBox Mesh::getBoundingBox() const {
@@ -21,37 +21,40 @@ float Mesh::getArea() const {
     return area;
 }
 
-void Mesh::calculateAabbAndArea() {
-    calculateAabb();
+void Mesh::calculateAll() {
     calculateArea();
+    calculateAabb();
+    calculateTriangleList();
 }
 
 void Mesh::calculateArea() {
     float totalArea = 0;
-    for (const auto& face : indices) {
-        totalArea += calculateTriangleArea(vertices[face[0]], vertices[face[1]], vertices[face[2]]);
+    for (size_t i = 0; i < indices.size(); i += 3) {
+        totalArea += calculateTriangleArea(vertices[indices[i]], vertices[indices[i + 1]], vertices[indices[i + 2]]);
     }
     area = totalArea;
 }
 
 void Mesh::calculateAabb() {
-    BoundingBox b;
+    BoundingBox boundingBox;
     for (const auto &v: vertices) {
-        b.Merge(b, v);
+        boundingBox.Merge(boundingBox, v);
     }
-    this->aabb = b;
+    this->aabb = boundingBox;
 }
 
 float Mesh::calculateTriangleArea(const Vertex& v1, const Vertex& v2, const Vertex& v3) {
     return 0.5f * glm::length(glm::cross(v1 - v2, v1 - v3));
 }
 
-std::vector<Triangle> Mesh::getTriangleList() const {
-    std::vector<Triangle> triangles;
-    triangles.reserve(triangles.size());
-    for (const auto& face : indices) {
-        triangles.emplace_back(vertices[face[0]], vertices[face[1]], vertices[face[2]],
-                               normals[face[0]], normals[face[1]], normals[face[2]]);
+void Mesh::calculateTriangleList() {
+    triangleList.reserve(indices.size() / 3);
+    for (size_t i = 0; i < indices.size(); i += 3) {
+        triangleList.emplace_back(vertices[indices[i]], vertices[indices[i + 1]], vertices[indices[i + 2]],
+                               normals[indices[i]], normals[indices[i + 1]], normals[indices[i + 2]]);
     }
-    return triangles;
+}
+
+std::vector<Triangle> Mesh::getTriangleList() const {
+    return triangleList;
 }
