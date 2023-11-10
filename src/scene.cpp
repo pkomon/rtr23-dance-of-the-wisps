@@ -225,8 +225,8 @@ void Scene::initCornellBoxSceneData() {
     sceneData = {};
     startTime = std::chrono::high_resolution_clock::now();
     sceneData.time = 0.0f;
-    sceneData.spp = 4;
-    sceneData.maxRayBounces = 3;
+    sceneData.spp = 1;
+    sceneData.maxRayBounces = 2;
     sceneData.triangleCount = triangles.size();
 
     camera.width = width;
@@ -300,8 +300,6 @@ void Scene::initCornellBoxMeshData() {
     updateTriangleIndices(largeBox.triangleIndices, true);
     meshes.push_back(largeBox);
 
-    modelMat = glm::translate(modelMat, glm::vec3(-7.0f, 1.0f, 0.0f));
-    modelMat = glm::scale(modelMat, glm::vec3(0.75f));
     vkMesh::ObjMesh bunny(MaterialType::DIFFUSE, albedo, genericProperty,
                           modelMat);
     bunny.load(bunnyPath);
@@ -311,14 +309,6 @@ void Scene::initCornellBoxMeshData() {
         updateTriangleIndices(bunny.triangleIndices, true);
     meshes.push_back(bunny);
 
-    // model reuse
-    modelMat = glm::mat4(1.0f);
-    modelMat = glm::translate(modelMat, glm::vec3(3.0f, 1.0f, 0.0f));
-    modelMat = glm::scale(modelMat, glm::vec3(0.75f));
-    vkMesh::ObjMesh bunny2(MaterialType::DIFFUSE, albedo, genericProperty,
-                           modelMat);
-    bunny2.bBox = BoundingBox::Transform(bunny2.model, origBunnyBBox);
-    meshes.push_back(bunny2);
 
     modelMat = glm::mat4(1.0f);
     vkMesh::ObjMesh dragon(MaterialType::DIFFUSE, albedo, genericProperty, modelMat);
@@ -362,11 +352,6 @@ void Scene::initCornellBoxMeshData() {
                                   triangleIndexConsumed,
                                   mesh.triangleIndices.size());
     }
-
-    // we need to update top level leaf node' bottom level root index such that
-    // the mesh that we want to reuse points to the correct bottom level BVH
-    meshIdTotopLevelLeafNode[bunny2.id].mainProperties.x =
-        meshIdTotopLevelLeafNode[bunny.id].mainProperties.x;
 
     // build top level BVH
     BVH bvh(4, PartitionStrategy::SurfaceAreaHeuristic);
