@@ -37,7 +37,7 @@ static std::vector<ReturnAsT> accessorToVector(const tinygltf::Accessor& accesso
     return result;
 }
 
-Scene GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
+Scene* GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
     tinygltf::Model model;
     tinygltf::TinyGLTF loader;
 
@@ -58,12 +58,12 @@ Scene GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
 
     logModelStats(model);
 
-    Scene scene(512, 512); //TODO width, height
+    auto* scene = new Scene(512, 512); //TODO width, height
 
     std::map<size_t, size_t> modelMeshIndexToSceneMeshIndex;
     for (size_t modelMeshIndex = 0; modelMeshIndex < model.meshes.size(); ++modelMeshIndex) {
         const auto& mesh = model.meshes[modelMeshIndex];
-        const auto sceneMeshIndex = scene.addMesh(createMesh(mesh, model));
+        const auto sceneMeshIndex = scene->addMesh(createMesh(mesh, model));
         modelMeshIndexToSceneMeshIndex[modelMeshIndex] = sceneMeshIndex;
     }
 
@@ -86,30 +86,30 @@ Scene GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
             transform = glm::scale(transform, glm::vec3(node.scale[0], node.scale[1], node.scale[2]));
         }
 
-        scene.objects.emplace_back(sceneMeshIndex, 0, transform);
+        scene->objects.emplace_back(sceneMeshIndex, 0, transform);
     }
 
     //TODO load materials as well
-    scene.materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.5f), glm::vec4(0.0f));
-    scene.materials.emplace_back(MaterialType::EMITTER, glm::vec3(40.0f), glm::vec4(0.0f));
+    scene->materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.5f), glm::vec4(0.0f));
+    scene->materials.emplace_back(MaterialType::EMITTER, glm::vec3(40.0f), glm::vec4(0.0f));
 
     //TODO remove, debugging with untitled scene
-    scene.objects[1].materialId = 1;
+    scene->objects[1].materialId = 1;
 
-    scene.initScene();
+    scene->initScene();
 
-    auto& camera = scene.getCamera();
+    auto& camera = scene->getCamera();
     camera.position = {0.0f, 0.0f, 0.0f};
     camera.lookAt = {0.0f, 0.0f, -1.0f};
     camera.focusDistance = 2.0f;
     camera.defocusAngle = 0.0f;
 
-    scene.sceneData = {};
-    scene.startTime = std::chrono::high_resolution_clock::now();
-    scene.sceneData.time = 0.0f;
-    scene.sceneData.spp = 4;
-    scene.sceneData.maxRayBounces = 3;
-    scene.sceneData.triangleCount = scene.triangles.size();
+    scene->sceneData = {};
+    scene->startTime = std::chrono::high_resolution_clock::now();
+    scene->sceneData.time = 0.0f;
+    scene->sceneData.spp = 4;
+    scene->sceneData.maxRayBounces = 3;
+    scene->sceneData.triangleCount = scene->triangles.size();
 
     camera.width = 512;
     camera.height = 512;
