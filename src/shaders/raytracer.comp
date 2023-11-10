@@ -81,6 +81,7 @@ struct Intersection {
     int materialType;
     Frame shadingFrame;   // based on the shading normal
     Frame geometricFrame; // based on the true geometry
+    int attempts;
 };
 
 struct BSDFRecord {
@@ -123,7 +124,7 @@ struct Emitter {
     //      *  - x: start triangle index
     //      *  - y: end triangle index
     //      *  - z: area of the emitter
-    //      *  - Rest: Padding
+    //      *  - w: index of the top level leaf node
 };
 
 struct EmitterRecord {
@@ -223,6 +224,7 @@ vec3 LiAmbientOcclusion(Ray ray);
 vec3 LiDirectBSDFSampling(Ray ray);
 vec3 LiDirectLightSampling(Ray ray);
 vec3 LiNEE(Ray ray);
+vec3 LiIntersections(Ray ray);
 
 // Frame related
 Frame makeFrame(vec3 n);
@@ -287,6 +289,7 @@ vec3 rayAt(Ray ray, float t) {
 
 bool rayIntersectScene(Ray ray, bool isShadowRay, inout Intersection its) {
     its.t = INFINITY;
+    its.attempts = 0;
     return rayIntersectTopLevelBVH(ray, isShadowRay, its);
 }
 
@@ -529,8 +532,10 @@ vec3 LiDirectLightSampling(Ray ray) {
     }
 
     vec3 localWi = frameToLocal(its.shadingFrame, -ray.direction);
-    float absCosTheta = abs(cosThetaInLocalFrame(localWi));
-    if (absCosTheta < 1e-4f) {
+    float cosTheta = cosThetaInLocalFrame(localWi);
+    float absCosTheta = abs(cosTheta);
+    if (its.materialType == DIFFUSE_TYPE && cosTheta < 1e-4f ||
+        its.materialType != DIFFUSE_TYPE && absCosTheta < 1e-4f) {
         return vec3(0.0);
     }
 
@@ -548,8 +553,7 @@ vec3 LiDirectLightSampling(Ray ray) {
     Intersection shadowIts;
     isShadowRay = true;
     bool isSceneHit = rayIntersectScene(shadowRay, isShadowRay, shadowIts);
-    bool isLightHit = isSceneHit && areVec3fClose(shadowIts.p, eRec.p, 1e-3f)
-                    && shadowIts.materialType == EMITTER_TYPE;
+    bool isLightHit = isSceneHit && shadowIts.materialType == EMITTER_TYPE;
     if (!isLightHit) {
         return vec3(0.0);
     }
@@ -616,8 +620,7 @@ vec3 LiNEE(Ray r) {
             isShadowRay = true;
             isSceneHit = rayIntersectScene(shadowRay, isShadowRay, shadowIts);
             bool isLightHit = isSceneHit &&
-                              shadowIts.materialType == EMITTER_TYPE &&
-                              areVec3fClose(shadowIts.p, eRec.p, 1e-4f);
+                              shadowIts.materialType == EMITTER_TYPE;
             if (isLightHit) {
                 float lightPdf = computeLightPdf(eRec);
                 if (lightPdf < 1e-4f) {
@@ -651,6 +654,19 @@ vec3 LiNEE(Ray r) {
     }
 
     return L;
+}
+
+// visualizes intersection frequency
+vec3 LiIntersections(Ray ray) {
+    Intersection its;
+    bool isShadowRay = false;
+    if (!rayIntersectScene(ray, isShadowRay, its)) {
+        return vec3(0.0);
+    }
+
+    float maxTests = 200;
+    float intensity = its.attempts / (maxTests);
+    return vec3(intensity, 0, max(0.0, 1.0 - intensity));
 }
 
 // normals integrator
@@ -783,6 +799,8 @@ bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
 bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
                    bool isShadowRay, inout Intersection its,
                    TopLevelLeafNode leafNode) {
+    its.attempts++;
+    
     // get the edge vectors a-b, a-c, and the normal
     vec3 edgeAB = triangle.cornerB - triangle.cornerA;
     vec3 edgeAC = triangle.cornerC - triangle.cornerA;
@@ -1163,7 +1181,15 @@ void sampleEmitter(inout EmitterRecord eRec) {
     int meshStartIdx = int(randEmitter.properties.x);
     int meshEndIdx = int(randEmitter.properties.y);
     int randTriangleIdx = randomInt(meshStartIdx, meshEndIdx);
+    
     sampleTriangleSurface(randTriangleIdx, eRec);
+    // Careful: we have to apply model transform in case of any transforms
+    TopLevelLeafNode topLevelLeafNode = topLevelLeafData.topLevelLeafNodes[
+        int(randEmitter.properties.w)
+    ];
+    eRec.p = (transpose(topLevelLeafNode.inverseModel) * vec4(eRec.p, 1.0)).xyz;
+    eRec.n = (transpose(topLevelLeafNode.inverseModel) * vec4(eRec.n, 0.0)).xyz;
+
     eRec.area = randEmitter.properties.z;
     eRec.wo = normalize(eRec.p - eRec.pRef);
 }

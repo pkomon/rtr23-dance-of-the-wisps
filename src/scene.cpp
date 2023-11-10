@@ -325,7 +325,7 @@ void Scene::initCornellBoxMeshData() {
     int endTriangleIdx =
         firstTriangleIdx + lightPanelMesh.triangleIndices.size() - 1;
     emitter.properties = glm::vec4(firstTriangleIdx, endTriangleIdx,
-                                   lightPanelMesh.getArea(), 0);
+                                   lightPanelMesh.getArea(), lightPanelMesh.id);
     emitterData.push_back(emitter);
     updateTriangleIndices(lightPanelMesh.triangleIndices, true);
     meshes.push_back(lightPanelMesh);
