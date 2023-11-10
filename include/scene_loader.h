@@ -18,4 +18,8 @@ public:
     Scene loadFromFile(const std::filesystem::path &path) override;
 private:
     static void logModelStats(const tinygltf::Model &model);
+
+    static void addMeshesToScene(tinygltf::Model &model, Scene& scene);
+
+    static std::shared_ptr<AbstractMesh> createMesh(const tinygltf::Mesh& mesh, const tinygltf::Model& model);
 };
