@@ -168,8 +168,8 @@ void Scene::initCornellBoxSceneData() {
     sceneData = {};
     startTime = std::chrono::high_resolution_clock::now();
     sceneData.time = 0.0f;
-    sceneData.spp = 4;
-    sceneData.maxRayBounces = 3;
+    sceneData.spp = 1;
+    sceneData.maxRayBounces = 2;
     sceneData.triangleCount = triangles.size();
 
     camera.width = width;
@@ -244,12 +244,12 @@ void Scene::initCornellBoxMeshData() {
     auto emitterMeshIndex = addMesh(lightPanelMesh);
 
     auto bunnyTransform = glm::mat4(1.0f);
-    bunnyTransform = glm::translate(bunnyTransform, glm::vec3(-7.0f, 1.0f, 0.0f));
-    bunnyTransform = glm::scale(bunnyTransform, glm::vec3(0.75f));
+    // bunnyTransform = glm::translate(bunnyTransform, glm::vec3(-7.0f, 1.0f, 0.0f));
+    // bunnyTransform = glm::scale(bunnyTransform, glm::vec3(0.75f));
 
-    auto bunnyTransform2 = glm::mat4(1.0f);
-    bunnyTransform2 = glm::translate(bunnyTransform2, glm::vec3(3.0f, 1.0f, 0.0f));
-    bunnyTransform2 = glm::scale(bunnyTransform2, glm::vec3(0.75f));;
+    // auto bunnyTransform2 = glm::mat4(1.0f);
+    // bunnyTransform2 = glm::translate(bunnyTransform2, glm::vec3(3.0f, 1.0f, 0.0f));
+    // bunnyTransform2 = glm::scale(bunnyTransform2, glm::vec3(0.75f));
 
     // create graphics objects, can reuse materials and meshes arbitrarily
     objects.emplace_back(cBoxBaseMeshIndex, 0, glm::mat4(1.0f));
@@ -260,8 +260,8 @@ void Scene::initCornellBoxMeshData() {
     objects.emplace_back(smallBoxMeshIndex, 0, glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(-20.0f, 1.0f, 0.0f)), glm::vec3(0.1f)));
     objects.emplace_back(bunnyMeshIndex, 0, bunnyTransform);
     objects.emplace_back(largeBoxMeshIndex, 0, glm::mat4(1.0f));
-    objects.emplace_back(bunnyMeshIndex, 0, bunnyTransform2);
-    objects.emplace_back(emitterMeshIndex, 3, glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, 0.0f)));
+    // objects.emplace_back(bunnyMeshIndex, 0, bunnyTransform2);
+    objects.emplace_back(emitterMeshIndex, 3, glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -1.0f, 0.0f))); // NOTE @can: -1.0 for demonstration purposes
     objects.emplace_back(dragonMeshIndex, 0, glm::mat4(1.0f));
 
     initScene();
@@ -379,7 +379,7 @@ void Scene::initScene() {
                 int endTriangleIdx =
                         firstTriangleIdx + bottomLevelBVHs[object.meshId].primitiveIndices.size() - 1;
                 emitter.properties = glm::vec4(firstTriangleIdx, endTriangleIdx,
-                                               meshes[object.meshId]->getArea(), 0);
+                                               meshes[object.meshId]->getArea(), object.meshId);
                 emitterData.push_back(emitter);
             }
 

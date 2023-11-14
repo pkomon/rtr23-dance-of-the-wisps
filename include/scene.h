@@ -52,7 +52,7 @@ struct EmitterData {
      *  - x: start triangle index
      *  - y: end triangle index
      *  - z: area of the emitter
-     *  - Rest: padding
+     *  - w: index of the top level leaf node
      */
     glm::vec4 properties;
 };
