@@ -41,9 +41,9 @@ public:
 
     void translateLocal(const glm::vec3 &translation);
 
+    SceneData* sceneData = nullptr;
 private:
     glm::vec3 w, u, v;
-    SceneData* sceneData = nullptr;
 };
 
 struct EmitterData {
@@ -99,6 +99,7 @@ public:
     void initSimpleObjMeshScene();
     void initCornellBoxScene();
 
+    void setCamera(const Camera& camera);
     Camera& getCamera();
 
     std::vector<std::shared_ptr<AbstractMesh>> meshes;

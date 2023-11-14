@@ -76,6 +76,10 @@ void Scene::initCornellBoxScene() {
               << duration.count() << "s." << std::endl;
 }
 
+void Scene::setCamera(const Camera& camera) {
+    this->camera = camera;
+    this->camera.sceneData = &this->sceneData;
+}
 Camera& Scene::getCamera() { return camera; }
 
 void Scene::initSimpleObjMeshSceneData() {
