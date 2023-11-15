@@ -3,6 +3,8 @@
 #include "config.h"
 #include "triangle.h"
 #include "input_handler.h"
+#include "obj_mesh.h"
+#include "mesh.h"
 
 struct SceneData {
     glm::vec3 camPixel00Location;
@@ -39,9 +41,9 @@ public:
 
     void translateLocal(const glm::vec3 &translation);
 
+    SceneData* sceneData = nullptr;
 private:
     glm::vec3 w, u, v;
-    SceneData* sceneData = nullptr;
 };
 
 struct EmitterData {
@@ -53,6 +55,29 @@ struct EmitterData {
      *  - w: index of the top level leaf node
      */
     glm::vec4 properties;
+};
+
+struct Material {
+    MaterialType type;
+    glm::vec3 albedo;
+    glm::vec4 genericProperty;
+};
+
+struct GraphicsObject {
+    size_t meshId;
+    size_t materialId;
+    glm::mat4 transform;
+
+    //TODO avoid using both, pointers and indices
+    AbstractMesh* mesh;
+    Material* material;
+
+    BoundingBox getBoundingBox() const;
+};
+
+struct MeshBvhPair {
+    Mesh mesh;
+    BVH bvh;
 };
 
 class Scene {
@@ -74,7 +99,18 @@ public:
     void initSimpleObjMeshScene();
     void initCornellBoxScene();
 
+    void setCamera(const Camera& camera);
     Camera& getCamera();
+
+    std::vector<std::shared_ptr<AbstractMesh>> meshes;
+    std::vector<BVH> bottomLevelBVHs;
+    std::vector<Material> materials;
+    std::vector<GraphicsObject> objects;
+
+    void initScene();
+
+    size_t addMesh(const std::shared_ptr<AbstractMesh>& mesh);
+    size_t addMaterial(const Material& material);
 
 private:
     Camera camera = Camera(sceneData);
