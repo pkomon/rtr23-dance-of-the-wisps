@@ -16,18 +16,18 @@
  * We never want to write anything, so just throw an exception.
  */
 bool tinygltf::WriteImageData(const std::string *basepath, const std::string *filename,
-                    const Image *image, bool embedImages,
-                    const URICallbacks *uri_cb, std::string *out_uri, void *){
+                              const Image *image, bool embedImages,
+                              const URICallbacks *uri_cb, std::string *out_uri, void *) {
     throw std::runtime_error("not implemented");
 }
 
-static void ensureAccessorTypes(const tinygltf::Accessor& accessor, int type, int componentType) {
+static void ensureAccessorTypes(const tinygltf::Accessor &accessor, int type, int componentType) {
     assert(accessor.type == type);
     assert(accessor.componentType == componentType);
 }
 
 template<typename ReturnAsT, typename ReadAsT = ReturnAsT>
-static std::vector<ReturnAsT> accessorToVector(const tinygltf::Accessor& accessor, const tinygltf::Model& model) {
+static std::vector<ReturnAsT> accessorToVector(const tinygltf::Accessor &accessor, const tinygltf::Model &model) {
     const auto &bufferView = model.bufferViews[accessor.bufferView];
     const auto &buffer = model.buffers[bufferView.buffer];
 
@@ -36,32 +36,42 @@ static std::vector<ReturnAsT> accessorToVector(const tinygltf::Accessor& accesso
 
     std::vector<ReturnAsT> result(accessor.count);
     for (size_t elementIndex = 0; elementIndex < accessor.count; ++elementIndex) {
-        result[elementIndex] = static_cast<ReturnAsT>(*(reinterpret_cast<const ReadAsT *>(dataStart + elementIndex * addressIncrement)));
+        const auto address = dataStart + elementIndex * addressIncrement;
+        result[elementIndex] = static_cast<ReturnAsT>(*(reinterpret_cast<const ReadAsT *>(address)));
     }
 
     return result;
 }
 
-Scene* GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
-    auto model = loadGltfModel(path);
+Scene *GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
+    auto gltfModel = loadGltfModel(path);
 
     // only use first scene for now
-    auto gltfScene = model.scenes[0];
+    const auto &gltfScene = gltfModel.scenes[0];
 
-
-    auto* scene = new Scene(512, 512); //TODO width, height
+    auto *scene = new Scene(512, 512); //TODO width, height
 
     std::map<size_t, size_t> gltfMeshIndexToSceneMeshIndex;
-    for (size_t modelMeshIndex = 0; modelMeshIndex < model.meshes.size(); ++modelMeshIndex) {
-        const auto& mesh = model.meshes[modelMeshIndex];
-        const auto sceneMeshIndex = scene->addMesh(createMesh(mesh, model));
-        gltfMeshIndexToSceneMeshIndex[modelMeshIndex] = sceneMeshIndex;
+    for (size_t gltfMeshIndex = 0; gltfMeshIndex < gltfModel.meshes.size(); ++gltfMeshIndex) {
+        const auto &gltfMesh = gltfModel.meshes[gltfMeshIndex];
+        const auto mesh = createMeshFromGltfMesh(gltfMesh, gltfModel);
+        const auto sceneMeshIndex = scene->addMesh(mesh);
+        gltfMeshIndexToSceneMeshIndex[gltfMeshIndex] = sceneMeshIndex;
+    }
+
+    std::map<size_t, size_t> gltfMaterialIndexToSceneMaterialIndex;
+    for (size_t gltfMaterialIndex = 0; gltfMaterialIndex < gltfModel.materials.size(); ++gltfMaterialIndex) {
+        const auto &gltfMaterial = gltfModel.materials[gltfMaterialIndex];
+        const auto material = getMaterialFromGltfMaterial(gltfMaterial);
+        const auto sceneMaterialIndex = scene->addMaterial(material);
+        gltfMaterialIndexToSceneMaterialIndex[gltfMaterialIndex] = sceneMaterialIndex;
     }
 
     bool foundCamera = false;
     Camera camera;
     for (auto gltfNodeIndex: gltfScene.nodes) {
-        const auto& node = model.nodes[gltfNodeIndex];
+        const auto &node = gltfModel.nodes[gltfNodeIndex];
+        std::cout << "Loading node " << node.name << std::endl;
 
         if (node.camera != -1) {
             if (foundCamera) {
@@ -69,9 +79,12 @@ Scene* GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
                 continue;
             }
             // this node is a camera
-            camera = getCameraFromNode(node, model.cameras[node.camera]);
+            camera = getCameraFromGltfNode(node, gltfModel.cameras[node.camera]);
             std::cout << "\tFound camera in gltf scene." << std::endl;
             foundCamera = true;
+            continue;
+        } else if (node.mesh == -1) {
+            std::cout << "\tWarning: Found node without mesh. Skipping." << std::endl;
             continue;
         }
 
@@ -83,21 +96,21 @@ Scene* GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
         }
 
         int sceneMeshIndex = gltfMeshIndexToSceneMeshIndex[node.mesh];
-        auto transform = getTransformFromNodeAsMat4(node);
+        auto transform = getTransformFromGltfNodeAsMat4(node);
 
-        scene->objects.emplace_back(sceneMeshIndex, 0, transform);
+        // we apply materials per node, so use material of first mesh primitive of this node's mesh
+        int gltfMaterialIndex = gltfModel.meshes[sceneMeshIndex].primitives[0].material;
+        auto sceneMaterialIndex = gltfMaterialIndexToSceneMaterialIndex[gltfMaterialIndex];
+
+        scene->objects.emplace_back(sceneMeshIndex, sceneMaterialIndex, transform);
     }
 
     if (!foundCamera) {
         throw std::runtime_error("Scene did not have camera node");
     }
 
-    //TODO load materials as well
-    scene->materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.5f), glm::vec4(0.0f));
-    scene->materials.emplace_back(MaterialType::EMITTER, glm::vec3(40.0f), glm::vec4(0.0f));
-
-    //TODO remove, debugging with untitled scene
-    scene->objects[1].materialId = 1;
+    //TODO right now there is a bug when EmitterData in scene is empty (bc then we try to allocate a buffer of size 0)
+    // bypass this by making sure in the scene there is at least 1 emitter material that is used by SOME object
 
     scene->initScene();
 
@@ -138,7 +151,7 @@ tinygltf::Model GltfSceneLoader::loadGltfModel(const std::filesystem::path &path
     return model;
 }
 
-glm::mat4 GltfSceneLoader::getTransformFromNodeAsMat4(const tinygltf::Node &node) {
+glm::mat4 GltfSceneLoader::getTransformFromGltfNodeAsMat4(const tinygltf::Node &node) {
     auto transform = glm::mat4(1.0f);
 
     if (!node.translation.empty()) {
@@ -146,7 +159,7 @@ glm::mat4 GltfSceneLoader::getTransformFromNodeAsMat4(const tinygltf::Node &node
     }
 
     if (!node.rotation.empty()) {
-        auto quat = glm::quat(node.rotation[0], node.rotation[1], node.rotation[2], node.rotation[3]);
+        auto quat = glm::quat(node.rotation[3], node.rotation[0], node.rotation[1], node.rotation[2]);
         transform = transform * glm::mat4_cast(quat);
     }
 
@@ -157,16 +170,21 @@ glm::mat4 GltfSceneLoader::getTransformFromNodeAsMat4(const tinygltf::Node &node
     return transform;
 }
 
-Camera GltfSceneLoader::getCameraFromNode(const tinygltf::Node &node, const tinygltf::Camera &gltfCamera) {
+Camera GltfSceneLoader::getCameraFromGltfNode(const tinygltf::Node &node, const tinygltf::Camera &gltfCamera) {
     if (gltfCamera.type != "perspective") {
         throw std::runtime_error("non-perspective camera in scene");
     }
 
     auto camera = Camera();
-    auto transform = getTransformFromNodeAsMat4(node);
+    auto transform = getTransformFromGltfNodeAsMat4(node);
     camera.position = glm::vec3(transform * glm::vec4(0, 0, 0, 1));
     camera.lookAt = glm::vec3(transform * glm::vec4(0, 0, -1, 1));
     camera.verticalFov = glm::degrees(static_cast<float>(gltfCamera.perspective.yfov));
+
+    std::cout << "\tposition: " << camera.position.x << ", "
+              << camera.position.y << ", " << camera.position.z << std::endl;
+    std::cout << "\tlookAt: " << camera.lookAt.x << ", "
+              << camera.lookAt.y << ", " << camera.lookAt.z << std::endl;
 
     if (gltfCamera.extras.Has("defocusAngle")) {
         camera.defocusAngle = static_cast<float>(gltfCamera.extras.Get("defocusAngle").GetNumberAsDouble());
@@ -182,12 +200,13 @@ Camera GltfSceneLoader::getCameraFromNode(const tinygltf::Node &node, const tiny
     return camera;
 }
 
-std::shared_ptr<AbstractMesh> GltfSceneLoader::createMesh(const tinygltf::Mesh& mesh, const tinygltf::Model& model) {
+std::shared_ptr<AbstractMesh>
+GltfSceneLoader::createMeshFromGltfMesh(const tinygltf::Mesh &mesh, const tinygltf::Model &model) {
     if (mesh.primitives.size() > 1) {
         std::cout << "warning: primitive had more than one element" << std::endl;
     }
 
-    const tinygltf::Primitive& primitive = mesh.primitives[0];
+    const tinygltf::Primitive &primitive = mesh.primitives[0];
 
     if (!primitive.attributes.contains("POSITION")) {
         std::cout << "warning: mesh did not contain positions" << std::endl;
@@ -197,9 +216,9 @@ std::shared_ptr<AbstractMesh> GltfSceneLoader::createMesh(const tinygltf::Mesh& 
         std::cout << "warning: mesh did not contain normals" << std::endl;
     }
 
-    const auto& indicesAccessor = model.accessors[primitive.indices];
-    const auto& positionsAccessor = model.accessors[primitive.attributes.at("POSITION")];
-    const auto& normalsAccessor = model.accessors[primitive.attributes.at("NORMAL")];
+    const auto &indicesAccessor = model.accessors[primitive.indices];
+    const auto &positionsAccessor = model.accessors[primitive.attributes.at("POSITION")];
+    const auto &normalsAccessor = model.accessors[primitive.attributes.at("NORMAL")];
 
     //TODO what if types don't match exactly but are compatible?
     ensureAccessorTypes(indicesAccessor, TINYGLTF_TYPE_SCALAR, TINYGLTF_COMPONENT_TYPE_UNSIGNED_SHORT);
@@ -215,10 +234,56 @@ std::shared_ptr<AbstractMesh> GltfSceneLoader::createMesh(const tinygltf::Mesh& 
 }
 
 void GltfSceneLoader::logModelStats(const tinygltf::Model &model) {
-    std::cout << "# scenes: " << model.scenes.size() << std::endl
-        << "# nodes: " << model.nodes.size() << std::endl
-        << "# cameras: " << model.cameras.size() << std::endl
-        << "# meshes: " << model.meshes.size() << std::endl
-        << "# materials: " << model.materials.size() << std::endl;
+    std::cout << "Model stats" << std::endl
+              << "\t# Scenes: " << model.scenes.size() << std::endl
+              << "\t# Nodes: " << model.nodes.size() << std::endl
+              << "\t# Cameras: " << model.cameras.size() << std::endl
+              << "\t# Meshes: " << model.meshes.size() << std::endl
+              << "\t# Materials: " << model.materials.size() << std::endl;
     //TODO maybe include other things as well, mainly used for debugging for now
+}
+
+Material GltfSceneLoader::getMaterialFromGltfMaterial(const tinygltf::Material &gltfMaterial) {
+    Material material = {};
+
+    std::cout << "Loading material " << gltfMaterial.name << std::endl;
+
+    for (size_t i = 0; i < 3; ++i) {
+        material.albedo[i] = gltfMaterial.pbrMetallicRoughness.baseColorFactor[i];
+    }
+
+    if (!gltfMaterial.extras.Has("type")) {
+        std::cout << "\tWarning: Material without type. Assuming diffuse." << std::endl;
+        material.type = MaterialType::DIFFUSE;
+    } else {
+        // values correspond to enum values of enum class MaterialType in config.h
+        const int materialType = gltfMaterial.extras.Get("type").GetNumberAsInt();
+        material.type = static_cast<MaterialType>(materialType);
+    }
+
+    if (material.type == MaterialType::METAL) {
+        material.genericProperty.x = gltfMaterial.pbrMetallicRoughness.roughnessFactor; //translates to our fuzziness (?)
+    } else if (material.type == MaterialType::DIELECTRIC) {
+        if (!gltfMaterial.extras.Has("indexOfRefraction")) {
+            std::cout << "\tWarning: Material of type " << static_cast<int>(MaterialType::DIELECTRIC)
+                      << "(Dielectric) is missing value for index of refraction (indexOfRefraction). Assume 1."
+                      << std::endl;
+            material.genericProperty.x = 1;
+        } else {
+            auto indexOfRefraction = gltfMaterial.extras.Get("indexOfRefraction").GetNumberAsDouble();
+            material.genericProperty.x = static_cast<float>(indexOfRefraction);
+        }
+    } else if (material.type == MaterialType::EMITTER) {
+        if (!gltfMaterial.extras.Has("brightnessFactor")) {
+            std::cout << "\tWarning: Material of type " << static_cast<int>(MaterialType::EMITTER)
+                      << "(Emitter) is missing value for brightness factor (brightnessFactor). Assume 1."
+                      << std::endl;
+            material.albedo *= 1;
+        } else {
+            auto brightnessFactor = gltfMaterial.extras.Get("brightnessFactor").GetNumberAsDouble();
+            material.albedo *= static_cast<float>(brightnessFactor);
+        }
+    }
+
+    return material;
 }

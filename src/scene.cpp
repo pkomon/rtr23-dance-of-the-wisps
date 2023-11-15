@@ -428,6 +428,11 @@ size_t Scene::addMesh(const std::shared_ptr<AbstractMesh>& mesh) {
     return meshes.size() - 1;
 }
 
+size_t Scene::addMaterial(const Material& material) {
+    materials.push_back(material);
+    return materials.size() - 1;
+}
+
 
 BoundingBox GraphicsObject::getBoundingBox() const {
     return BoundingBox::Transform(transform, mesh->getBoundingBox());

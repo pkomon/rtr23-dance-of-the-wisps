@@ -8,22 +8,26 @@
 /*interface for loading a scene from disk*/
 class SceneLoader {
 public:
-    virtual Scene* loadFromFile(const std::filesystem::path &path) = 0;
+    virtual Scene *loadFromFile(const std::filesystem::path &path) = 0;
 
 };
 
 /*implementation for loading binary GLTF2.0 files (usually .glb extension)*/
 class GltfSceneLoader : public SceneLoader {
 public:
-    Scene* loadFromFile(const std::filesystem::path &path) override;
+    Scene *loadFromFile(const std::filesystem::path &path) override;
+
 private:
     static void logModelStats(const tinygltf::Model &model);
 
     static tinygltf::Model loadGltfModel(const std::filesystem::path &path);
 
-    static glm::mat4 getTransformFromNodeAsMat4(const tinygltf::Node &node);
+    static glm::mat4 getTransformFromGltfNodeAsMat4(const tinygltf::Node &node);
 
-    static Camera getCameraFromNode(const tinygltf::Node &node, const tinygltf::Camera& gltfCamera);
+    static Camera getCameraFromGltfNode(const tinygltf::Node &node, const tinygltf::Camera &gltfCamera);
 
-    static std::shared_ptr<AbstractMesh> createMesh(const tinygltf::Mesh& mesh, const tinygltf::Model& model);
+    static std::shared_ptr<AbstractMesh> createMeshFromGltfMesh(const tinygltf::Mesh &mesh,
+                                                                const tinygltf::Model &model);
+
+    static Material getMaterialFromGltfMaterial(const tinygltf::Material &gltfMaterial);
 };

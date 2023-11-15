@@ -68,6 +68,6 @@ enum class PipelineTypes {
     RAYTRACE,
 };
 
-enum class MaterialType { DIFFUSE, METAL, DIELECTRIC, EMITTER };
+enum class MaterialType { DIFFUSE = 0, METAL = 1, DIELECTRIC = 2, EMITTER = 3 };
 
 std::vector<std::string> split(std::string line, std::string delimiter);

@@ -110,6 +110,7 @@ public:
     void initScene();
 
     size_t addMesh(const std::shared_ptr<AbstractMesh>& mesh);
+    size_t addMaterial(const Material& material);
 
 private:
     Camera camera = Camera(sceneData);
