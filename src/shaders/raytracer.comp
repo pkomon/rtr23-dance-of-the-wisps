@@ -82,6 +82,7 @@ struct Intersection {
     Frame shadingFrame;   // based on the shading normal
     Frame geometricFrame; // based on the true geometry
     int attempts;
+    uint meshIdx;         // index of the mesh, if hit, otherwise -1
 };
 
 struct BSDFRecord {
@@ -131,6 +132,7 @@ struct EmitterRecord {
     vec3 p;
     float area;
     vec3 pRef;
+    uint meshIdx; // index of the mesh
     vec3 wo;
     vec3 n;
 };
@@ -290,6 +292,7 @@ vec3 rayAt(Ray ray, float t) {
 bool rayIntersectScene(Ray ray, bool isShadowRay, inout Intersection its) {
     its.t = INFINITY;
     its.attempts = 0;
+    its.meshIdx = -1;
     return rayIntersectTopLevelBVH(ray, isShadowRay, its);
 }
 
@@ -314,15 +317,15 @@ bool rayIntersectTopLevelBVH(Ray ray, bool isShadowRay,
         if (node.primitiveCount > 0) {
             // top level leaf node: intersect with bottom level node(s)
             for (int i = 0; i < node.primitiveCount; i++) {
-                TopLevelLeafNode topLevelLeafNode = 
-                    topLevelLeafData.topLevelLeafNodes[
-                        objMeshIndexData.objMeshIndices[
-                            node.childIndex + i
-                        ]
-                    ];
+                uint meshIdx = objMeshIndexData.objMeshIndices[
+                    node.childIndex + i
+                ];
+                TopLevelLeafNode topLevelLeafNode =
+                    topLevelLeafData.topLevelLeafNodes[meshIdx];
                 bool isBottomLevelHit = rayIntersectBottomLevelBVH(
                     ray, isShadowRay, its, topLevelLeafNode);
                 if (isBottomLevelHit) {
+                    its.meshIdx = meshIdx;
                     isHit = true;
                 }
             }
@@ -553,7 +556,8 @@ vec3 LiDirectLightSampling(Ray ray) {
     Intersection shadowIts;
     isShadowRay = true;
     bool isSceneHit = rayIntersectScene(shadowRay, isShadowRay, shadowIts);
-    bool isLightHit = isSceneHit && shadowIts.materialType == EMITTER_TYPE;
+    bool isLightHit = isSceneHit && shadowIts.materialType == EMITTER_TYPE &&
+                      eRec.meshIdx == shadowIts.meshIdx;
     if (!isLightHit) {
         return vec3(0.0);
     }
@@ -620,7 +624,8 @@ vec3 LiNEE(Ray r) {
             isShadowRay = true;
             isSceneHit = rayIntersectScene(shadowRay, isShadowRay, shadowIts);
             bool isLightHit = isSceneHit &&
-                              shadowIts.materialType == EMITTER_TYPE;
+                              shadowIts.materialType == EMITTER_TYPE &&
+                              eRec.meshIdx == shadowIts.meshIdx;
             if (isLightHit) {
                 float lightPdf = computeLightPdf(eRec);
                 if (lightPdf < 1e-4f) {
@@ -1183,13 +1188,7 @@ void sampleEmitter(inout EmitterRecord eRec) {
     int randTriangleIdx = randomInt(meshStartIdx, meshEndIdx);
     
     sampleTriangleSurface(randTriangleIdx, eRec);
-    // Careful: we have to apply model transform in case of any transforms
-    TopLevelLeafNode topLevelLeafNode = topLevelLeafData.topLevelLeafNodes[
-        int(randEmitter.properties.w)
-    ];
-    eRec.p = (transpose(topLevelLeafNode.inverseModel) * vec4(eRec.p, 1.0)).xyz;
-    eRec.n = (transpose(topLevelLeafNode.inverseModel) * vec4(eRec.n, 0.0)).xyz;
-
+    eRec.meshIdx = uint(randEmitter.properties.w);
     eRec.area = randEmitter.properties.z;
     eRec.wo = normalize(eRec.p - eRec.pRef);
 }
@@ -1200,17 +1199,10 @@ void sampleTriangleSurface(int randTriangleIdx, inout EmitterRecord eRec) {
            + triSample.y * triangleData.triangles[randTriangleIdx].cornerB
            + triSample.z * triangleData.triangles[randTriangleIdx].cornerC;
 
-    // TODO: this might be wobbly, but seems to works ok (hmm...)
     eRec.n = triSample.x * triangleData.triangles[randTriangleIdx].normalA
            + triSample.y * triangleData.triangles[randTriangleIdx].normalB
            + triSample.z * triangleData.triangles[randTriangleIdx].normalC;
     eRec.n = normalize(eRec.n);
-
-    // safer approach
-    // get the edge vectors a-b, a-c, and the normal
-    // vec3 edgeAB = triangle.cornerB - triangle.cornerA;
-    // vec3 edgeAC = triangle.cornerC - triangle.cornerA;
-    // vec3 n = normalize(cross(edgeAB, edgeAC));
 }
 
 float computeLightPdf(EmitterRecord eRec) {
