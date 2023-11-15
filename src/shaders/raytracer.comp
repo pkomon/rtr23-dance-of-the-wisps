@@ -205,6 +205,8 @@ float computeBSDFPdf(Intersection its, vec3 wo);
 void sampleEmitter(inout EmitterRecord eRec);
 void sampleTriangleSurface(int randTriangleIdx, inout EmitterRecord eRec);
 float computeLightPdf(EmitterRecord eRec);
+float balanceHeuristic(float nf, float fPdf, float ng, float gPdf);
+float powerHeuristic(float nf, float fPdf, float ng, float gPdf);
 
 // Intersection tests
 bool isBoundingBoxHit(Ray ray, BVHNode node, vec3 invDir);
@@ -227,6 +229,7 @@ vec3 LiDirectBSDFSampling(Ray ray);
 vec3 LiDirectLightSampling(Ray ray);
 vec3 LiNEE(Ray ray);
 vec3 LiIntersections(Ray ray);
+vec3 LiMIS(Ray ray);
 
 // Frame related
 Frame makeFrame(vec3 n);
@@ -276,7 +279,7 @@ void main() {
     vec3 pixelColor = vec3(0.0);
     for (int n = 0; n < uint(sceneData.spp); ++n) {
         Ray ray = makeRay(screenPos);
-        pixelColor += LiNEE(ray);
+        pixelColor += LiMIS(ray);
     }
     float scale = 1.0 / sceneData.spp;
     pixelColor *= scale;
@@ -438,6 +441,124 @@ bool rayIntersectBottomLevelBVH(Ray ray, bool isShadowRay,
     }
 
     return isHit;
+}
+
+// implements a path tracer using multiple importance sampling
+vec3 LiMIS(Ray r) {
+    vec3 L = vec3(0.0);
+    vec3 throughput = vec3(1.0);
+    int depth = 0;
+    float rrProb = 0.7;
+
+    Ray ray;
+    ray.origin = r.origin;
+    ray.direction = r.direction;
+
+    bool isShadowRay = false;
+    Intersection its;
+    bool isSceneHit = rayIntersectScene(ray, isShadowRay, its);
+    if (!isSceneHit) {
+        return L;
+    }
+
+    if (its.materialType == EMITTER_TYPE) {
+        // returning is not exactly correct, but it's effect
+        // (indirect light on an emitter) is quite minimal
+        return evalEmitter(its);
+    }
+    
+    while (true) {
+        // if (depth >= sceneData.maxRayBounces) {
+        if (depth >= sceneData.maxRayBounces && randomFloat() >= rrProb) {
+            break;
+        }
+
+        // initialize BSDFRecord
+        BSDFRecord bRec;
+        bRec.wi = frameToLocal(its.shadingFrame, -ray.direction);
+        float cosTheta = cosThetaInLocalFrame(bRec.wi);
+        float absCosTheta = abs(cosTheta);
+        if (its.materialType == DIFFUSE_TYPE && cosTheta < 1e-4f ||
+            its.materialType != DIFFUSE_TYPE && absCosTheta < 1e-4f) {
+            break;
+        }
+
+        /** Emitter Sampling */
+        EmitterRecord eRec;
+        eRec.pRef = its.p;
+        sampleEmitter(eRec);
+
+        Ray shadowRay;
+        shadowRay.origin = its.p;
+        if (its.materialType == DIFFUSE_TYPE) {
+            shadowRay.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
+        }
+        shadowRay.direction = eRec.wo;
+
+        Intersection shadowIts;
+        isShadowRay = true;
+        isSceneHit = rayIntersectScene(shadowRay, isShadowRay, shadowIts);
+        bool isLightHit = isSceneHit &&
+                          shadowIts.materialType == EMITTER_TYPE &&
+                          eRec.meshIdx == shadowIts.meshIdx;
+        if (isLightHit) {
+            vec3 Le = evalEmitter(shadowIts);
+            if (!isNearZero(Le, 1e-4)) {
+                float lightPdf = 1.0 / computeLightPdf(eRec);
+
+                sampleBSDF(bRec, its);
+                float bsdfPdf = computeBSDFPdf(its, bRec.wo);
+                float misWeight = powerHeuristic(1.0, lightPdf, 1.0, bsdfPdf);
+
+                L += throughput * evalBSDF(its) * Le * absCosTheta * misWeight;
+            } 
+        }
+
+
+        /** BSDF Sampling */
+        sampleBSDF(bRec, its);
+        float bsdfPdf = computeBSDFPdf(its, bRec.wo);
+        if (bsdfPdf < 1e-4) {
+            break;
+        }
+
+        throughput *= evalBSDF(its) * absCosTheta;
+        if (isNearZero(throughput, 1e-4)) {
+            break;
+        }
+
+        ray.origin = its.p;
+        if (its.materialType == DIFFUSE_TYPE) {
+            ray.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
+        }
+        ray.direction = frameToWorld(its.geometricFrame, bRec.wo);
+
+        isShadowRay = false;
+        bool isSceneHit = rayIntersectScene(ray, isShadowRay, its);
+        if (isSceneHit) {
+            if (its.materialType == EMITTER_TYPE) {
+                EmitterRecord eRec;
+                eRec.pRef = its.p;
+                sampleEmitter(eRec);
+                float lightPdf = computeLightPdf(eRec);
+                float misWeight = powerHeuristic(1.0, bsdfPdf, 1.0, lightPdf);
+                throughput *= misWeight;
+                L += throughput * evalEmitter(its);
+                break;
+            } else {
+                throughput /= bsdfPdf;
+            }
+        }
+
+        if (depth >= sceneData.maxRayBounces) {
+            L /= rrProb;
+            rrProb = max(L.x, max(L.y, L.z));
+        }
+
+        depth++;
+    }
+
+    return L;
 }
 
 vec3 LiAmbientOcclusion(Ray ray) {
@@ -1214,4 +1335,14 @@ float computeLightPdf(EmitterRecord eRec) {
     float denominator = cosTheta / dot(eRec.p - eRec.pRef, eRec.p - eRec.pRef)
                       * eRec.area;
     return 1.0 / denominator;
+}
+
+float balanceHeuristic(float nf, float fPdf, float ng, float gPdf) {
+    return (nf * fPdf) / (nf * fPdf + ng * gPdf);
+}
+
+float powerHeuristic(float nf, float fPdf, float ng, float gPdf) {
+    float f = nf * fPdf;
+    float g = ng * gPdf;
+    return (f * f) / (f * f + g * g);
 }

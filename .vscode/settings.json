@@ -82,6 +82,7 @@
       "xutility": "cpp",
       "filesystem": "cpp",
       "xstddef": "cpp",
-      "numeric": "cpp"
+      "numeric": "cpp",
+      "valarray": "cpp"
     }
   }

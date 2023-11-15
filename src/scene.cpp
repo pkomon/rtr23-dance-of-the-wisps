@@ -3,16 +3,18 @@
 #include "obj_mesh.h"
 #include <unordered_set>
 
-Camera::Camera(SceneData& sceneData): sceneData(&sceneData) {}
+Camera::Camera(SceneData &sceneData) : sceneData(&sceneData) {}
 
 void Camera::update() {
-    // TODO keep track of changes since last update and only do necessary calculations
+    // TODO keep track of changes since last update and only do necessary
+    // calculations
 
     float theta = glm::radians(verticalFov);
     float h = tanf(theta / 2.0f);
 
     float viewportHeight = 2.0f * h * focusDistance;
-    float viewportWidth = viewportHeight * (static_cast<float>(width) / static_cast<float>(height));
+    float viewportWidth = viewportHeight * (static_cast<float>(width) /
+                                            static_cast<float>(height));
 
     w = glm::normalize(position - lookAt);
     u = glm::normalize(glm::cross(viewUp, w));
@@ -28,14 +30,15 @@ void Camera::update() {
                              (viewportHorizontal / 2.0f) -
                              (viewportVertical / 2.0f);
     auto camPixel00Location =
-            viewportUpperLeft +
-            0.5f * (pixelDeltaU + pixelDeltaV);
+        viewportUpperLeft + 0.5f * (pixelDeltaU + pixelDeltaV);
 
-    auto defocusRadius = focusDistance * tanf(glm::radians(defocusAngle / 2.0f));
+    auto defocusRadius =
+        focusDistance * tanf(glm::radians(defocusAngle / 2.0f));
     auto camDefocusDiskHorizontal = u * defocusRadius;
     auto camDefocusDiskVertical = v * defocusRadius;
 
-    // update cpu-side of shader data (which will be used to update GPU-side on next frame)
+    // update cpu-side of shader data (which will be used to update GPU-side on
+    // next frame)
     sceneData->camPosition = position;
     sceneData->pixelDeltaU = pixelDeltaU;
     sceneData->pixelDeltaV = pixelDeltaV;
@@ -46,10 +49,10 @@ void Camera::update() {
 }
 
 void Camera::translateLocal(const glm::vec3 &translation) {
-    auto globalTranslation = translation.x * u + translation.y * v + translation.z * w;
+    auto globalTranslation =
+        translation.x * u + translation.y * v + translation.z * w;
     this->position += globalTranslation;
     this->lookAt += globalTranslation;
-
 }
 
 Scene::Scene(int width, int height) : width(width), height(height) {}
@@ -76,11 +79,11 @@ void Scene::initCornellBoxScene() {
               << duration.count() << "s." << std::endl;
 }
 
-void Scene::setCamera(const Camera& camera) {
+void Scene::setCamera(const Camera &camera) {
     this->camera = camera;
     this->camera.sceneData = &this->sceneData;
 }
-Camera& Scene::getCamera() { return camera; }
+Camera &Scene::getCamera() { return camera; }
 
 void Scene::initSimpleObjMeshSceneData() {
     sceneData = {};
@@ -118,11 +121,16 @@ void Scene::initSimpleObjMeshData() {
     std::string teapotPath = modelsPathStr + "\\teapot.obj";
 
     // define materials
-    materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.2f, 0.6f, 0.8f), glm::vec4(0.0f));
-    materials.emplace_back(MaterialType::METAL, glm::vec3(0.8f, 0.6f, 0.2f), glm::vec4(0.0f));
-    materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.5), glm::vec4(0.0f));
-    materials.emplace_back(MaterialType::EMITTER, glm::vec3(1.0f), glm::vec4(0.0f));
-    materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.2f, 0.8f, 0.6f), glm::vec4(0.0f));
+    materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.2f, 0.6f, 0.8f),
+                           glm::vec4(0.0f));
+    materials.emplace_back(MaterialType::METAL, glm::vec3(0.8f, 0.6f, 0.2f),
+                           glm::vec4(0.0f));
+    materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.5),
+                           glm::vec4(0.0f));
+    materials.emplace_back(MaterialType::EMITTER, glm::vec3(1.0f),
+                           glm::vec4(0.0f));
+    materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.2f, 0.8f, 0.6f),
+                           glm::vec4(0.0f));
 
     // load meshes
     auto mesh = std::make_shared<vkMesh::ObjMesh>();
@@ -146,22 +154,28 @@ void Scene::initSimpleObjMeshData() {
     auto mesh5Index = addMesh(mesh5);
 
     // create objects
-    objects.emplace_back(meshIndex, 0, glm::translate(glm::mat4(1.0f), glm::vec3(-2.0f, -0.5f, -2.0f)));
-    objects.emplace_back(mesh2Index, 1, glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, -0.5f, -2.0f)));
+    objects.emplace_back(
+        meshIndex, 0,
+        glm::translate(glm::mat4(1.0f), glm::vec3(-2.0f, -0.5f, -2.0f)));
+    objects.emplace_back(
+        mesh2Index, 1,
+        glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, -0.5f, -2.0f)));
 
     auto mesh3Transform = glm::mat4(1.0f);
-    mesh3Transform = glm::translate(mesh3Transform, glm::vec3(0.0f, -2.0f, 0.0f));
+    mesh3Transform =
+        glm::translate(mesh3Transform, glm::vec3(0.0f, -2.0f, 0.0f));
     mesh3Transform = glm::scale(mesh3Transform, glm::vec3(5.0f));
     objects.emplace_back(mesh3Index, 2, mesh3Transform);
 
-    //TODO transform for emitter currently broken?
+    // TODO transform for emitter currently broken?
     auto mesh4Transform = glm::mat4(1.0f);
-    //mesh4Transform = glm::translate(mesh4Transform, glm::vec3(0.0f, 0.0f, 0.0f));
-    //mesh4Transform = glm::scale(mesh4Transform, glm::vec3(100.0f));
+    // mesh4Transform = glm::translate(mesh4Transform, glm::vec3(0.0f, 0.0f,
+    // 0.0f)); mesh4Transform = glm::scale(mesh4Transform, glm::vec3(100.0f));
     objects.emplace_back(mesh4Index, 3, mesh4Transform);
 
     auto mesh5Transform = glm::mat4(1.0f);
-    mesh5Transform = glm::translate(mesh5Transform, glm::vec3(-0.0f, -0.5f, -3.0f));
+    mesh5Transform =
+        glm::translate(mesh5Transform, glm::vec3(-0.0f, -0.5f, -3.0f));
     mesh5Transform = glm::scale(mesh5Transform, glm::vec3(0.3f));
     objects.emplace_back(mesh5Index, 4, mesh5Transform);
 
@@ -172,7 +186,7 @@ void Scene::initCornellBoxSceneData() {
     sceneData = {};
     startTime = std::chrono::high_resolution_clock::now();
     sceneData.time = 0.0f;
-    sceneData.spp = 1;
+    sceneData.spp = 4;
     sceneData.maxRayBounces = 2;
     sceneData.triangleCount = triangles.size();
 
@@ -209,10 +223,14 @@ void Scene::initCornellBoxMeshData() {
     std::string dragonPath = cornellBoxDirPath + "\\dragon_low_poly.obj";
 
     // create materials
-    materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.5f), glm::vec4(0.0f));
-    materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(1.0f, 0.0f, 0.0f), glm::vec4(0.0f));
-    materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.0f, 1.0f, 0.0f), glm::vec4(0.0f));
-    materials.emplace_back(MaterialType::EMITTER, glm::vec3(40.0f), glm::vec4(0.0f));
+    materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.5f),
+                           glm::vec4(0.0f));
+    materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(1.0f, 0.0f, 0.0f),
+                           glm::vec4(0.0f));
+    materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.0f, 1.0f, 0.0f),
+                           glm::vec4(0.0f));
+    materials.emplace_back(MaterialType::EMITTER, glm::vec3(40.0f),
+                           glm::vec4(0.0f));
 
     // load meshes
     auto cBoxBaseMesh = std::make_shared<vkMesh::ObjMesh>();
@@ -248,24 +266,30 @@ void Scene::initCornellBoxMeshData() {
     auto emitterMeshIndex = addMesh(lightPanelMesh);
 
     auto bunnyTransform = glm::mat4(1.0f);
-    bunnyTransform = glm::translate(bunnyTransform, glm::vec3(-7.0f, 1.0f, 0.0f));
-    bunnyTransform = glm::scale(bunnyTransform, glm::vec3(0.75f));
+    // bunnyTransform = glm::translate(bunnyTransform, glm::vec3(-7.0f, 1.0f,
+    // 0.0f)); bunnyTransform = glm::scale(bunnyTransform, glm::vec3(0.75f));
 
     // auto bunnyTransform2 = glm::mat4(1.0f);
-    // bunnyTransform2 = glm::translate(bunnyTransform2, glm::vec3(3.0f, 1.0f, 0.0f));
-    // bunnyTransform2 = glm::scale(bunnyTransform2, glm::vec3(0.75f));
+    // bunnyTransform2 = glm::translate(bunnyTransform2, glm::vec3(3.0f, 1.0f,
+    // 0.0f)); bunnyTransform2 = glm::scale(bunnyTransform2, glm::vec3(0.75f));
 
     // create graphics objects, can reuse materials and meshes arbitrarily
     objects.emplace_back(cBoxBaseMeshIndex, 0, glm::mat4(1.0f));
     objects.emplace_back(cBoxRedMeshIndex, 1, glm::mat4(1.0f));
     objects.emplace_back(cBoxGreenMeshIndex, 2, glm::mat4(1.0f));
     objects.emplace_back(smallBoxMeshIndex, 0, glm::mat4(1.0f));
-    objects.emplace_back(smallBoxMeshIndex, 0, glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(20.0f, 1.0f, 0.0f)), glm::vec3(0.5f)));
-    objects.emplace_back(smallBoxMeshIndex, 0, glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(-20.0f, 1.0f, 0.0f)), glm::vec3(0.1f)));
+    // objects.emplace_back(smallBoxMeshIndex, 0,
+    // glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(20.0f, 1.0f, 0.0f)),
+    // glm::vec3(0.5f))); objects.emplace_back(smallBoxMeshIndex, 0,
+    // glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(-20.0f, 1.0f,
+    // 0.0f)), glm::vec3(0.1f)));
     objects.emplace_back(bunnyMeshIndex, 0, bunnyTransform);
     objects.emplace_back(largeBoxMeshIndex, 0, glm::mat4(1.0f));
     // objects.emplace_back(bunnyMeshIndex, 0, bunnyTransform2);
-    objects.emplace_back(emitterMeshIndex, 3, glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, -1.0f, 0.0f))); // NOTE @can: -1.0 for demonstration purposes
+    // objects.emplace_back(emitterMeshIndex, 3, glm::translate(glm::mat4(1.0f),
+    // glm::vec3(0.0f, -1.0f, 0.0f))); // NOTE @can: -1.0 for demonstration
+    // purposes
+    objects.emplace_back(emitterMeshIndex, 3, glm::mat4(1.0f));
     objects.emplace_back(dragonMeshIndex, 0, glm::mat4(1.0f));
 
     initScene();
@@ -339,8 +363,8 @@ void Scene::updateTopLevelLeafNodes(const int nodesConsumed,
 
 void Scene::initScene() {
     // fill pointers in graphics objects
-    //TODO ugly, better solution
-    for (auto& object : objects) {
+    // TODO ugly, better solution
+    for (auto &object : objects) {
         object.mesh = meshes[object.meshId].get();
         object.material = &materials[object.materialId];
     }
@@ -351,7 +375,7 @@ void Scene::initScene() {
 
     std::vector<size_t> meshIdsInOrder;
     std::unordered_set<size_t> meshIdsUsed;
-    for (const auto& object : objects) {
+    for (const auto &object : objects) {
         meshIdsUsed.insert(object.meshId);
     }
     for (auto meshId : meshIdsUsed) {
@@ -362,18 +386,20 @@ void Scene::initScene() {
     auto nodesConsumed = 0;
     auto triangleIndexConsumed = 0;
 
-    std::unordered_map<size_t, size_t> meshIdToObjectId; // for mesh id, contains object index of object that first used the mesh
+    // for mesh id, contains object index of object that first used the mesh
+    std::unordered_map<size_t, size_t> meshIdToObjectId;
     std::unordered_set<size_t> objectIndicesMissed;
     for (size_t i = 0; i < objects.size(); i++) {
-        auto& object = objects[i];
-        auto& material = materials[object.materialId];
+        auto &object = objects[i];
+        auto &material = materials[object.materialId];
 
         bool meshAlreadyUsed = meshIdToObjectId.contains(object.meshId);
 
         if (!meshAlreadyUsed) {
-            auto& bottomLevelBvh = bottomLevelBVHs[object.meshId];
+            auto &bottomLevelBvh = bottomLevelBVHs[object.meshId];
 
-            for (const auto &triangle: meshes[object.meshId]->getTriangleList()) {
+            for (const auto &triangle :
+                 meshes[object.meshId]->getTriangleList()) {
                 triangles.push_back(triangle);
             }
 
@@ -381,37 +407,34 @@ void Scene::initScene() {
                 EmitterData emitter;
                 int firstTriangleIdx = triangleIndices.size();
                 int endTriangleIdx =
-                        firstTriangleIdx + bottomLevelBVHs[object.meshId].primitiveIndices.size() - 1;
-                emitter.properties = glm::vec4(firstTriangleIdx, endTriangleIdx,
-                                               meshes[object.meshId]->getArea(), object.meshId);
+                    firstTriangleIdx +
+                    bottomLevelBVHs[object.meshId].primitiveIndices.size() - 1;
+                emitter.properties =
+                    glm::vec4(firstTriangleIdx, endTriangleIdx,
+                              meshes[object.meshId]->getArea(), i);
                 emitterData.push_back(emitter);
             }
 
             updateTriangleIndices(bottomLevelBvh.primitiveIndices, true);
 
             updateTopLevelLeafNodes(nodesConsumed, object.transform, i,
-                                    material.type, material.genericProperty, material.albedo);
+                                    material.type, material.genericProperty,
+                                    material.albedo);
 
-            updateBottomLevelBVHNodes(bottomLevelBvh.linearBVHNodes, nodesConsumed, triangleIndexConsumed,
+            updateBottomLevelBVHNodes(bottomLevelBvh.linearBVHNodes,
+                                      nodesConsumed, triangleIndexConsumed,
                                       bottomLevelBvh.primitiveIndices.size());
 
             meshIdToObjectId[object.meshId] = i;
         } else {
             auto firstUsageObjectId = meshIdToObjectId[object.meshId];
-            auto existingNodeStart = meshIdTotopLevelLeafNode[firstUsageObjectId].mainProperties.x;
+            auto existingNodeStart =
+                meshIdTotopLevelLeafNode[firstUsageObjectId].mainProperties.x;
             updateTopLevelLeafNodes(existingNodeStart, object.transform, i,
-                                    material.type, material.genericProperty, material.albedo);
-
+                                    material.type, material.genericProperty,
+                                    material.albedo);
         }
-
     }
-
-
-    //TODO
-    // we need to update top level leaf node' bottom level root index such that
-    // the mesh that we want to reuse points to the correct bottom level BVH
-    //meshIdTotopLevelLeafNode[bunny2.id].mainProperties.x =
-    //        meshIdTotopLevelLeafNode[bunny.id].mainProperties.x;
 
     // build top level BVH
     BVH bvh(1, PartitionStrategy::SurfaceAreaHeuristic);
@@ -420,7 +443,7 @@ void Scene::initScene() {
     topLevelBVH.swap(bvh.linearBVHNodes);
 }
 
-size_t Scene::addMesh(const std::shared_ptr<AbstractMesh>& mesh) {
+size_t Scene::addMesh(const std::shared_ptr<AbstractMesh> &mesh) {
     BVH bvh(2, PartitionStrategy::SurfaceAreaHeuristic);
     bvh.build(mesh->getTriangleList());
     meshes.push_back(mesh);
@@ -428,11 +451,10 @@ size_t Scene::addMesh(const std::shared_ptr<AbstractMesh>& mesh) {
     return meshes.size() - 1;
 }
 
-size_t Scene::addMaterial(const Material& material) {
+size_t Scene::addMaterial(const Material &material) {
     materials.push_back(material);
     return materials.size() - 1;
 }
-
 
 BoundingBox GraphicsObject::getBoundingBox() const {
     return BoundingBox::Transform(transform, mesh->getBoundingBox());
