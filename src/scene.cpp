@@ -248,8 +248,8 @@ void Scene::initCornellBoxMeshData() {
     auto emitterMeshIndex = addMesh(lightPanelMesh);
 
     auto bunnyTransform = glm::mat4(1.0f);
-    // bunnyTransform = glm::translate(bunnyTransform, glm::vec3(-7.0f, 1.0f, 0.0f));
-    // bunnyTransform = glm::scale(bunnyTransform, glm::vec3(0.75f));
+    bunnyTransform = glm::translate(bunnyTransform, glm::vec3(-7.0f, 1.0f, 0.0f));
+    bunnyTransform = glm::scale(bunnyTransform, glm::vec3(0.75f));
 
     // auto bunnyTransform2 = glm::mat4(1.0f);
     // bunnyTransform2 = glm::translate(bunnyTransform2, glm::vec3(3.0f, 1.0f, 0.0f));
