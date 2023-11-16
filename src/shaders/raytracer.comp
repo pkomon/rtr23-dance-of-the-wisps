@@ -213,13 +213,11 @@ bool isBoundingBoxHit(Ray ray, BVHNode node, vec3 invDir);
 bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
                  inout Intersection its);
 bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
-                   bool isShadowRay, inout Intersection its,
-                   TopLevelLeafNode leafNode);
+                   bool isShadowRay, inout Intersection its, uint meshIdx);
 bool rayIntersectScene(Ray ray, bool isShadowRay, inout Intersection its);
 bool rayIntersectTopLevelBVH(Ray ray, bool isShadowRay, inout Intersection its);
 bool rayIntersectBottomLevelBVH(Ray ray, bool isShadowRay,
-                                inout Intersection its,
-                                TopLevelLeafNode topLevelLeafNode);
+                                inout Intersection its, uint meshIdx);
 
 // Integrators
 vec3 LiBSDFSampling(Ray ray);
@@ -323,10 +321,8 @@ bool rayIntersectTopLevelBVH(Ray ray, bool isShadowRay,
                 uint meshIdx = objMeshIndexData.objMeshIndices[
                     node.childIndex + i
                 ];
-                TopLevelLeafNode topLevelLeafNode =
-                    topLevelLeafData.topLevelLeafNodes[meshIdx];
                 bool isBottomLevelHit = rayIntersectBottomLevelBVH(
-                    ray, isShadowRay, its, topLevelLeafNode);
+                    ray, isShadowRay, its, meshIdx);
                 if (isBottomLevelHit) {
                     its.meshIdx = meshIdx;
                     isHit = true;
@@ -367,8 +363,10 @@ bool rayIntersectTopLevelBVH(Ray ray, bool isShadowRay,
 }
 
 bool rayIntersectBottomLevelBVH(Ray ray, bool isShadowRay,
-                                inout Intersection its,
-                                TopLevelLeafNode topLevelLeafNode) {
+                                inout Intersection its, uint meshIdx) {
+    TopLevelLeafNode topLevelLeafNode =
+        topLevelLeafData.topLevelLeafNodes[meshIdx];
+
     // we apply model transform only in the bottom level
     Ray objectRay;
     objectRay.origin = (
@@ -399,8 +397,7 @@ bool rayIntersectBottomLevelBVH(Ray ray, bool isShadowRay,
                     ];
                     bool isTriHit = isTriangleHit(objectRay, triangle,
                                                   RAY_EPSILON, tMax,
-                                                  isShadowRay, its,
-                                                  topLevelLeafNode);
+                                                  isShadowRay, its, meshIdx);
                     if (isTriHit) {
                         isHit = true;
                         if (isShadowRay) {
@@ -923,8 +920,9 @@ bool isSphereHit(Ray ray, Sphere sphere, float tMin, float tMax,
 }
 
 bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
-                   bool isShadowRay, inout Intersection its,
-                   TopLevelLeafNode leafNode) {
+                   bool isShadowRay, inout Intersection its, uint meshIdx) {
+    TopLevelLeafNode leafNode = topLevelLeafData.topLevelLeafNodes[meshIdx];
+
     its.attempts++;
     
     // get the edge vectors a-b, a-c, and the normal
@@ -973,7 +971,9 @@ bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
 
     if (t > tMin && t < tMax) {
         its.t = t;
-        its.p = rayAt(ray, its.t);
+        vec3 pHit = rayAt(ray, its.t);
+        // Note: Not sure how efficient this is...
+        its.p = (inverse(leafNode.inverseModel) * vec4(pHit, 1.0)).xyz;
         its.materialType = leafNode.mainProperties.y;
         its.albedo = leafNode.albedo.xyz;
         its.genericProperty = leafNode.genericProperty;
