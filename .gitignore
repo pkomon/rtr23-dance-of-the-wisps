@@ -2,3 +2,4 @@
 *.spv
 /cmake-build*
 .idea/*
+*.blend1
