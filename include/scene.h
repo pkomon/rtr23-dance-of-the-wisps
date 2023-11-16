@@ -96,27 +96,21 @@ public:
     int width, height;
     std::chrono::high_resolution_clock::time_point startTime;
 
-    void initSimpleObjMeshScene();
-    void initCornellBoxScene();
-
-    void setCamera(const Camera& camera);
-    Camera& getCamera();
-
     std::vector<std::shared_ptr<AbstractMesh>> meshes;
     std::vector<BVH> bottomLevelBVHs;
     std::vector<Material> materials;
     std::vector<GraphicsObject> objects;
 
+    void setCamera(const Camera& camera);
+    Camera& getCamera();
+    void initCornellBoxScene();
     void initScene();
-
     size_t addMesh(const std::shared_ptr<AbstractMesh>& mesh);
     size_t addMaterial(const Material& material);
 
 private:
     Camera camera = Camera(sceneData);
 
-    void initSimpleObjMeshSceneData();
-    void initSimpleObjMeshData();
     void initCornellBoxSceneData();
     void initCornellBoxMeshData();
 
