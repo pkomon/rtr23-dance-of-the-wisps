@@ -57,17 +57,6 @@ void Camera::translateLocal(const glm::vec3 &translation) {
 
 Scene::Scene(int width, int height) : width(width), height(height) {}
 
-void Scene::initSimpleObjMeshScene() {
-    auto startTime = std::chrono::high_resolution_clock::now();
-    initSimpleObjMeshData();
-    initSimpleObjMeshSceneData();
-    auto endTime = std::chrono::high_resolution_clock::now();
-    auto duration =
-        std::chrono::duration_cast<std::chrono::seconds>(endTime - startTime);
-    std::cout << "Scene (including bottom and top level BVH) built in "
-              << duration.count() << "s." << std::endl;
-}
-
 void Scene::initCornellBoxScene() {
     auto startTime = std::chrono::high_resolution_clock::now();
     initCornellBoxMeshData();
@@ -84,103 +73,6 @@ void Scene::setCamera(const Camera &camera) {
     this->camera.sceneData = &this->sceneData;
 }
 Camera &Scene::getCamera() { return camera; }
-
-void Scene::initSimpleObjMeshSceneData() {
-    sceneData = {};
-    startTime = std::chrono::high_resolution_clock::now();
-    sceneData.time = 0.0f;
-    sceneData.spp = 32;
-    sceneData.maxRayBounces = 3;
-    sceneData.triangleCount = triangles.size();
-
-    camera.width = width;
-    camera.height = height;
-    camera.position = {0.0f, 0.0f, -6.0f};
-    camera.lookAt = {0.0f, 0.0f, -1.0f};
-    camera.verticalFov = 90.0f;
-    camera.defocusAngle = 5.0f;
-    camera.focusDistance = 3.0f;
-    camera.update();
-}
-
-void Scene::initSimpleObjMeshData() {
-    // NOTE: this is ugly, but ok for now
-    auto currentPath = std::filesystem::current_path(); // this should be root
-    std::string modelsPathStr{currentPath.string() + std::string("\\models")};
-    if (!std::filesystem::is_directory(
-            std::filesystem::status(modelsPathStr))) {
-        std::string msg = "Please run the application from the project root,";
-        msg += " or modify access to the shaders directory manually.";
-        msg += " See also Engine::make_pipeline().";
-        throw std::runtime_error(msg);
-    }
-
-    std::string meshPath1 = modelsPathStr + "\\simpleTriangle.obj";
-    std::string meshPath2 = modelsPathStr + "\\simplePlane.obj";
-    std::string meshPath3 = modelsPathStr + "\\ground.obj";
-    std::string teapotPath = modelsPathStr + "\\teapot.obj";
-
-    // define materials
-    materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.2f, 0.6f, 0.8f),
-                           glm::vec4(0.0f));
-    materials.emplace_back(MaterialType::METAL, glm::vec3(0.8f, 0.6f, 0.2f),
-                           glm::vec4(0.0f));
-    materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.5),
-                           glm::vec4(0.0f));
-    materials.emplace_back(MaterialType::EMITTER, glm::vec3(1.0f),
-                           glm::vec4(0.0f));
-    materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.2f, 0.8f, 0.6f),
-                           glm::vec4(0.0f));
-
-    // load meshes
-    auto mesh = std::make_shared<vkMesh::ObjMesh>();
-    mesh->load(meshPath1);
-    auto meshIndex = addMesh(mesh);
-
-    auto mesh2 = std::make_shared<vkMesh::ObjMesh>();
-    mesh2->load(meshPath2);
-    auto mesh2Index = addMesh(mesh2);
-
-    auto mesh3 = std::make_shared<vkMesh::ObjMesh>();
-    mesh3->load(meshPath3);
-    auto mesh3Index = addMesh(mesh3);
-
-    auto mesh4 = std::make_shared<vkMesh::ObjMesh>();
-    mesh4->load(meshPath2);
-    auto mesh4Index = addMesh(mesh4);
-
-    auto mesh5 = std::make_shared<vkMesh::ObjMesh>();
-    mesh5->load(teapotPath);
-    auto mesh5Index = addMesh(mesh5);
-
-    // create objects
-    objects.emplace_back(
-        meshIndex, 0,
-        glm::translate(glm::mat4(1.0f), glm::vec3(-2.0f, -0.5f, -2.0f)));
-    objects.emplace_back(
-        mesh2Index, 1,
-        glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, -0.5f, -2.0f)));
-
-    auto mesh3Transform = glm::mat4(1.0f);
-    mesh3Transform =
-        glm::translate(mesh3Transform, glm::vec3(0.0f, -2.0f, 0.0f));
-    mesh3Transform = glm::scale(mesh3Transform, glm::vec3(5.0f));
-    objects.emplace_back(mesh3Index, 2, mesh3Transform);
-
-    // TODO transform for emitter currently broken?
-    auto mesh4Transform = glm::mat4(1.0f);
-    // mesh4Transform = glm::translate(mesh4Transform, glm::vec3(0.0f, 0.0f,
-    // 0.0f)); mesh4Transform = glm::scale(mesh4Transform, glm::vec3(100.0f));
-    objects.emplace_back(mesh4Index, 3, mesh4Transform);
-
-    auto mesh5Transform = glm::mat4(1.0f);
-    mesh5Transform =
-        glm::translate(mesh5Transform, glm::vec3(-0.0f, -0.5f, -3.0f));
-    mesh5Transform = glm::scale(mesh5Transform, glm::vec3(0.3f));
-    objects.emplace_back(mesh5Index, 4, mesh5Transform);
-
-    initScene();
-}
 
 void Scene::initCornellBoxSceneData() {
     sceneData = {};
