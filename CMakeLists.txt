@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16.3)
 
-project(VulkanTutorial)
+project(RTR-W2023)
 
 set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
@@ -48,7 +48,7 @@ if(AUTO_LOCATE_VULKAN)
 else()
 	message(STATUS "Attempting to locate Vulkan SDK using manual path......")
 	set(VULKAN_SDK "C:/VulkanSDK")
-	set(VULKAN_VERSION "1.3.261.1")
+	set(VULKAN_VERSION "1.3.268.0")
 	set(VULKAN_PATH "${VULKAN_SDK}/${VULKAN_VERSION}")
 	message(STATUS "Using manual specified path: ${VULKAN_PATH}")
 
@@ -118,3 +118,46 @@ target_link_libraries(${PROJECT_NAME} ${VULKAN_LIB_LIST})
 # Define C++ version to be used for building the project
 set_property(TARGET ${PROJECT_NAME} PROPERTY CXX_STANDARD 20)
 set_property(TARGET ${PROJECT_NAME} PROPERTY CXX_STANDARD_REQUIRED ON)
+
+# Check if glslangValidator is available
+find_program(GLSLANG_VALIDATOR NAMES glslangValidator)
+
+if(GLSLANG_VALIDATOR)
+	function(compile_glsl_shader INPUT_FILE OUTPUT_FILE)
+        set(TEMP_OUTPUT_FILE "${CMAKE_CURRENT_BINARY_DIR}/shader_compilation_log.txt")
+
+        add_custom_command(
+            OUTPUT ${OUTPUT_FILE}
+            COMMAND ${GLSLANG_VALIDATOR} -V ${INPUT_FILE} -o ${OUTPUT_FILE} > ${TEMP_OUTPUT_FILE} 2>&1 || (exit 0)
+            DEPENDS ${INPUT_FILE}
+            COMMENT "Compiling ${INPUT_FILE} to ${OUTPUT_FILE}"
+            VERBATIM
+        )
+
+        add_custom_target(dummy_target ALL DEPENDS ${OUTPUT_FILE})
+
+        add_custom_command(
+            TARGET dummy_target
+            POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E echo "GLSL Shader Compilation Errors (if any). Result of the compilation can also be found at ${TEMP_OUTPUT_FILE}."
+            COMMAND ${CMAKE_COMMAND} -E cat ${TEMP_OUTPUT_FILE}
+            WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+            COMMENT "Checking shader compilation result."
+            VERBATIM
+        )
+    endfunction()
+
+    # Example usage: Compile a shader file
+    set(SHADER_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/raytracer.comp")
+    set(SPIRV_OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/raytracer.spv")
+
+    compile_glsl_shader(${SHADER_SOURCE} ${SPIRV_OUTPUT})
+
+    # Add your target and link the generated SPIR-V file
+    add_custom_target("${PROJECT_NAME}-Shader" DEPENDS ${SPIRV_OUTPUT})
+
+    # Optionally, you can add this target as a dependency of another target
+    add_dependencies(${PROJECT_NAME} "${PROJECT_NAME}-Shader")
+else()
+    message(WARNING "glslangValidator not found. Unable to compile GLSL shaders. You may try to compile the shader file using ${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/shader_compiler.bat file.")
+endif()

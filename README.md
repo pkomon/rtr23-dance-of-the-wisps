@@ -9,7 +9,7 @@ You can download Vulkan SDK [here](https://vulkan.lunarg.com/sdk/home#windows).
 ### Tips
 - Currently only Windows supported.
 - Beware the path of shader files are obtained dynamically using ```std::filepath::current_path(fileName)```. If necessary, please modify it accordingly, and then build it. See also ```Engine::make_pipeline()```. This must be improved in the future.
-- Beware that shader files needs to be compiled before each build (_assuming there has been a change in the shader files_). For that please run ```./shader_compiler.bat``` in the __projectRoot/src/shaders__ folder. Make sure that the compilation ends with no errors. __In the future, please automate this process including running this script before each build and stop build process in case of encountered errors in shader files.__
+- Beware that shader files needs to be compiled before each build (_assuming there has been a change in the shader files_). CMake tries to automate this process using `GLSLANG_VALIDATOR` (see also `CMakeLists.txt` at the project root). However, if `GLSLANG_VALIDATOR` isn't found by CMake, you have to compile shader file(s) manually. For that please run ```./shader_compiler.bat``` in the __projectRoot/src/shaders__ folder. Make sure that the compilation ends with no errors.
 - Beware the Vulkan path entered in __src/shaders/shader_compiler.bat__. Modify it accordingly.\
 - For devs: Careful with the use of code formatter. The order of included files matter.
 - Beware that validation layers are "hardcodedly" on. In the future, this must be configurable by the user.
