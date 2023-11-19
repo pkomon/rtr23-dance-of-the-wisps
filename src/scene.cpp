@@ -113,12 +113,15 @@ void Scene::initCornellBoxMeshData() {
     // std::string bunnyPath = cornellBoxDirPath + "\\bunny.obj";
     std::string bunnyPath = cornellBoxDirPath + "\\bunny_low_poly.obj";
     std::string dragonPath = cornellBoxDirPath + "\\dragon_low_poly.obj";
+    // std::string testTriSmallPath = cornellBoxDirPath +
+    // "\\test_triangle_small.obj"; std::string testTriLargePath =
+    // cornellBoxDirPath + "\\test_triangle_large.obj";
 
     // create materials
     materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.5f),
                            glm::vec4(0.0f));
     materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(1.0f, 0.0f, 0.0f),
-                           glm::vec4(0.0f));
+                           glm::vec4(0.0f), TextureType::CHECKERED);
     materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.0f, 1.0f, 0.0f),
                            glm::vec4(0.0f));
     materials.emplace_back(MaterialType::EMITTER, glm::vec3(40.0f),
@@ -141,6 +144,14 @@ void Scene::initCornellBoxMeshData() {
     smallBox->load(smallBoxPath);
     auto smallBoxMeshIndex = addMesh(smallBox);
 
+    // auto testTriSmall = std::make_shared<vkMesh::ObjMesh>();
+    // testTriSmall->load(testTriSmallPath);
+    // auto testTriSmallMeshIndex = addMesh(testTriSmall);
+
+    // auto testTriLarge = std::make_shared<vkMesh::ObjMesh>();
+    // testTriLarge->load(testTriLargePath);
+    // auto testTriLargeMeshIndex = addMesh(testTriLarge);
+
     auto largeBox = std::make_shared<vkMesh::ObjMesh>();
     largeBox->load(largeBoxPath);
     auto largeBoxMeshIndex = addMesh(largeBox);
@@ -157,30 +168,26 @@ void Scene::initCornellBoxMeshData() {
     lightPanelMesh->load(lightPanelPath);
     auto emitterMeshIndex = addMesh(lightPanelMesh);
 
-    auto bunnyTransform = glm::mat4(1.0f);
-    // bunnyTransform = glm::translate(bunnyTransform, glm::vec3(-7.0f, 1.0f,
-    // 0.0f)); bunnyTransform = glm::scale(bunnyTransform, glm::vec3(0.75f));
-
-    // auto bunnyTransform2 = glm::mat4(1.0f);
-    // bunnyTransform2 = glm::translate(bunnyTransform2, glm::vec3(3.0f, 1.0f,
-    // 0.0f)); bunnyTransform2 = glm::scale(bunnyTransform2, glm::vec3(0.75f));
-
     // create graphics objects, can reuse materials and meshes arbitrarily
     objects.emplace_back(cBoxBaseMeshIndex, 0, glm::mat4(1.0f));
     objects.emplace_back(cBoxRedMeshIndex, 1, glm::mat4(1.0f));
     objects.emplace_back(cBoxGreenMeshIndex, 2, glm::mat4(1.0f));
     objects.emplace_back(smallBoxMeshIndex, 0, glm::mat4(1.0f));
-    // objects.emplace_back(smallBoxMeshIndex, 0,
-    // glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(20.0f, 1.0f, 0.0f)),
-    // glm::vec3(0.5f))); objects.emplace_back(smallBoxMeshIndex, 0,
-    // glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(-20.0f, 1.0f,
-    // 0.0f)), glm::vec3(0.1f)));
-    objects.emplace_back(bunnyMeshIndex, 0, bunnyTransform);
+
+    auto smallBox2Transform = glm::scale(
+        glm::translate(glm::mat4(1.0f), glm::vec3(-10.0f, 0.0f, 0.0f)),
+        glm::vec3(0.5f));
+    objects.emplace_back(smallBoxMeshIndex, 0, smallBox2Transform);
+
+    // objects.emplace_back(testTriSmallMeshIndex, 0, glm::mat4(1.0f));
+    // objects.emplace_back(testTriLargeMeshIndex, 0, glm::mat4(1.0f));
+    // objects.emplace_back(testTriLargeMeshIndex, 0, glm::scale(
+    //     glm::translate(glm::mat4(1.0f), glm::vec3(-10.0f, 0.0f, 0.0f)),
+    //     glm::vec3(0.5f)));
+    // objects.emplace_back(testTriLargeMeshIndex, 0, glm::mat4(1.0f));
+
+    objects.emplace_back(bunnyMeshIndex, 0, glm::mat4(1.0f));
     objects.emplace_back(largeBoxMeshIndex, 0, glm::mat4(1.0f));
-    // objects.emplace_back(bunnyMeshIndex, 0, bunnyTransform2);
-    // objects.emplace_back(emitterMeshIndex, 3, glm::translate(glm::mat4(1.0f),
-    // glm::vec3(0.0f, -1.0f, 0.0f))); // NOTE @can: -1.0 for demonstration
-    // purposes
     objects.emplace_back(emitterMeshIndex, 3, glm::mat4(1.0f));
     objects.emplace_back(dragonMeshIndex, 0, glm::mat4(1.0f));
 
@@ -241,12 +248,14 @@ void Scene::updateTopLevelLeafNodes(const int nodesConsumed,
                                     const glm::mat4 &model, const size_t meshId,
                                     const MaterialType materialType,
                                     const glm::vec4 &genericProperty,
-                                    const glm::vec3 &albedo) {
+                                    const glm::vec3 &albedo,
+                                    const TextureType textureType) {
     TopLevelLeafNode topLevelLeafNode;
     topLevelLeafNode.inverseModel = glm::inverse(model);
     topLevelLeafNode.mainProperties = glm::vec<4, int>(
         nodesConsumed,
-        static_cast<std::underlying_type_t<MaterialType>>(materialType), 0, 0);
+        static_cast<std::underlying_type_t<MaterialType>>(materialType),
+        static_cast<std::underlying_type_t<TextureType>>(textureType), 0);
     topLevelLeafNode.genericProperty = genericProperty;
     topLevelLeafNode.albedo = glm::vec4(albedo.x, albedo.y, albedo.z, 0.0);
     meshIdTotopLevelLeafNode.insert(
@@ -311,7 +320,7 @@ void Scene::initScene() {
 
             updateTopLevelLeafNodes(nodesConsumed, object.transform, i,
                                     material.type, material.genericProperty,
-                                    material.albedo);
+                                    material.albedo, material.textureType);
 
             updateBottomLevelBVHNodes(bottomLevelBvh.linearBVHNodes,
                                       nodesConsumed, triangleIndexConsumed,
@@ -324,7 +333,7 @@ void Scene::initScene() {
                 meshIdTotopLevelLeafNode[firstUsageObjectId].mainProperties.x;
             updateTopLevelLeafNodes(existingNodeStart, object.transform, i,
                                     material.type, material.genericProperty,
-                                    material.albedo);
+                                    material.albedo, material.textureType);
         }
     }
 

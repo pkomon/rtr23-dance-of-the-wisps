@@ -32,7 +32,8 @@ namespace vkMesh {
         void readNormalData(const std::vector<std::string> &words);
         void readFaceData(const std::vector<std::string> &words);
         void readCorner(const std::string &vertexDescription,
-                        glm::vec3 &cornerX, glm::vec3& normalX);
+                        glm::vec3 &cornerX, glm::vec3& normalX,
+                        glm::vec2& texCoordX);
 
         float getArea() const override;
         BoundingBox getBoundingBox() const override;

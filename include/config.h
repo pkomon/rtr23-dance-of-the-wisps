@@ -50,6 +50,7 @@ struct TopLevelLeafNode {
     // The use case are:
     //      *  - x: bottomLevelRootIndex
     //      *  - y: materialType of the bottom level.
+    //      *  - z: textureType of the bottom level.
     //      *  - Rest: Padding.
     glm::vec4 genericProperty;
     // The use case are:
@@ -69,5 +70,18 @@ enum class PipelineTypes {
 };
 
 enum class MaterialType { DIFFUSE = 0, METAL = 1, DIELECTRIC = 2, EMITTER = 3 };
+
+/**
+ * @brief Represents types of textures.
+ * 
+ * - UNDEFINED: No texture.
+ * - CHECKERED: Checkered texture.
+ * - BITMAP: Bitmap texture.
+ */
+enum class TextureType { 
+    UNDEFINED = 0,
+    CHECKERED = 1,
+    BITMAP = 2
+};
 
 std::vector<std::string> split(std::string line, std::string delimiter);
