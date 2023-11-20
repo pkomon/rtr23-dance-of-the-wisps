@@ -285,5 +285,10 @@ Material GltfSceneLoader::getMaterialFromGltfMaterial(const tinygltf::Material &
         }
     }
 
+    std::cout << "\ttype: " << static_cast<int>(material.type) << std::endl
+              << "\talbedo:" << material.albedo.x << ", " << material.albedo.y << ", " << material.albedo.z << std::endl
+              << "\tgeneric_property: " << material.genericProperty.x << ", " << material.genericProperty.y << ", "
+              << material.genericProperty.z << ", " << material.genericProperty.w << std::endl;
+
     return material;
 }
