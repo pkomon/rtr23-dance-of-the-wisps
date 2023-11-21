@@ -58,3 +58,11 @@ void Mesh::calculateTriangleList() {
 std::vector<Triangle> Mesh::getTriangleList() const {
     return triangleList;
 }
+
+bool Mesh::isMeshUsable() const {
+    return !vertices.empty() && !indices.empty() && !normals.empty();
+}
+
+bool Mesh::hasTexCoord() const {
+    return !uvs.empty();
+}

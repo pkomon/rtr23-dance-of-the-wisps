@@ -91,3 +91,11 @@ BoundingBox vkMesh::ObjMesh::getBoundingBox() const { return bBox; }
 std::vector<Triangle> vkMesh::ObjMesh::getTriangleList() const {
     return triangles;
 }
+
+bool vkMesh::ObjMesh::isMeshUsable() const {
+    return !v.empty() && !vn.empty();
+}
+
+bool vkMesh::ObjMesh::hasTexCoord() const {
+    return !vt.empty();
+}

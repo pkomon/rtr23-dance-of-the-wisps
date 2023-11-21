@@ -4,8 +4,8 @@
 
 int main() {
     try {
-        double aspectRatio {1.0 / 1.0};
-        int imageWidth {512};
+        double aspectRatio {16.0 / 9.0};
+        int imageWidth {1920};
         int imageHeight = static_cast<int>(imageWidth / aspectRatio);
         imageHeight = (imageHeight < 1) ? 1 : imageHeight;
 

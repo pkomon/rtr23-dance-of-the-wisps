@@ -1,6 +1,7 @@
 #include "scene.h"
 #include "bvh.h"
 #include "obj_mesh.h"
+#include <sstream>
 #include <unordered_set>
 
 Camera::Camera(SceneData &sceneData) : sceneData(&sceneData) {}
@@ -61,6 +62,7 @@ void Scene::initCornellBoxScene() {
     auto startTime = std::chrono::high_resolution_clock::now();
     initCornellBoxMeshData();
     initCornellBoxSceneData();
+    controlScene();
     auto endTime = std::chrono::high_resolution_clock::now();
     auto duration =
         std::chrono::duration_cast<std::chrono::seconds>(endTime - startTime);
@@ -87,7 +89,7 @@ void Scene::initCornellBoxSceneData() {
     camera.position = {0.0f, 0.0f, 100.0f};
     camera.lookAt = {0.0f, 0.0f, -1.0f};
     camera.verticalFov = 35.0f;
-    camera.defocusAngle = 0.0f;
+    camera.defocusAngle = 0.5f;
     camera.update();
 }
 
@@ -95,8 +97,12 @@ void Scene::initCornellBoxMeshData() {
     // NOTE: this is ugly, but ok for now
     auto currentPath = std::filesystem::current_path(); // this should be root
     std::string modelsPathStr{currentPath.string() + std::string("\\models")};
+    std::string texturesPathStr{currentPath.string() +
+                                std::string("\\textures")};
     if (!std::filesystem::is_directory(
-            std::filesystem::status(modelsPathStr))) {
+            std::filesystem::status(modelsPathStr)) ||
+        !std::filesystem::is_directory(
+            std::filesystem::status(texturesPathStr))) {
         std::string msg = "Please run the application from the project root,";
         msg += " or modify access to the shaders directory manually.";
         msg += " See also Engine::make_pipeline().";
@@ -113,15 +119,15 @@ void Scene::initCornellBoxMeshData() {
     // std::string bunnyPath = cornellBoxDirPath + "\\bunny.obj";
     std::string bunnyPath = cornellBoxDirPath + "\\bunny_low_poly.obj";
     std::string dragonPath = cornellBoxDirPath + "\\dragon_low_poly.obj";
-    // std::string testTriSmallPath = cornellBoxDirPath +
-    // "\\test_triangle_small.obj"; std::string testTriLargePath =
-    // cornellBoxDirPath + "\\test_triangle_large.obj";
+
+    // textures
+    std::string bricksJpgPath = texturesPathStr + "\\bricks.jpg";
 
     // create materials
     materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.5f),
                            glm::vec4(0.0f));
     materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(1.0f, 0.0f, 0.0f),
-                           glm::vec4(0.0f), TextureType::CHECKERED);
+                           glm::vec4(0.0f), TextureType::BITMAP);
     materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.0f, 1.0f, 0.0f),
                            glm::vec4(0.0f));
     materials.emplace_back(MaterialType::EMITTER, glm::vec3(40.0f),
@@ -135,6 +141,7 @@ void Scene::initCornellBoxMeshData() {
     auto cBoxRedMesh = std::make_shared<vkMesh::ObjMesh>();
     cBoxRedMesh->load(cBoxRedPath);
     auto cBoxRedMeshIndex = addMesh(cBoxRedMesh);
+    meshIdToImagePath[cBoxRedMeshIndex] = bricksJpgPath;
 
     auto cBoxGreenMesh = std::make_shared<vkMesh::ObjMesh>();
     cBoxGreenMesh->load(cBoxGreenPath);
@@ -143,14 +150,6 @@ void Scene::initCornellBoxMeshData() {
     auto smallBox = std::make_shared<vkMesh::ObjMesh>();
     smallBox->load(smallBoxPath);
     auto smallBoxMeshIndex = addMesh(smallBox);
-
-    // auto testTriSmall = std::make_shared<vkMesh::ObjMesh>();
-    // testTriSmall->load(testTriSmallPath);
-    // auto testTriSmallMeshIndex = addMesh(testTriSmall);
-
-    // auto testTriLarge = std::make_shared<vkMesh::ObjMesh>();
-    // testTriLarge->load(testTriLargePath);
-    // auto testTriLargeMeshIndex = addMesh(testTriLarge);
 
     auto largeBox = std::make_shared<vkMesh::ObjMesh>();
     largeBox->load(largeBoxPath);
@@ -178,13 +177,6 @@ void Scene::initCornellBoxMeshData() {
         glm::translate(glm::mat4(1.0f), glm::vec3(-10.0f, 0.0f, 0.0f)),
         glm::vec3(0.5f));
     objects.emplace_back(smallBoxMeshIndex, 0, smallBox2Transform);
-
-    // objects.emplace_back(testTriSmallMeshIndex, 0, glm::mat4(1.0f));
-    // objects.emplace_back(testTriLargeMeshIndex, 0, glm::mat4(1.0f));
-    // objects.emplace_back(testTriLargeMeshIndex, 0, glm::scale(
-    //     glm::translate(glm::mat4(1.0f), glm::vec3(-10.0f, 0.0f, 0.0f)),
-    //     glm::vec3(0.5f)));
-    // objects.emplace_back(testTriLargeMeshIndex, 0, glm::mat4(1.0f));
 
     objects.emplace_back(bunnyMeshIndex, 0, glm::mat4(1.0f));
     objects.emplace_back(largeBoxMeshIndex, 0, glm::mat4(1.0f));
@@ -249,13 +241,15 @@ void Scene::updateTopLevelLeafNodes(const int nodesConsumed,
                                     const MaterialType materialType,
                                     const glm::vec4 &genericProperty,
                                     const glm::vec3 &albedo,
-                                    const TextureType textureType) {
+                                    const TextureType textureType,
+                                    const int hasTexCoord) {
     TopLevelLeafNode topLevelLeafNode;
     topLevelLeafNode.inverseModel = glm::inverse(model);
     topLevelLeafNode.mainProperties = glm::vec<4, int>(
         nodesConsumed,
         static_cast<std::underlying_type_t<MaterialType>>(materialType),
-        static_cast<std::underlying_type_t<TextureType>>(textureType), 0);
+        static_cast<std::underlying_type_t<TextureType>>(textureType),
+        hasTexCoord);
     topLevelLeafNode.genericProperty = genericProperty;
     topLevelLeafNode.albedo = glm::vec4(albedo.x, albedo.y, albedo.z, 0.0);
     meshIdTotopLevelLeafNode.insert(
@@ -295,6 +289,7 @@ void Scene::initScene() {
         auto &material = materials[object.materialId];
 
         bool meshAlreadyUsed = meshIdToObjectId.contains(object.meshId);
+        const int hasTexCoord = object.mesh->hasTexCoord() ? 1 : -1;
 
         if (!meshAlreadyUsed) {
             auto &bottomLevelBvh = bottomLevelBVHs[object.meshId];
@@ -320,7 +315,8 @@ void Scene::initScene() {
 
             updateTopLevelLeafNodes(nodesConsumed, object.transform, i,
                                     material.type, material.genericProperty,
-                                    material.albedo, material.textureType);
+                                    material.albedo, material.textureType,
+                                    hasTexCoord);
 
             updateBottomLevelBVHNodes(bottomLevelBvh.linearBVHNodes,
                                       nodesConsumed, triangleIndexConsumed,
@@ -333,7 +329,8 @@ void Scene::initScene() {
                 meshIdTotopLevelLeafNode[firstUsageObjectId].mainProperties.x;
             updateTopLevelLeafNodes(existingNodeStart, object.transform, i,
                                     material.type, material.genericProperty,
-                                    material.albedo, material.textureType);
+                                    material.albedo, material.textureType,
+                                    hasTexCoord);
         }
     }
 
@@ -359,4 +356,17 @@ size_t Scene::addMaterial(const Material &material) {
 
 BoundingBox GraphicsObject::getBoundingBox() const {
     return BoundingBox::Transform(transform, mesh->getBoundingBox());
+}
+
+void Scene::controlScene() {
+    for (const auto &graphicsObj : objects) {
+        if (!graphicsObj.mesh->isMeshUsable()) {
+            std::stringstream msg;
+            msg << "Mesh (id=" << graphicsObj.meshId << ") is not usable.";
+            msg << " Please make sure that it has vertices, and normals.";
+            throw std::runtime_error(msg.str());
+        }
+    }
+
+    // TODO ...
 }

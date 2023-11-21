@@ -51,7 +51,7 @@ struct TopLevelLeafNode {
     //      *  - x: bottomLevelRootIndex
     //      *  - y: materialType of the bottom level.
     //      *  - z: textureType of the bottom level.
-    //      *  - Rest: Padding.
+    //      *  - w: positive integer if it has texture coordinates.
     glm::vec4 genericProperty;
     // The use case are:
     //      * 1. Parameter for material type:
@@ -67,6 +67,10 @@ struct TopLevelLeafNode {
 
 enum class PipelineTypes {
     RAYTRACE,
+};
+
+enum class DescriptorSetTypes {
+    RAYTRACE_SET_0, RAYTRACE_SET_1
 };
 
 enum class MaterialType { DIFFUSE = 0, METAL = 1, DIELECTRIC = 2, EMITTER = 3 };

@@ -92,9 +92,9 @@ struct Intersection {
     int materialType;
     Frame shadingFrame;   // based on the shading normal
     Frame geometricFrame; // based on the true geometry
-    int attempts;
+    int attempts;         // intersection attempts, see also LiIntersections()
     uint meshIdx;         // index of the mesh, if hit, otherwise -1
-    vec2 uv;
+    vec2 uv;              // uv coordinates of the mesh
     int textureType;
 };
 
@@ -119,6 +119,7 @@ struct TopLevelLeafNode {
     //      *  - x: bottomLevelRootIndex
     //      *  - y: materialType of the bottom level.
     //      *  - z: textureType of the bottom level.
+    //      *  - w: positive integer if it has texture coordinates.
     vec4 genericProperty;
     // The use case are:
     //      * 1. Parameter for material type:
@@ -201,6 +202,8 @@ layout(std140, binding = 7) readonly buffer TopLevelLeafData {
 layout(std140, binding = 8) readonly buffer EmitterData {
     Emitter emitters[];
 } emitterData;
+
+layout (set = 1, binding = 0) uniform sampler2D textures; // TODO array
 
 // Global variables
 float seed = 0.0;
@@ -480,7 +483,6 @@ vec3 LiMIS(Ray r) {
     }
     
     while (true) {
-        // if (depth >= sceneData.maxRayBounces) {
         if (depth >= sceneData.maxRayBounces && randomFloat() >= rrProb) {
             break;
         }
@@ -1000,8 +1002,14 @@ bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
                                 + u * triangle.normalB + v * triangle.normalC;
         interpolatedNormal = normalize(interpolatedNormal); // being safe
         its.shadingFrame.n = interpolatedNormal;
-        its.uv = (1.0 - u - v) * triangle.texCoordA + u * triangle.texCoordB
-               + v * triangle.texCoordC;
+
+        if (leafNode.mainProperties.w > 0) {
+            // mesh has texture coordinates
+            its.uv = (1.0 - u - v) * triangle.texCoordA + u * triangle.texCoordB
+                   + v * triangle.texCoordC;
+        } else {
+            its.uv = vec2(u, v);
+        }
 
         // intersection found
         if (isShadowRay) {
@@ -1379,6 +1387,8 @@ vec3 evalTexture(Intersection its) {
         } else {
             return vec3(1.0);
         }
+    } else if (its.textureType == BITMAP_TEXTURE) {
+        return texture(textures, its.uv).xyz;
     } else {
         // default: UNDEFINED_TEXTURE
         return its.albedo;
