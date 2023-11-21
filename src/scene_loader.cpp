@@ -159,8 +159,11 @@ glm::mat4 GltfSceneLoader::getTransformFromGltfNodeAsMat4(const tinygltf::Node &
     }
 
     if (!node.rotation.empty()) {
-        auto quat = glm::quat(node.rotation[3], node.rotation[0], node.rotation[1], node.rotation[2]);
-        transform = transform * glm::mat4_cast(quat);
+        auto rotation = glm::quat(static_cast<float>(node.rotation[3]),
+                                  static_cast<float>(node.rotation[0]),
+                                  static_cast<float>(node.rotation[1]),
+                                  static_cast<float>(node.rotation[2]));
+        transform = transform * glm::mat4_cast(rotation);
     }
 
     if (!node.scale.empty()) {
@@ -284,6 +287,11 @@ Material GltfSceneLoader::getMaterialFromGltfMaterial(const tinygltf::Material &
             material.albedo *= static_cast<float>(brightnessFactor);
         }
     }
+
+    std::cout << "\ttype: " << static_cast<int>(material.type) << std::endl
+              << "\talbedo:" << material.albedo.x << ", " << material.albedo.y << ", " << material.albedo.z << std::endl
+              << "\tgeneric_property: " << material.genericProperty.x << ", " << material.genericProperty.y << ", "
+              << material.genericProperty.z << ", " << material.genericProperty.w << std::endl;
 
     return material;
 }
