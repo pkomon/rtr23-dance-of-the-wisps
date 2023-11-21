@@ -181,7 +181,7 @@ Camera GltfSceneLoader::getCameraFromGltfNode(const tinygltf::Node &node, const 
     auto camera = Camera();
     auto transform = getTransformFromGltfNodeAsMat4(node);
     camera.position = glm::vec3(transform * glm::vec4(0, 0, 0, 1));
-    camera.lookAt = glm::vec3(transform * glm::vec4(0, 0, -1, 1));
+    camera.lookAt = glm::vec3(transform * glm::vec4(0, 0, -100, 1));
     camera.verticalFov = glm::degrees(static_cast<float>(gltfCamera.perspective.yfov));
 
     std::cout << "\tposition: " << camera.position.x << ", "
