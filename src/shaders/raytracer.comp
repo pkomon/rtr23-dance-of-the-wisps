@@ -982,7 +982,8 @@ bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
         // assuming we have vertex normals(!)
         vec3 interpolatedNormal = (1.0 - u - v) * triangle.normalA 
                                 + u * triangle.normalB + v * triangle.normalC;
-        interpolatedNormal = normalize(interpolatedNormal); // being safe
+        // transform interpolated normal to world space
+        interpolatedNormal = normalize((transpose(leafNode.inverseModel) * vec4(interpolatedNormal, 1.0)).xyz);
         its.shadingFrame.n = interpolatedNormal;
 
         // intersection found
