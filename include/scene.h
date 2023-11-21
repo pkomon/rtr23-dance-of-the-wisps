@@ -109,6 +109,11 @@ public:
     void initScene();
     size_t addMesh(const std::shared_ptr<AbstractMesh> &mesh);
     size_t addMaterial(const Material &material);
+    /**
+     * @brief Adds a default texture "none.png" if no textures path is defined.
+     * Throws an error if the textures directory, or the file is not found.
+     */
+    void addDefaultTexture();
 
 private:
     Camera camera = Camera(sceneData);

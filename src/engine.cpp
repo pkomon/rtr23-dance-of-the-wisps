@@ -257,6 +257,10 @@ void Engine::finalizeSetup() {
 }
 
 void Engine::makeAssets() {
+    if (scene->meshIdToImagePath.empty()) {
+        scene->addDefaultTexture();
+    }
+
     // make a descriptor pool
     vkInit::DescriptorSetLayoutData bindings;
     bindings.count = 1;

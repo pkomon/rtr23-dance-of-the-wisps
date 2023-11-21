@@ -80,7 +80,7 @@ void Scene::initCornellBoxSceneData() {
     sceneData = {};
     startTime = std::chrono::high_resolution_clock::now();
     sceneData.time = 0.0f;
-    sceneData.spp = 4;
+    sceneData.spp = 1;
     sceneData.maxRayBounces = 2;
     sceneData.triangleCount = triangles.size();
 
@@ -369,4 +369,23 @@ void Scene::controlScene() {
     }
 
     // TODO ...
+}
+
+void Scene::addDefaultTexture() {
+    if (!meshIdToImagePath.empty()) {
+        return;
+    }
+
+    auto currentPath = std::filesystem::current_path(); // this should be root
+    std::string texturesPathStr{currentPath.string() +
+                                std::string("\\textures")};
+    if (!std::filesystem::is_directory(
+            std::filesystem::status(texturesPathStr))) {
+        std::string msg = "Couldn't find textures directory to access default";
+        msg += " texture (projectRoot/textures/none.png).";
+        throw std::runtime_error(msg);
+    }
+
+    std::string nonePngPath = texturesPathStr + "\\none.png";
+    meshIdToImagePath[0] = nonePngPath;
 }
