@@ -21,6 +21,7 @@
 #include <mutex>
 
 # define M_PI 3.14159265358979323846  /* pi */
+const size_t MAX_TEXTURES = 8;
 
 /**
  * @brief Represents a BVH node. For efficiency reasons parameters

@@ -192,13 +192,6 @@ vkImage::Texture::Texture(TextureInputBundle inputBundle) {
     free(pixels);
     makeView();
     makeSampler();
-    makeDescriptorSet();
-}
-
-void vkImage::Texture::use(vk::CommandBuffer commandBuffer,
-                           vk::PipelineLayout pipelineLayout) {
-    commandBuffer.bindDescriptorSets(vk::PipelineBindPoint::eCompute,
-                                     pipelineLayout, 1, descriptorSet, nullptr);
 }
 
 vkImage::Texture::~Texture() {
@@ -289,22 +282,11 @@ void vkImage::Texture::makeSampler() {
     }
 }
 
-void vkImage::Texture::makeDescriptorSet() {
-    descriptorSet =
-        vkInit::allocateDescriptorSet(logicalDevice, descriptorPool, layout);
-
+vk::DescriptorImageInfo vkImage::Texture::makeDescriptorImageInfo() {
     vk::DescriptorImageInfo imageDescriptor;
     imageDescriptor.imageLayout = vk::ImageLayout::eShaderReadOnlyOptimal;
     imageDescriptor.imageView = imageView;
     imageDescriptor.sampler = sampler;
 
-    vk::WriteDescriptorSet descWrite;
-    descWrite.dstSet = descriptorSet;
-    descWrite.dstBinding = 0;
-    descWrite.dstArrayElement = 0;
-    descWrite.descriptorType = vk::DescriptorType::eCombinedImageSampler;
-    descWrite.descriptorCount = 1;
-    descWrite.pImageInfo = &imageDescriptor;
-
-    logicalDevice.updateDescriptorSets(descWrite, nullptr);
+    return imageDescriptor;
 }

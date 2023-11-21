@@ -1,0 +1,1 @@
+Please do not remove file `none.png` since it is used as default texture to fill in the absence of provided textures.

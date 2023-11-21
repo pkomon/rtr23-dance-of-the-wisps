@@ -56,13 +56,14 @@ void Camera::translateLocal(const glm::vec3 &translation) {
     this->lookAt += globalTranslation;
 }
 
-Scene::Scene(int width, int height) : width(width), height(height) {}
+Scene::Scene(int width, int height) : width(width), height(height) {
+    meshIdToImagePath.reserve(MAX_TEXTURES);
+}
 
 void Scene::initCornellBoxScene() {
     auto startTime = std::chrono::high_resolution_clock::now();
     initCornellBoxMeshData();
     initCornellBoxSceneData();
-    controlScene();
     auto endTime = std::chrono::high_resolution_clock::now();
     auto duration =
         std::chrono::duration_cast<std::chrono::seconds>(endTime - startTime);
@@ -122,6 +123,8 @@ void Scene::initCornellBoxMeshData() {
 
     // textures
     std::string bricksJpgPath = texturesPathStr + "\\bricks.jpg";
+    std::string greenAlgPngPath =
+        texturesPathStr + "\\green-alginate-cescg.png";
 
     // create materials
     materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.5f),
@@ -129,7 +132,7 @@ void Scene::initCornellBoxMeshData() {
     materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(1.0f, 0.0f, 0.0f),
                            glm::vec4(0.0f), TextureType::BITMAP);
     materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.0f, 1.0f, 0.0f),
-                           glm::vec4(0.0f));
+                           glm::vec4(0.0f), TextureType::BITMAP);
     materials.emplace_back(MaterialType::EMITTER, glm::vec3(40.0f),
                            glm::vec4(0.0f));
 
@@ -146,6 +149,7 @@ void Scene::initCornellBoxMeshData() {
     auto cBoxGreenMesh = std::make_shared<vkMesh::ObjMesh>();
     cBoxGreenMesh->load(cBoxGreenPath);
     auto cBoxGreenMeshIndex = addMesh(cBoxGreenMesh);
+    meshIdToImagePath[cBoxGreenMeshIndex] = greenAlgPngPath;
 
     auto smallBox = std::make_shared<vkMesh::ObjMesh>();
     smallBox->load(smallBoxPath);
@@ -359,26 +363,34 @@ BoundingBox GraphicsObject::getBoundingBox() const {
 }
 
 void Scene::controlScene() {
+    std::stringstream msg;
     for (const auto &graphicsObj : objects) {
         if (!graphicsObj.mesh->isMeshUsable()) {
-            std::stringstream msg;
             msg << "Mesh (id=" << graphicsObj.meshId << ") is not usable.";
             msg << " Please make sure that it has vertices, and normals.";
             throw std::runtime_error(msg.str());
         }
     }
 
+    if (meshIdToImagePath.size() > MAX_TEXTURES) {
+        msg << "Textures in the scene exceeds the maximum amount (="
+            << MAX_TEXTURES << ") of allowed of textures.";
+        throw std::runtime_error(msg.str());
+    }
+
     // TODO ...
 }
 
-void Scene::addDefaultTexture() {
-    if (!meshIdToImagePath.empty()) {
+void Scene::addDefaultTextures() {
+    const auto texturesSize = meshIdToImagePath.size();
+    if (texturesSize == MAX_TEXTURES) {
         return;
     }
 
-    auto currentPath = std::filesystem::current_path(); // this should be root
-    std::string texturesPathStr{currentPath.string() +
-                                std::string("\\textures")};
+    // this should be root
+    const auto currentPath = std::filesystem::current_path();
+    const std::string texturesPathStr{currentPath.string() +
+                                      std::string("\\textures")};
     if (!std::filesystem::is_directory(
             std::filesystem::status(texturesPathStr))) {
         std::string msg = "Couldn't find textures directory to access default";
@@ -386,6 +398,8 @@ void Scene::addDefaultTexture() {
         throw std::runtime_error(msg);
     }
 
-    std::string nonePngPath = texturesPathStr + "\\none.png";
-    meshIdToImagePath[0] = nonePngPath;
+    const std::string nonePngPath = texturesPathStr + "\\none.png";
+    for (int i = texturesSize; i < MAX_TEXTURES; ++i) {
+        meshIdToImagePath[texturesSize + i] = nonePngPath;
+    }
 }

@@ -62,8 +62,7 @@ namespace vkImage {
         Texture(TextureInputBundle inputBundle);
         ~Texture();
 
-        void use(vk::CommandBuffer commandBuffer,
-                 vk::PipelineLayout pipelineLayout);
+        vk::DescriptorImageInfo makeDescriptorImageInfo();
     
     private:
         int width, height, channels;
@@ -90,6 +89,5 @@ namespace vkImage {
         void populate();
         void makeView();
         void makeSampler();
-        void makeDescriptorSet();
     };
 }

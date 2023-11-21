@@ -113,14 +113,18 @@ public:
      * @brief Adds a default texture "none.png" if no textures path is defined.
      * Throws an error if the textures directory, or the file is not found.
      */
-    void addDefaultTexture();
+    void addDefaultTextures();
+    /**
+     * @brief Controls the current state of the scene and throws an error if
+     * something is not found to be valid.
+     */
+    void controlScene();
 
 private:
     Camera camera = Camera(sceneData);
 
     void initCornellBoxSceneData();
     void initCornellBoxMeshData();
-    void controlScene();
 
     /**
      * @brief Updates triangleIndices with the provided indices. Does not check

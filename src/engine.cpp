@@ -12,6 +12,7 @@
 Engine::Engine(GLFWwindow *window, Scene *scene) {
     this->window = window;
     this->scene = scene;
+    scene->controlScene();
 
     makeInstance();
     makeDevice();
@@ -145,14 +146,16 @@ void Engine::makeDescriptorSetLayouts() {
         vkInit::makeDescriptorSetLayout(device, bindings);
 
     // textures buffer
-    bindings.count = 1;
-    bindings.indices[0] = 0;
-    bindings.types[0] = vk::DescriptorType::eCombinedImageSampler;
-    bindings.counts[0] = 1;
-    bindings.stages[0] = vk::ShaderStageFlagBits::eCompute;
+    vkInit::DescriptorSetLayoutData bindings2;
+
+    bindings2.count = 1;
+    bindings2.indices.push_back(0);
+    bindings2.types.push_back(vk::DescriptorType::eCombinedImageSampler);
+    bindings2.counts.push_back(MAX_TEXTURES);
+    bindings2.stages.push_back(vk::ShaderStageFlagBits::eCompute);
 
     typeToFrameSetLayout[DescriptorSetTypes::RAYTRACE_SET_1] =
-        vkInit::makeDescriptorSetLayout(device, bindings);
+        vkInit::makeDescriptorSetLayout(device, bindings2);
 }
 
 void Engine::makePipeline() {
@@ -257,18 +260,27 @@ void Engine::finalizeSetup() {
 }
 
 void Engine::makeAssets() {
-    if (scene->meshIdToImagePath.empty()) {
-        scene->addDefaultTexture();
+    prepareTextures();
+
+    for (int i = 0; i < maxFramesInFlight; i++) {
+        prepareFrame(i);
+    }
+}
+
+void Engine::prepareTextures() {
+    if (scene->meshIdToImagePath.size() != MAX_TEXTURES) {
+        scene->addDefaultTextures();
     }
 
     // make a descriptor pool
     vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = 1;
-    bindings.types.push_back(vk::DescriptorType::eCombinedImageSampler);
+    bindings.count = scene->meshIdToImagePath.size();
+    bindings.types.reserve(MAX_TEXTURES);
+    for (int i = 0; i < MAX_TEXTURES; ++i) {
+        bindings.types.push_back(vk::DescriptorType::eCombinedImageSampler);
+    }
     typeToFrameDescriptorPool[DescriptorSetTypes::RAYTRACE_SET_1] =
-        vkInit::makeDescriptorPool(
-            device, static_cast<uint32_t>(scene->meshIdToImagePath.size()),
-            bindings);
+        vkInit::makeDescriptorPool(device, MAX_TEXTURES, bindings);
 
     // prepare textures
     vkImage::TextureInputBundle textureInfo;
@@ -280,14 +292,29 @@ void Engine::makeAssets() {
         typeToFrameSetLayout[DescriptorSetTypes::RAYTRACE_SET_1];
     textureInfo.descriptorPool =
         typeToFrameDescriptorPool[DescriptorSetTypes::RAYTRACE_SET_1];
+
+    std::vector<vk::DescriptorImageInfo> descImgInfos;
+    descImgInfos.reserve(MAX_TEXTURES);
     for (const auto &[meshId, textureName] : scene->meshIdToImagePath) {
         textureInfo.fileName = textureName.c_str();
         meshIdToTexture[meshId] = new vkImage::Texture(textureInfo);
+        descImgInfos.push_back(
+            meshIdToTexture[meshId]->makeDescriptorImageInfo());
     }
 
-    for (int i = 0; i < maxFramesInFlight; i++) {
-        prepareFrame(i);
-    }
+    texturesDescSet = vkInit::allocateDescriptorSet(
+        device, typeToFrameDescriptorPool[DescriptorSetTypes::RAYTRACE_SET_1],
+        typeToFrameSetLayout[DescriptorSetTypes::RAYTRACE_SET_1]);
+
+    vk::WriteDescriptorSet descWrite;
+    descWrite.dstSet = texturesDescSet;
+    descWrite.dstBinding = 0;
+    descWrite.dstArrayElement = 0;
+    descWrite.descriptorType = vk::DescriptorType::eCombinedImageSampler;
+    descWrite.descriptorCount = meshIdToTexture.size();
+    descWrite.pImageInfo = descImgInfos.data();
+
+    device.updateDescriptorSets(descWrite, nullptr);
 }
 
 void Engine::prepareScene(vk::CommandBuffer commandBuffer) {}
@@ -332,9 +359,9 @@ void Engine::prepareFrame(uint32_t imageIdx) {
             topLevelLeafNodes.size() * sizeof(TopLevelLeafNode));
 
         // copy emitter data
-        frame.emitterDataBuffer.copyMemory(
-            (void *)scene->emitterData.data(),
-            scene->emitterData.size() * sizeof(EmitterData));
+        frame.emitterDataBuffer.copyMemory((void *)scene->emitterData.data(),
+                                           scene->emitterData.size() *
+                                               sizeof(EmitterData));
 
         loadedImageIndices.insert(imageIdx);
     }
@@ -385,11 +412,12 @@ void Engine::dispatchRaytrace(vk::CommandBuffer commandBufer, uint32_t imgIdx) {
         swapchainFrames[imgIdx]
             .typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0],
         nullptr);
-    for (const auto &[meshId, texture] : meshIdToTexture) {
-        // bind textures
-        texture->use(commandBufer,
-                     typeToPipelineLayout[PipelineTypes::RAYTRACE]);
-    }
+
+    // bind textures
+    commandBufer.bindDescriptorSets(
+        vk::PipelineBindPoint::eCompute,
+        typeToPipelineLayout[PipelineTypes::RAYTRACE], 1, texturesDescSet,
+        nullptr);
 
     commandBufer.dispatch(static_cast<uint32_t>(swapchainExtent.width / 8),
                           static_cast<uint32_t>(swapchainExtent.height / 8), 1);

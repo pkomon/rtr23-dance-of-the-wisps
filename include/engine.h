@@ -57,6 +57,7 @@ private:
         typeToFrameSetLayout;
     std::unordered_map<DescriptorSetTypes, vk::DescriptorPool>
         typeToFrameDescriptorPool;
+    vk::DescriptorSet texturesDescSet;
 
     // assets
     Scene *scene{nullptr};
@@ -80,6 +81,7 @@ private:
 
     // asset setup
     void makeAssets();
+    void prepareTextures();
 
     void prepareScene(vk::CommandBuffer commandBuffer);
     void prepareFrame(uint32_t imageIdx);

@@ -7,6 +7,7 @@ const float PI = 3.1415926535897932385;
 const float INV_PI = 0.31830988618379067154;
 const float INV_TWOPI = 0.15915494309189533577;
 const float INV_FOURPI = 0.07957747154594766788;
+const int MAX_TEXTURES = 8;
 
 // Material Types
 const int DIFFUSE_TYPE = 0;
@@ -157,9 +158,11 @@ layout (local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 // Storage and uniform buffers
 layout (binding = 0, rgba8) uniform image2D colorBuffer;
+
 layout(std140, binding = 1) readonly buffer TriangleData {
     Triangle triangles[];
 } triangleData;
+
 layout(set = 0, binding = 2) uniform SceneData {
     vec3 camPixel00Location;
     int triangleCount;
@@ -175,10 +178,6 @@ layout(set = 0, binding = 2) uniform SceneData {
     // padding: 0.0
 } sceneData;
 
-// Note by Can: Seriously... you wouldn't believe the stupid amount of time
-// that I spent to work this out. Apparently memory layout specifications such
-// as std140 matters... Learning things the hard way :-(
-// Tip for WGSL: to my knowledge you don't specify anything like this.
 layout(std430, binding = 3) readonly buffer TriangleIndexData {
     uint triangleIndices[];
 } triangleIndexData;
@@ -203,7 +202,7 @@ layout(std140, binding = 8) readonly buffer EmitterData {
     Emitter emitters[];
 } emitterData;
 
-layout (set = 1, binding = 0) uniform sampler2D textures; // TODO array
+layout (set = 1, binding = 0) uniform sampler2D textures[MAX_TEXTURES];
 
 // Global variables
 float seed = 0.0;
@@ -1388,7 +1387,7 @@ vec3 evalTexture(Intersection its) {
             return vec3(1.0);
         }
     } else if (its.textureType == BITMAP_TEXTURE) {
-        return texture(textures, its.uv).xyz;
+        return texture(textures[its.meshIdx], its.uv).xyz;
     } else {
         // default: UNDEFINED_TEXTURE
         return its.albedo;
