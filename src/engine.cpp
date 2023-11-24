@@ -159,20 +159,15 @@ void Engine::makeDescriptorSetLayouts() {
 }
 
 void Engine::makePipeline() {
-    // NOTE: this is ugly, but ok for now
-    auto currentPath = std::filesystem::current_path(); // this should be root
-    std::string shadersPathStr{currentPath.string() +
-                               std::string("\\src\\shaders")};
-    if (!std::filesystem::is_directory(
-            std::filesystem::status(shadersPathStr))) {
-        std::string msg = "Please run the application from the project root,";
-        msg += " or modify access to the shaders directory manually.";
-        msg += " See also Engine::make_pipeline().";
-        throw std::runtime_error(msg);
-    }
+    // current path should be project root
+    const auto currentPath = std::filesystem::current_path();
+    const std::string buildPathStr{currentPath.string() +
+                                   std::string("\\build")};
+    checkDirectoryExist(buildPathStr);
+    const std::string computeShaderPath = buildPathStr + "\\raytracer.spv";
+    checkFileExist(computeShaderPath);
 
     // Compute: Raytrace
-    std::string computeShaderPath = shadersPathStr + "\\raytracer.spv";
     vkInit::ComputePipelineBuilder computePipelineBuilder(device);
     computePipelineBuilder.specifyComputeShader(computeShaderPath);
     computePipelineBuilder.addDescriptorSetLayout(

@@ -95,36 +95,46 @@ void Scene::initCornellBoxSceneData() {
 }
 
 void Scene::initCornellBoxMeshData() {
-    // NOTE: this is ugly, but ok for now
-    auto currentPath = std::filesystem::current_path(); // this should be root
-    std::string modelsPathStr{currentPath.string() + std::string("\\models")};
-    std::string texturesPathStr{currentPath.string() +
-                                std::string("\\textures")};
-    if (!std::filesystem::is_directory(
-            std::filesystem::status(modelsPathStr)) ||
-        !std::filesystem::is_directory(
-            std::filesystem::status(texturesPathStr))) {
-        std::string msg = "Please run the application from the project root,";
-        msg += " or modify access to the shaders directory manually.";
-        msg += " See also Engine::make_pipeline().";
-        throw std::runtime_error(msg);
-    }
+    // current path should be project root
+    const auto currentPath =
+        std::filesystem::current_path(); // this should be root
+    const std::string modelsPathStr{currentPath.string() +
+                                    std::string("\\models")};
+    checkDirectoryExist(modelsPathStr);
 
+    const std::string texturesPathStr{currentPath.string() +
+                                      std::string("\\textures")};
+    checkDirectoryExist(texturesPathStr);
+
+    // ObjMesh paths
+    std::vector<std::string> filePaths;
     std::string cornellBoxDirPath = modelsPathStr + "\\cornell_box";
+    checkDirectoryExist(cornellBoxDirPath);
     std::string cBoxBasePath = cornellBoxDirPath + "\\cbox_base.obj";
+    filePaths.push_back(cBoxBasePath);
     std::string cBoxRedPath = cornellBoxDirPath + "\\cbox_red.obj";
+    filePaths.push_back(cBoxRedPath);
     std::string cBoxGreenPath = cornellBoxDirPath + "\\cbox_green.obj";
+    filePaths.push_back(cBoxGreenPath);
     std::string smallBoxPath = cornellBoxDirPath + "\\small_box.obj";
+    filePaths.push_back(smallBoxPath);
     std::string largeBoxPath = cornellBoxDirPath + "\\large_box.obj";
+    filePaths.push_back(largeBoxPath);
     std::string lightPanelPath = cornellBoxDirPath + "\\light.obj";
-    // std::string bunnyPath = cornellBoxDirPath + "\\bunny.obj";
+    filePaths.push_back(lightPanelPath);
     std::string bunnyPath = cornellBoxDirPath + "\\bunny_low_poly.obj";
+    filePaths.push_back(bunnyPath);
     std::string dragonPath = cornellBoxDirPath + "\\dragon_low_poly.obj";
+    filePaths.push_back(dragonPath);
 
-    // textures
+    // textures paths
     std::string bricksJpgPath = texturesPathStr + "\\bricks.jpg";
+    filePaths.push_back(bricksJpgPath);
     std::string greenAlgPngPath =
         texturesPathStr + "\\green-alginate-cescg.png";
+    filePaths.push_back(greenAlgPngPath);
+
+    checkFilesExist(filePaths);
 
     // create materials
     materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.5f),
@@ -387,18 +397,14 @@ void Scene::addDefaultTextures() {
         return;
     }
 
-    // this should be root
+    // currentPath should be project root
     const auto currentPath = std::filesystem::current_path();
     const std::string texturesPathStr{currentPath.string() +
                                       std::string("\\textures")};
-    if (!std::filesystem::is_directory(
-            std::filesystem::status(texturesPathStr))) {
-        std::string msg = "Couldn't find textures directory to access default";
-        msg += " texture (projectRoot/textures/none.png).";
-        throw std::runtime_error(msg);
-    }
+    checkDirectoryExist(texturesPathStr);
 
     const std::string nonePngPath = texturesPathStr + "\\none.png";
+    checkFileExist(nonePngPath);
     for (int i = texturesSize; i < MAX_TEXTURES; ++i) {
         meshIdToImagePath[texturesSize + i] = nonePngPath;
     }
