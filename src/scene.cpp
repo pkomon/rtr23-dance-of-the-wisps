@@ -1,6 +1,7 @@
 #include "scene.h"
 #include "bvh.h"
 #include "obj_mesh.h"
+#include <sstream>
 #include <unordered_set>
 
 Camera::Camera(SceneData &sceneData) : sceneData(&sceneData) {}
@@ -55,7 +56,9 @@ void Camera::translateLocal(const glm::vec3 &translation) {
     this->lookAt += globalTranslation;
 }
 
-Scene::Scene(int width, int height) : width(width), height(height) {}
+Scene::Scene(int width, int height) : width(width), height(height) {
+    meshIdToImagePath.reserve(MAX_TEXTURES);
+}
 
 void Scene::initCornellBoxScene() {
     auto startTime = std::chrono::high_resolution_clock::now();
@@ -78,7 +81,7 @@ void Scene::initCornellBoxSceneData() {
     sceneData = {};
     startTime = std::chrono::high_resolution_clock::now();
     sceneData.time = 0.0f;
-    sceneData.spp = 4;
+    sceneData.spp = 1;
     sceneData.maxRayBounces = 2;
     sceneData.triangleCount = triangles.size();
 
@@ -87,7 +90,7 @@ void Scene::initCornellBoxSceneData() {
     camera.position = {0.0f, 0.0f, 100.0f};
     camera.lookAt = {0.0f, 0.0f, -1.0f};
     camera.verticalFov = 35.0f;
-    camera.defocusAngle = 0.0f;
+    camera.defocusAngle = 0.5f;
     camera.update();
 }
 
@@ -95,8 +98,12 @@ void Scene::initCornellBoxMeshData() {
     // NOTE: this is ugly, but ok for now
     auto currentPath = std::filesystem::current_path(); // this should be root
     std::string modelsPathStr{currentPath.string() + std::string("\\models")};
+    std::string texturesPathStr{currentPath.string() +
+                                std::string("\\textures")};
     if (!std::filesystem::is_directory(
-            std::filesystem::status(modelsPathStr))) {
+            std::filesystem::status(modelsPathStr)) ||
+        !std::filesystem::is_directory(
+            std::filesystem::status(texturesPathStr))) {
         std::string msg = "Please run the application from the project root,";
         msg += " or modify access to the shaders directory manually.";
         msg += " See also Engine::make_pipeline().";
@@ -114,13 +121,18 @@ void Scene::initCornellBoxMeshData() {
     std::string bunnyPath = cornellBoxDirPath + "\\bunny_low_poly.obj";
     std::string dragonPath = cornellBoxDirPath + "\\dragon_low_poly.obj";
 
+    // textures
+    std::string bricksJpgPath = texturesPathStr + "\\bricks.jpg";
+    std::string greenAlgPngPath =
+        texturesPathStr + "\\green-alginate-cescg.png";
+
     // create materials
     materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.5f),
                            glm::vec4(0.0f));
     materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(1.0f, 0.0f, 0.0f),
-                           glm::vec4(0.0f));
+                           glm::vec4(0.0f), TextureType::BITMAP);
     materials.emplace_back(MaterialType::DIFFUSE, glm::vec3(0.0f, 1.0f, 0.0f),
-                           glm::vec4(0.0f));
+                           glm::vec4(0.0f), TextureType::BITMAP);
     materials.emplace_back(MaterialType::EMITTER, glm::vec3(40.0f),
                            glm::vec4(0.0f));
 
@@ -132,10 +144,12 @@ void Scene::initCornellBoxMeshData() {
     auto cBoxRedMesh = std::make_shared<vkMesh::ObjMesh>();
     cBoxRedMesh->load(cBoxRedPath);
     auto cBoxRedMeshIndex = addMesh(cBoxRedMesh);
+    meshIdToImagePath[cBoxRedMeshIndex] = bricksJpgPath;
 
     auto cBoxGreenMesh = std::make_shared<vkMesh::ObjMesh>();
     cBoxGreenMesh->load(cBoxGreenPath);
     auto cBoxGreenMeshIndex = addMesh(cBoxGreenMesh);
+    meshIdToImagePath[cBoxGreenMeshIndex] = greenAlgPngPath;
 
     auto smallBox = std::make_shared<vkMesh::ObjMesh>();
     smallBox->load(smallBoxPath);
@@ -157,30 +171,19 @@ void Scene::initCornellBoxMeshData() {
     lightPanelMesh->load(lightPanelPath);
     auto emitterMeshIndex = addMesh(lightPanelMesh);
 
-    auto bunnyTransform = glm::mat4(1.0f);
-    // bunnyTransform = glm::translate(bunnyTransform, glm::vec3(-7.0f, 1.0f,
-    // 0.0f)); bunnyTransform = glm::scale(bunnyTransform, glm::vec3(0.75f));
-
-    // auto bunnyTransform2 = glm::mat4(1.0f);
-    // bunnyTransform2 = glm::translate(bunnyTransform2, glm::vec3(3.0f, 1.0f,
-    // 0.0f)); bunnyTransform2 = glm::scale(bunnyTransform2, glm::vec3(0.75f));
-
     // create graphics objects, can reuse materials and meshes arbitrarily
     objects.emplace_back(cBoxBaseMeshIndex, 0, glm::mat4(1.0f));
     objects.emplace_back(cBoxRedMeshIndex, 1, glm::mat4(1.0f));
     objects.emplace_back(cBoxGreenMeshIndex, 2, glm::mat4(1.0f));
     objects.emplace_back(smallBoxMeshIndex, 0, glm::mat4(1.0f));
-    // objects.emplace_back(smallBoxMeshIndex, 0,
-    // glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(20.0f, 1.0f, 0.0f)),
-    // glm::vec3(0.5f))); objects.emplace_back(smallBoxMeshIndex, 0,
-    // glm::scale(glm::translate(glm::mat4(1.0f), glm::vec3(-20.0f, 1.0f,
-    // 0.0f)), glm::vec3(0.1f)));
-    objects.emplace_back(bunnyMeshIndex, 0, bunnyTransform);
+
+    auto smallBox2Transform = glm::scale(
+        glm::translate(glm::mat4(1.0f), glm::vec3(-10.0f, 0.0f, 0.0f)),
+        glm::vec3(0.5f));
+    objects.emplace_back(smallBoxMeshIndex, 0, smallBox2Transform);
+
+    objects.emplace_back(bunnyMeshIndex, 0, glm::mat4(1.0f));
     objects.emplace_back(largeBoxMeshIndex, 0, glm::mat4(1.0f));
-    // objects.emplace_back(bunnyMeshIndex, 0, bunnyTransform2);
-    // objects.emplace_back(emitterMeshIndex, 3, glm::translate(glm::mat4(1.0f),
-    // glm::vec3(0.0f, -1.0f, 0.0f))); // NOTE @can: -1.0 for demonstration
-    // purposes
     objects.emplace_back(emitterMeshIndex, 3, glm::mat4(1.0f));
     objects.emplace_back(dragonMeshIndex, 0, glm::mat4(1.0f));
 
@@ -241,12 +244,16 @@ void Scene::updateTopLevelLeafNodes(const int nodesConsumed,
                                     const glm::mat4 &model, const size_t meshId,
                                     const MaterialType materialType,
                                     const glm::vec4 &genericProperty,
-                                    const glm::vec3 &albedo) {
+                                    const glm::vec3 &albedo,
+                                    const TextureType textureType,
+                                    const int hasTexCoord) {
     TopLevelLeafNode topLevelLeafNode;
     topLevelLeafNode.inverseModel = glm::inverse(model);
     topLevelLeafNode.mainProperties = glm::vec<4, int>(
         nodesConsumed,
-        static_cast<std::underlying_type_t<MaterialType>>(materialType), 0, 0);
+        static_cast<std::underlying_type_t<MaterialType>>(materialType),
+        static_cast<std::underlying_type_t<TextureType>>(textureType),
+        hasTexCoord);
     topLevelLeafNode.genericProperty = genericProperty;
     topLevelLeafNode.albedo = glm::vec4(albedo.x, albedo.y, albedo.z, 0.0);
     meshIdTotopLevelLeafNode.insert(
@@ -286,6 +293,7 @@ void Scene::initScene() {
         auto &material = materials[object.materialId];
 
         bool meshAlreadyUsed = meshIdToObjectId.contains(object.meshId);
+        const int hasTexCoord = object.mesh->hasTexCoord() ? 1 : -1;
 
         if (!meshAlreadyUsed) {
             auto &bottomLevelBvh = bottomLevelBVHs[object.meshId];
@@ -311,7 +319,8 @@ void Scene::initScene() {
 
             updateTopLevelLeafNodes(nodesConsumed, object.transform, i,
                                     material.type, material.genericProperty,
-                                    material.albedo);
+                                    material.albedo, material.textureType,
+                                    hasTexCoord);
 
             updateBottomLevelBVHNodes(bottomLevelBvh.linearBVHNodes,
                                       nodesConsumed, triangleIndexConsumed,
@@ -324,7 +333,8 @@ void Scene::initScene() {
                 meshIdTotopLevelLeafNode[firstUsageObjectId].mainProperties.x;
             updateTopLevelLeafNodes(existingNodeStart, object.transform, i,
                                     material.type, material.genericProperty,
-                                    material.albedo);
+                                    material.albedo, material.textureType,
+                                    hasTexCoord);
         }
     }
 
@@ -350,4 +360,46 @@ size_t Scene::addMaterial(const Material &material) {
 
 BoundingBox GraphicsObject::getBoundingBox() const {
     return BoundingBox::Transform(transform, mesh->getBoundingBox());
+}
+
+void Scene::controlScene() {
+    std::stringstream msg;
+    for (const auto &graphicsObj : objects) {
+        if (!graphicsObj.mesh->isMeshUsable()) {
+            msg << "Mesh (id=" << graphicsObj.meshId << ") is not usable.";
+            msg << " Please make sure that it has vertices, and normals.";
+            throw std::runtime_error(msg.str());
+        }
+    }
+
+    if (meshIdToImagePath.size() > MAX_TEXTURES) {
+        msg << "Textures in the scene exceeds the maximum amount (="
+            << MAX_TEXTURES << ") of allowed of textures.";
+        throw std::runtime_error(msg.str());
+    }
+
+    // TODO ...
+}
+
+void Scene::addDefaultTextures() {
+    const auto texturesSize = meshIdToImagePath.size();
+    if (texturesSize == MAX_TEXTURES) {
+        return;
+    }
+
+    // this should be root
+    const auto currentPath = std::filesystem::current_path();
+    const std::string texturesPathStr{currentPath.string() +
+                                      std::string("\\textures")};
+    if (!std::filesystem::is_directory(
+            std::filesystem::status(texturesPathStr))) {
+        std::string msg = "Couldn't find textures directory to access default";
+        msg += " texture (projectRoot/textures/none.png).";
+        throw std::runtime_error(msg);
+    }
+
+    const std::string nonePngPath = texturesPathStr + "\\none.png";
+    for (int i = texturesSize; i < MAX_TEXTURES; ++i) {
+        meshIdToImagePath[texturesSize + i] = nonePngPath;
+    }
 }

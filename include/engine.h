@@ -8,7 +8,7 @@
 
 class Engine {
 public:
-    Engine(GLFWwindow *window, Scene* scene);
+    Engine(GLFWwindow *window, Scene *scene);
 
     ~Engine();
 
@@ -37,7 +37,11 @@ private:
     vk::Extent2D swapchainExtent;
 
     // pipeline related variables
-    std::vector<PipelineTypes> pipelineTypes = {{PipelineTypes::RAYTRACE}};
+    const std::vector<PipelineTypes> pipelineTypes = {
+        {PipelineTypes::RAYTRACE}};
+    const std::vector<DescriptorSetTypes> descriptorSetTypes = {
+        {DescriptorSetTypes::RAYTRACE_SET_0},
+        {DescriptorSetTypes::RAYTRACE_SET_1}};
     std::unordered_map<PipelineTypes, vk::PipelineLayout> typeToPipelineLayout;
     std::unordered_map<PipelineTypes, vk::Pipeline> typeToPipeline;
 
@@ -49,14 +53,16 @@ private:
     int maxFramesInFlight, frameNumber;
 
     // Descriptor objects
-    std::unordered_map<PipelineTypes, vk::DescriptorSetLayout>
+    std::unordered_map<DescriptorSetTypes, vk::DescriptorSetLayout>
         typeToFrameSetLayout;
-    std::unordered_map<PipelineTypes, vk::DescriptorPool>
+    std::unordered_map<DescriptorSetTypes, vk::DescriptorPool>
         typeToFrameDescriptorPool;
+    vk::DescriptorSet texturesDescSet;
 
     // assets
-    Scene* scene {nullptr};
+    Scene *scene{nullptr};
     std::set<int> loadedImageIndices;
+    std::unordered_map<size_t, vkImage::Texture *> meshIdToTexture;
 
     // instance setup
     void makeInstance();
@@ -75,6 +81,7 @@ private:
 
     // asset setup
     void makeAssets();
+    void prepareTextures();
 
     void prepareScene(vk::CommandBuffer commandBuffer);
     void prepareFrame(uint32_t imageIdx);

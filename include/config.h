@@ -21,6 +21,7 @@
 #include <mutex>
 
 # define M_PI 3.14159265358979323846  /* pi */
+const size_t MAX_TEXTURES = 8;
 
 /**
  * @brief Represents a BVH node. For efficiency reasons parameters
@@ -50,7 +51,8 @@ struct TopLevelLeafNode {
     // The use case are:
     //      *  - x: bottomLevelRootIndex
     //      *  - y: materialType of the bottom level.
-    //      *  - Rest: Padding.
+    //      *  - z: textureType of the bottom level.
+    //      *  - w: positive integer if it has texture coordinates.
     glm::vec4 genericProperty;
     // The use case are:
     //      * 1. Parameter for material type:
@@ -68,6 +70,23 @@ enum class PipelineTypes {
     RAYTRACE,
 };
 
+enum class DescriptorSetTypes {
+    RAYTRACE_SET_0, RAYTRACE_SET_1
+};
+
 enum class MaterialType { DIFFUSE = 0, METAL = 1, DIELECTRIC = 2, EMITTER = 3 };
+
+/**
+ * @brief Represents types of textures.
+ * 
+ * - UNDEFINED: No texture.
+ * - CHECKERED: Checkered texture.
+ * - BITMAP: Bitmap texture.
+ */
+enum class TextureType { 
+    UNDEFINED = 0,
+    CHECKERED = 1,
+    BITMAP = 2
+};
 
 std::vector<std::string> split(std::string line, std::string delimiter);

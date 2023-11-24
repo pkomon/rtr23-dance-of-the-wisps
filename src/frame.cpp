@@ -79,7 +79,8 @@ void vkUtil::SwapChainFrame::recordWriteOperations() {
         topLevelLeafNodesBufferOp, emitterDataBufferOp;
 
     // color buffer (i.e. image)
-    colorBufferOp.dstSet = typeToDescriptorSet[PipelineTypes::RAYTRACE];
+    colorBufferOp.dstSet =
+        typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0];
     colorBufferOp.dstBinding = 0;
     colorBufferOp.dstArrayElement = 0;
     colorBufferOp.descriptorCount = 1;
@@ -87,7 +88,8 @@ void vkUtil::SwapChainFrame::recordWriteOperations() {
     colorBufferOp.pImageInfo = &colorBufferDescriptor;
 
     // triangle buffer
-    triangleBufferOp.dstSet = typeToDescriptorSet[PipelineTypes::RAYTRACE];
+    triangleBufferOp.dstSet =
+        typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0];
     triangleBufferOp.dstBinding = 1;
     triangleBufferOp.dstArrayElement = 0;
     triangleBufferOp.descriptorCount = 1;
@@ -95,7 +97,8 @@ void vkUtil::SwapChainFrame::recordWriteOperations() {
     triangleBufferOp.pBufferInfo = &(triangleBuffer.descriptor);
 
     // scene buffer
-    sceneBufferOp.dstSet = typeToDescriptorSet[PipelineTypes::RAYTRACE];
+    sceneBufferOp.dstSet =
+        typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0];
     sceneBufferOp.dstBinding = 2;
     sceneBufferOp.dstArrayElement = 0;
     sceneBufferOp.descriptorCount = 1;
@@ -103,7 +106,8 @@ void vkUtil::SwapChainFrame::recordWriteOperations() {
     sceneBufferOp.pBufferInfo = &(sceneBuffer.descriptor);
 
     // triangle index buffer
-    triangleIndexBufferOp.dstSet = typeToDescriptorSet[PipelineTypes::RAYTRACE];
+    triangleIndexBufferOp.dstSet =
+        typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0];
     triangleIndexBufferOp.dstBinding = 3;
     triangleIndexBufferOp.dstArrayElement = 0;
     triangleIndexBufferOp.descriptorCount = 1;
@@ -112,7 +116,7 @@ void vkUtil::SwapChainFrame::recordWriteOperations() {
 
     // (bottom level) bvh node buffer
     bottomLevelBVHNodeBufferOp.dstSet =
-        typeToDescriptorSet[PipelineTypes::RAYTRACE];
+        typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0];
     bottomLevelBVHNodeBufferOp.dstBinding = 4;
     bottomLevelBVHNodeBufferOp.dstArrayElement = 0;
     bottomLevelBVHNodeBufferOp.descriptorCount = 1;
@@ -122,7 +126,7 @@ void vkUtil::SwapChainFrame::recordWriteOperations() {
 
     // (top level) bvh node buffer
     topLevelBVHNodeBufferOp.dstSet =
-        typeToDescriptorSet[PipelineTypes::RAYTRACE];
+        typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0];
     topLevelBVHNodeBufferOp.dstBinding = 5;
     topLevelBVHNodeBufferOp.dstArrayElement = 0;
     topLevelBVHNodeBufferOp.descriptorCount = 1;
@@ -130,7 +134,8 @@ void vkUtil::SwapChainFrame::recordWriteOperations() {
     topLevelBVHNodeBufferOp.pBufferInfo = &(topLevelBVHBuffer.descriptor);
 
     // ObjMesh index buffer
-    objMeshIndexBufferOp.dstSet = typeToDescriptorSet[PipelineTypes::RAYTRACE];
+    objMeshIndexBufferOp.dstSet =
+        typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0];
     objMeshIndexBufferOp.dstBinding = 6;
     objMeshIndexBufferOp.dstArrayElement = 0;
     objMeshIndexBufferOp.descriptorCount = 1;
@@ -139,7 +144,7 @@ void vkUtil::SwapChainFrame::recordWriteOperations() {
 
     // top level leaf nodes buffer
     topLevelLeafNodesBufferOp.dstSet =
-        typeToDescriptorSet[PipelineTypes::RAYTRACE];
+        typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0];
     topLevelLeafNodesBufferOp.dstBinding = 7;
     topLevelLeafNodesBufferOp.dstArrayElement = 0;
     topLevelLeafNodesBufferOp.descriptorCount = 1;
@@ -149,7 +154,8 @@ void vkUtil::SwapChainFrame::recordWriteOperations() {
         &(topLevelLeafNodesBuffer.descriptor);
 
     // emitter data buffer
-    emitterDataBufferOp.dstSet = typeToDescriptorSet[PipelineTypes::RAYTRACE];
+    emitterDataBufferOp.dstSet =
+        typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0];
     emitterDataBufferOp.dstBinding = 8;
     emitterDataBufferOp.dstArrayElement = 0;
     emitterDataBufferOp.descriptorCount = 1;

@@ -32,7 +32,7 @@ namespace vkUtil {
 
         // resource descriptors
         vk::DescriptorImageInfo colorBufferDescriptor;
-        std::unordered_map<PipelineTypes, vk::DescriptorSet>
+        std::unordered_map<DescriptorSetTypes, vk::DescriptorSet>
             typeToDescriptorSet;
 
         // write operations

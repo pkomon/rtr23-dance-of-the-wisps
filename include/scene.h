@@ -1,10 +1,10 @@
 #pragma once
 
 #include "config.h"
-#include "triangle.h"
 #include "input_handler.h"
-#include "obj_mesh.h"
 #include "mesh.h"
+#include "obj_mesh.h"
+#include "triangle.h"
 
 struct SceneData {
     glm::vec3 camPixel00Location;
@@ -24,7 +24,7 @@ struct SceneData {
 class Camera {
 public:
     Camera() = default;
-    Camera(SceneData& sceneData);
+    Camera(SceneData &sceneData);
 
     // need to call update() after changing any of these values
     glm::vec3 position;
@@ -36,12 +36,13 @@ public:
     int width;
     int height;
 
-    //updates base vectors and SceneData according to fields
+    // updates base vectors and SceneData according to fields
     void update();
 
     void translateLocal(const glm::vec3 &translation);
 
-    SceneData* sceneData = nullptr;
+    SceneData *sceneData = nullptr;
+
 private:
     glm::vec3 w, u, v;
 };
@@ -61,6 +62,7 @@ struct Material {
     MaterialType type;
     glm::vec3 albedo;
     glm::vec4 genericProperty;
+    TextureType textureType = TextureType::UNDEFINED;
 };
 
 struct GraphicsObject {
@@ -68,9 +70,9 @@ struct GraphicsObject {
     size_t materialId;
     glm::mat4 transform;
 
-    //TODO avoid using both, pointers and indices
-    AbstractMesh* mesh;
-    Material* material;
+    // TODO avoid using both, pointers and indices
+    AbstractMesh *mesh;
+    Material *material;
 
     BoundingBox getBoundingBox() const;
 };
@@ -92,7 +94,6 @@ public:
     std::vector<uint32_t> triangleIndices;
     std::vector<EmitterData> emitterData;
     SceneData sceneData;
-
     int width, height;
     std::chrono::high_resolution_clock::time_point startTime;
 
@@ -100,13 +101,24 @@ public:
     std::vector<BVH> bottomLevelBVHs;
     std::vector<Material> materials;
     std::vector<GraphicsObject> objects;
+    std::unordered_map<size_t, std::string> meshIdToImagePath;
 
-    void setCamera(const Camera& camera);
-    Camera& getCamera();
+    void setCamera(const Camera &camera);
+    Camera &getCamera();
     void initCornellBoxScene();
     void initScene();
-    size_t addMesh(const std::shared_ptr<AbstractMesh>& mesh);
-    size_t addMaterial(const Material& material);
+    size_t addMesh(const std::shared_ptr<AbstractMesh> &mesh);
+    size_t addMaterial(const Material &material);
+    /**
+     * @brief Adds a default texture "none.png" if no textures path is defined.
+     * Throws an error if the textures directory, or the file is not found.
+     */
+    void addDefaultTextures();
+    /**
+     * @brief Controls the current state of the scene and throws an error if
+     * something is not found to be valid.
+     */
+    void controlScene();
 
 private:
     Camera camera = Camera(sceneData);
@@ -158,10 +170,14 @@ private:
      * @param materialType material type of the mesh
      * @param genericProperty generic property of the mesh
      * @param albedo albedo of the mesh
+     * @param textureType texture type of the mesh
+     * @param hasTexCoord positive if it has texture coordinates
      */
     void updateTopLevelLeafNodes(const int nodesConsumed,
                                  const glm::mat4 &model, const size_t meshId,
                                  const MaterialType materialType,
                                  const glm::vec4 &genericProperty,
-                                 const glm::vec3 &albedo);
+                                 const glm::vec3 &albedo,
+                                 const TextureType textureType,
+                                 const int hasTexCoord);
 };

@@ -12,16 +12,9 @@ namespace vkMesh {
         ObjMesh() = default;
         ObjMesh(const ObjMesh&) = default;
 
-        std::vector<float> vertices;
-        std::vector<uint32_t> triangleIndices;
         std::vector<Triangle> triangles;
         std::vector<LinearBVHNode> linearBVHNodes; // bottom level
-
-        std::unordered_map<std::string, uint32_t> history;
-        std::unordered_map<std::string, glm::vec3> colors; //TODO remove, unused?
-
         BoundingBox bBox;
-
         std::vector<glm::vec3> v, vn;
         std::vector<glm::vec2> vt;
         glm::mat4 model;
@@ -32,11 +25,14 @@ namespace vkMesh {
         void readNormalData(const std::vector<std::string> &words);
         void readFaceData(const std::vector<std::string> &words);
         void readCorner(const std::string &vertexDescription,
-                        glm::vec3 &cornerX, glm::vec3& normalX);
+                        glm::vec3 &cornerX, glm::vec3& normalX,
+                        glm::vec2& texCoordX);
 
         float getArea() const override;
         BoundingBox getBoundingBox() const override;
         std::vector<Triangle> getTriangleList() const override;
+        bool isMeshUsable() const override;
+        bool hasTexCoord() const override;
 
         private:
             /// counts initialized meshes

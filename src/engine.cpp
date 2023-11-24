@@ -12,6 +12,7 @@
 Engine::Engine(GLFWwindow *window, Scene *scene) {
     this->window = window;
     this->scene = scene;
+    scene->controlScene();
 
     makeInstance();
     makeDevice();
@@ -141,8 +142,20 @@ void Engine::makeDescriptorSetLayouts() {
     bindings.counts.push_back(1);
     bindings.stages.push_back(vk::ShaderStageFlagBits::eCompute);
 
-    typeToFrameSetLayout[PipelineTypes::RAYTRACE] =
+    typeToFrameSetLayout[DescriptorSetTypes::RAYTRACE_SET_0] =
         vkInit::makeDescriptorSetLayout(device, bindings);
+
+    // textures buffer
+    vkInit::DescriptorSetLayoutData bindings2;
+
+    bindings2.count = 1;
+    bindings2.indices.push_back(0);
+    bindings2.types.push_back(vk::DescriptorType::eCombinedImageSampler);
+    bindings2.counts.push_back(MAX_TEXTURES);
+    bindings2.stages.push_back(vk::ShaderStageFlagBits::eCompute);
+
+    typeToFrameSetLayout[DescriptorSetTypes::RAYTRACE_SET_1] =
+        vkInit::makeDescriptorSetLayout(device, bindings2);
 }
 
 void Engine::makePipeline() {
@@ -163,7 +176,10 @@ void Engine::makePipeline() {
     vkInit::ComputePipelineBuilder computePipelineBuilder(device);
     computePipelineBuilder.specifyComputeShader(computeShaderPath);
     computePipelineBuilder.addDescriptorSetLayout(
-        typeToFrameSetLayout[PipelineTypes::RAYTRACE]);
+        typeToFrameSetLayout[DescriptorSetTypes::RAYTRACE_SET_0]);
+    computePipelineBuilder.addDescriptorSetLayout(
+        typeToFrameSetLayout[DescriptorSetTypes::RAYTRACE_SET_1]);
+
     vkInit::ComputePipelineOutBundle computeOutput =
         computePipelineBuilder.build();
     typeToPipelineLayout[PipelineTypes::RAYTRACE] = computeOutput.layout;
@@ -202,7 +218,7 @@ void Engine::makeFrameResources() {
     // emitter buffer
     bindings.types.push_back(vk::DescriptorType::eStorageBuffer);
 
-    typeToFrameDescriptorPool[PipelineTypes::RAYTRACE] =
+    typeToFrameDescriptorPool[DescriptorSetTypes::RAYTRACE_SET_0] =
         vkInit::makeDescriptorPool(device, swapchainFrames.size(), bindings);
 
     for (vkUtil::SwapChainFrame &frame : swapchainFrames) {
@@ -220,10 +236,11 @@ void Engine::makeFrameResources() {
             scene->objMeshIndices.size() * sizeof(uint32_t),
             scene->meshIdTotopLevelLeafNode.size() * sizeof(TopLevelLeafNode),
             scene->emitterData.size() * sizeof(EmitterData));
-        frame.typeToDescriptorSet[PipelineTypes::RAYTRACE] =
+        frame.typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0] =
             vkInit::allocateDescriptorSet(
-                device, typeToFrameDescriptorPool[PipelineTypes::RAYTRACE],
-                typeToFrameSetLayout[PipelineTypes::RAYTRACE]);
+                device,
+                typeToFrameDescriptorPool[DescriptorSetTypes::RAYTRACE_SET_0],
+                typeToFrameSetLayout[DescriptorSetTypes::RAYTRACE_SET_0]);
         frame.recordWriteOperations();
     }
 }
@@ -243,9 +260,61 @@ void Engine::finalizeSetup() {
 }
 
 void Engine::makeAssets() {
+    prepareTextures();
+
     for (int i = 0; i < maxFramesInFlight; i++) {
         prepareFrame(i);
     }
+}
+
+void Engine::prepareTextures() {
+    if (scene->meshIdToImagePath.size() != MAX_TEXTURES) {
+        scene->addDefaultTextures();
+    }
+
+    // make a descriptor pool
+    vkInit::DescriptorSetLayoutData bindings;
+    bindings.count = scene->meshIdToImagePath.size();
+    bindings.types.reserve(MAX_TEXTURES);
+    for (int i = 0; i < MAX_TEXTURES; ++i) {
+        bindings.types.push_back(vk::DescriptorType::eCombinedImageSampler);
+    }
+    typeToFrameDescriptorPool[DescriptorSetTypes::RAYTRACE_SET_1] =
+        vkInit::makeDescriptorPool(device, MAX_TEXTURES, bindings);
+
+    // prepare textures
+    vkImage::TextureInputBundle textureInfo;
+    textureInfo.commandBuffer = mainCommandBuffer;
+    textureInfo.queue = graphicsQueue;
+    textureInfo.logicalDevice = device;
+    textureInfo.physicalDevice = physicalDevice;
+    textureInfo.layout =
+        typeToFrameSetLayout[DescriptorSetTypes::RAYTRACE_SET_1];
+    textureInfo.descriptorPool =
+        typeToFrameDescriptorPool[DescriptorSetTypes::RAYTRACE_SET_1];
+
+    std::vector<vk::DescriptorImageInfo> descImgInfos;
+    descImgInfos.reserve(MAX_TEXTURES);
+    for (const auto &[meshId, textureName] : scene->meshIdToImagePath) {
+        textureInfo.fileName = textureName.c_str();
+        meshIdToTexture[meshId] = new vkImage::Texture(textureInfo);
+        descImgInfos.push_back(
+            meshIdToTexture[meshId]->makeDescriptorImageInfo());
+    }
+
+    texturesDescSet = vkInit::allocateDescriptorSet(
+        device, typeToFrameDescriptorPool[DescriptorSetTypes::RAYTRACE_SET_1],
+        typeToFrameSetLayout[DescriptorSetTypes::RAYTRACE_SET_1]);
+
+    vk::WriteDescriptorSet descWrite;
+    descWrite.dstSet = texturesDescSet;
+    descWrite.dstBinding = 0;
+    descWrite.dstArrayElement = 0;
+    descWrite.descriptorType = vk::DescriptorType::eCombinedImageSampler;
+    descWrite.descriptorCount = meshIdToTexture.size();
+    descWrite.pImageInfo = descImgInfos.data();
+
+    device.updateDescriptorSets(descWrite, nullptr);
 }
 
 void Engine::prepareScene(vk::CommandBuffer commandBuffer) {}
@@ -290,9 +359,9 @@ void Engine::prepareFrame(uint32_t imageIdx) {
             topLevelLeafNodes.size() * sizeof(TopLevelLeafNode));
 
         // copy emitter data
-        frame.emitterDataBuffer.copyMemory(
-            (void *)scene->emitterData.data(),
-            scene->emitterData.size() * sizeof(EmitterData));
+        frame.emitterDataBuffer.copyMemory((void *)scene->emitterData.data(),
+                                           scene->emitterData.size() *
+                                               sizeof(EmitterData));
 
         loadedImageIndices.insert(imageIdx);
     }
@@ -340,8 +409,16 @@ void Engine::dispatchRaytrace(vk::CommandBuffer commandBufer, uint32_t imgIdx) {
     commandBufer.bindDescriptorSets(
         vk::PipelineBindPoint::eCompute,
         typeToPipelineLayout[PipelineTypes::RAYTRACE], 0,
-        swapchainFrames[imgIdx].typeToDescriptorSet[PipelineTypes::RAYTRACE],
+        swapchainFrames[imgIdx]
+            .typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0],
         nullptr);
+
+    // bind textures
+    commandBufer.bindDescriptorSets(
+        vk::PipelineBindPoint::eCompute,
+        typeToPipelineLayout[PipelineTypes::RAYTRACE], 1, texturesDescSet,
+        nullptr);
+
     commandBufer.dispatch(static_cast<uint32_t>(swapchainExtent.width / 8),
                           static_cast<uint32_t>(swapchainExtent.height / 8), 1);
 }
@@ -474,8 +551,9 @@ void Engine::cleanSwapchain() {
     }
 
     device.destroySwapchainKHR(swapchain);
-    device.destroyDescriptorPool(
-        typeToFrameDescriptorPool[PipelineTypes::RAYTRACE]);
+    for (DescriptorSetTypes type : descriptorSetTypes) {
+        device.destroyDescriptorPool(typeToFrameDescriptorPool[type]);
+    }
 }
 
 Engine::~Engine() {
@@ -490,7 +568,11 @@ Engine::~Engine() {
 
     cleanSwapchain();
 
-    for (PipelineTypes type : pipelineTypes) {
+    for (const auto &[meshId, texture] : meshIdToTexture) {
+        delete texture;
+    }
+
+    for (DescriptorSetTypes type : descriptorSetTypes) {
         device.destroyDescriptorSetLayout(typeToFrameSetLayout[type]);
     }
 
