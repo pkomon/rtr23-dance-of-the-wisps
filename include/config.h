@@ -90,3 +90,18 @@ enum class TextureType {
 };
 
 std::vector<std::string> split(std::string line, std::string delimiter);
+/**
+ * @brief Throws a runtime error, if directory does not exist or accesible.
+ * @param dirPath directory path to check
+ */
+void checkDirectoryExist(const std::string& dirPath);
+/**
+ * @brief Throws a runtime error, if file does not exist or accesible.
+ * @param filePath file path to check
+ */
+void checkFileExist(const std::string& dirPath);
+/**
+ * @brief Throws a runtime error, if one of the file does not exist.
+ * @param filePath file path to check
+ */
+void checkFilesExist(const std::vector<std::string>& filePaths);
