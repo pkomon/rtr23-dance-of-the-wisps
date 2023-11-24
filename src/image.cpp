@@ -184,7 +184,7 @@ vkImage::Texture::Texture(TextureInputBundle inputBundle) {
         vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled;
     imgInput.memoryProperties = vk::MemoryPropertyFlagBits::eDeviceLocal;
     imgInput.arrayCount = 1;
-    imgInput.format = vk::Format::eR8G8B8A8Unorm;
+    imgInput.format = vk::Format::eR8G8B8A8Srgb;
     image = makeImage(imgInput);
     imageMemory = makeImageMemory(imgInput, image);
 
@@ -251,7 +251,7 @@ void vkImage::Texture::populate() {
 }
 
 void vkImage::Texture::makeView() {
-    imageView = makeImageView(logicalDevice, image, vk::Format::eR8G8B8A8Unorm,
+    imageView = makeImageView(logicalDevice, image, vk::Format::eR8G8B8A8Srgb,
                               vk::ImageAspectFlagBits::eColor,
                               vk::ImageViewType::e2D, 1);
 }
