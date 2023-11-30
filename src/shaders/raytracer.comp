@@ -92,7 +92,7 @@ struct Intersection {
     vec3 albedo;
     int materialType;
     Frame shadingFrame;   // based on the shading normal
-    Frame geometricFrame; // based on the true geometry
+    Frame geoFrame;       // based on the true geometry
     int attempts;         // intersection attempts, see also LiIntersections()
     uint meshIdx;         // index of the mesh, if hit, otherwise -1
     vec2 uv;              // uv coordinates of the mesh
@@ -114,6 +114,7 @@ struct BVHNode {
 };
 
 struct TopLevelLeafNode {
+    mat4 model;
     mat4 inverseModel;
     ivec4 mainProperties;
     // The use case are:
@@ -544,7 +545,7 @@ vec3 LiMIS(Ray r) {
         if (its.materialType == DIFFUSE_TYPE) {
             ray.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
         }
-        ray.direction = frameToWorld(its.geometricFrame, bRec.wo);
+        ray.direction = frameToWorld(its.geoFrame, bRec.wo);
 
         isShadowRay = false;
         bool isSceneHit = rayIntersectScene(ray, isShadowRay, its);
@@ -987,36 +988,53 @@ bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
 
     if (t > tMin && t < tMax) {
         its.t = t;
-        vec3 pHit = rayAt(ray, its.t);
-        // Note: Not sure how efficient this is...
-        its.p = (inverse(leafNode.inverseModel) * vec4(pHit, 1.0)).xyz;
         its.materialType = leafNode.mainProperties.y;
         its.textureType = leafNode.mainProperties.z;
         its.albedo = leafNode.albedo.xyz;
         its.genericProperty = leafNode.genericProperty;
-        its.geometricFrame.n = n;
 
-        // assuming we have vertex normals(!)
-        vec3 interpolatedNormal = (1.0 - u - v) * triangle.normalA 
-                                + u * triangle.normalB + v * triangle.normalC;
-        interpolatedNormal = normalize(interpolatedNormal); // being safe
-        its.shadingFrame.n = interpolatedNormal;
+        // Find the barycentric coordinates
+        const float uvSum = u + v;
+        const vec3 barycentricCoord = vec3(1.0 - uvSum, u, v);
 
         if (leafNode.mainProperties.w > 0) {
             // mesh has texture coordinates
-            its.uv = (1.0 - u - v) * triangle.texCoordA + u * triangle.texCoordB
-                   + v * triangle.texCoordC;
+            its.uv = barycentricCoord.x * triangle.texCoordA 
+                   + barycentricCoord.y * triangle.texCoordB
+                   + barycentricCoord.z * triangle.texCoordC;
         } else {
             its.uv = vec2(u, v);
         }
+
+        // compute intersection point
+        its.p = barycentricCoord.x * triangle.cornerA
+              + barycentricCoord.y * triangle.cornerB
+              + barycentricCoord.z * triangle.cornerC;
+
+        // initialize geometric frame normal
+        its.geoFrame.n = n;
+
+        // compute shading normal
+        its.shadingFrame.n = barycentricCoord.x * triangle.normalA 
+                           + barycentricCoord.y * triangle.normalB
+                           + barycentricCoord.z * triangle.normalC;
+        its.shadingFrame.n = normalize(its.shadingFrame.n);
+
+        // apply transform (T) to normals and point
+        its.geoFrame.n = normalize((
+            transpose(leafNode.inverseModel) * vec4(its.geoFrame.n, 0.0)).xyz);
+        its.shadingFrame.n = normalize((
+            transpose(leafNode.inverseModel) * vec4(its.shadingFrame.n, 0.0)
+        ).xyz);
+        its.p = (leafNode.model * vec4(its.p, 1.0)).xyz;
 
         // intersection found
         if (isShadowRay) {
             // we can return immediately since this is only a shadow ray query
             return true;
         } else {
-            its.geometricFrame = makeFrame(n);
-            its.shadingFrame = makeFrame(interpolatedNormal);
+            its.geoFrame = makeFrame(its.geoFrame.n);
+            its.shadingFrame = makeFrame(its.shadingFrame.n);
 
             float cosTheta = dot(
                 its.shadingFrame.n,
