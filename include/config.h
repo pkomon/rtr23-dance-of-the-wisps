@@ -46,14 +46,14 @@ struct LinearBVHNode {
 };
 
 struct TopLevelLeafNode {
+    glm::mat4 model;
     glm::mat4 inverseModel;
-    glm::vec<4, int> mainProperties;
     // The use case are:
     //      *  - x: bottomLevelRootIndex
     //      *  - y: materialType of the bottom level.
     //      *  - z: textureType of the bottom level.
     //      *  - w: positive integer if it has texture coordinates.
-    glm::vec4 genericProperty;
+    glm::vec<4, int> mainProperties;
     // The use case are:
     //      * 1. Parameter for material type:
     //      *  - MaterialType.DIFFUSE: no use case.
@@ -63,6 +63,7 @@ struct TopLevelLeafNode {
     //      *  - MaterialType.Dielectric:
     //      *    - x: Index of refraction.
     //      *    - Rest: Padding.
+    glm::vec4 genericProperty;
     glm::vec4 albedo;
 };
 

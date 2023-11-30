@@ -258,6 +258,7 @@ void Scene::updateTopLevelLeafNodes(const int nodesConsumed,
                                     const TextureType textureType,
                                     const int hasTexCoord) {
     TopLevelLeafNode topLevelLeafNode;
+    topLevelLeafNode.model = model;
     topLevelLeafNode.inverseModel = glm::inverse(model);
     topLevelLeafNode.mainProperties = glm::vec<4, int>(
         nodesConsumed,
