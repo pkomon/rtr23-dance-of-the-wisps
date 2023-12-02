@@ -20,6 +20,10 @@ const int UNDEFINED_TEXTURE = 0;
 const int CHECKERED_TEXTURE = 1;
 const int BITMAP_TEXTURE = 2;
 
+// Filter Types
+const int GAUSSIAN_FILTER = 0;
+const int MITCHELL_NETRAVALI_FILTER = 1;
+
 // Structs
 struct Sphere {
     vec3 center;
@@ -176,7 +180,7 @@ layout(set = 0, binding = 2) uniform SceneData {
     vec3 camDefocusDiskVertical;
     int maxRayBounces;
     vec3 camDefocusDiskHorizontal;
-    // padding: 0.0
+    int filterType;
 } sceneData;
 
 layout(std430, binding = 3) readonly buffer TriangleIndexData {
@@ -205,14 +209,11 @@ layout(std140, binding = 8) readonly buffer EmitterData {
 
 layout (set = 1, binding = 0) uniform sampler2D textures[MAX_TEXTURES];
 
-// Global variables
-float seed = 0.0;
-
 // Function declarations
 
 // Ray tracing related
 vec3 rayAt(float t);
-Ray makeRay(uvec2 screenPos);
+Ray makeRay(uvec2 screenPos, vec2 s);
 void sampleBSDF(inout BSDFRecord bRec, Intersection its);
 vec3 evalBSDF(Intersection its);
 float schlickApproximation(float cosTheta, float indexOfRefraction);
@@ -286,21 +287,39 @@ vec3 squareToCosineHemisphere(vec2 p);
 float squareToCosineHemispherePdf(float cosTheta);
 vec3 squareToUniformTriangle(vec2 p);
 
+// Reconstruction filter related
+float[9] evalFilterWeights();
+float evalGaussianFilter(float x);
+float evalMitchellNetravaliFilter(float x);
+vec3 evalReconstructionFilter(ivec2 screenPos);
+
+// Global variables
+float seed = 0.0;
+float inv_spp = float(1.0 / float(sceneData.spp));
+float[9] filterWeights = evalFilterWeights();
+
 // Function implementations
 void main() {
-    uvec2 screenPos = gl_GlobalInvocationID.xy;
+    const uvec2 screenPos = gl_GlobalInvocationID.xy;
     seed = float(baseHash(screenPos)) / float(0xffffffffU) + sceneData.time;
 
     vec3 pixelColor = vec3(0.0);
-    for (int n = 0; n < uint(sceneData.spp); ++n) {
-        Ray ray = makeRay(screenPos);
-        pixelColor += LiMIS(ray);
+    // stratify the locations of the sampling positions around each pixel
+    for (int s_j = 0; s_j < sceneData.spp; ++s_j) {
+        for (int s_i = 0; s_i < sceneData.spp; ++s_i) {
+            Ray ray = makeRay(screenPos, vec2(s_i, s_j));
+            pixelColor += LiMIS(ray);
+        }
     }
-    float scale = 1.0 / sceneData.spp;
+    const float scale = inv_spp * inv_spp;
     pixelColor *= scale;
     pixelColor = sqrt(pixelColor);
 
-    imageStore(colorBuffer, ivec2(screenPos), vec4(pixelColor, 1.0));
+    const ivec2 iScreenPos = ivec2(screenPos);
+    imageStore(colorBuffer, iScreenPos, vec4(pixelColor, 1.0));
+
+    const vec3 filteredPixel = evalReconstructionFilter(iScreenPos);
+    imageStore(colorBuffer, iScreenPos, vec4(filteredPixel, 1.0));
 }
 
 vec3 rayAt(Ray ray, float t) {
@@ -874,11 +893,11 @@ vec3 LiBSDFSampling(Ray r) {
     return L;
 }
 
-Ray makeRay(uvec2 screenPos) {
+Ray makeRay(uvec2 screenPos, vec2 s) {
     vec3 pixelCenter = sceneData.camPixel00Location 
                      + (screenPos.x * sceneData.camPixelDeltaU)
                      + (screenPos.y * sceneData.camPixelDeltaV);
-    vec2 p = -0.5 * randomVec2f();
+    vec2 p = -0.5 + inv_spp * (s + randomVec2f());
     vec3 pxSampleSquare = (p.x * sceneData.camPixelDeltaU) 
                         + (p.y * sceneData.camPixelDeltaV);
     vec3 pixelSample = pixelCenter + pxSampleSquare;
@@ -1410,4 +1429,70 @@ vec3 evalTexture(Intersection its) {
         // default: UNDEFINED_TEXTURE
         return its.albedo;
     }
+}
+
+float[9] evalFilterWeights() {
+    float weights[9];
+
+    float totalWeight = 0.0;
+    for (int i = -1; i <= 1; ++i) {
+        for (int j = -1; j <= 1; ++j) {
+            int index = (i + 1) * 3 + (j + 1);
+            if (sceneData.filterType == GAUSSIAN_FILTER) {
+                weights[index] = evalGaussianFilter(i) * evalGaussianFilter(j);
+            } else if (sceneData.filterType == MITCHELL_NETRAVALI_FILTER) {
+                weights[index] = evalMitchellNetravaliFilter(i)
+                               * evalMitchellNetravaliFilter(j);
+            }
+            totalWeight += weights[index];
+        }
+    }
+
+    // Normalize weights
+    for (int i = 0; i < 9; ++i) {
+        weights[i] /= totalWeight;
+    }
+
+    return weights;
+}
+
+float evalGaussianFilter(float x) {
+    const float radius = 2.0; 
+    const float sigma = 2.0;
+    const float alpha = -1.0 / (2.0 * sigma * sigma);
+    return max(0.0, exp(alpha * x * x) - exp(alpha * radius * radius));
+}
+
+float evalMitchellNetravaliFilter(float x) {
+    const float B = 1.0 / 3.0;
+    const float C = 1.0 / 3.0;
+    const float radius = 2.0;
+
+    const float absX = abs(2.0 * x / radius);
+    const float x2 = x * x;
+    const float x3 = x2 * x;
+    if (absX < 1.0) {
+        return 1.0 / 6.0 * ((12 - 9 * B - 6 * C) * x3 +
+                            (-18 + 12 * B + 6 * C) * x2 + (6 - 2 * B));
+    } else if (absX >= 1.0 && absX < 2.0) {
+        return 1.0 / 6.0 * ((-B - 6 * B) * x3 + (6 * B + 30 * B) * x2 +
+                            (-12 * B - 48 * B) * x + (8 * B + 24 * B));
+    } else {
+        return 0.0;
+    }
+}
+
+vec3 evalReconstructionFilter(ivec2 screenPos) {
+    vec3 result = vec3(0.0);
+
+    for (int i = -1; i <= 1; ++i) {
+        for (int j = -1; j <= 1; ++j) {
+            const int index = (i + 1) * 3 + (j + 1);
+            const vec3 pixel = imageLoad(colorBuffer,
+                                         screenPos + ivec2(j, i)).rgb;
+            result += pixel * filterWeights[index];
+        }
+    }
+
+    return result;
 }

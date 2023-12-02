@@ -77,6 +77,8 @@ enum class DescriptorSetTypes {
 
 enum class MaterialType { DIFFUSE = 0, METAL = 1, DIELECTRIC = 2, EMITTER = 3 };
 
+enum class FilterType { GAUSSIAN = 0, MITCHELL_NETRAVALI = 1 };
+
 /**
  * @brief Represents types of textures.
  * 
