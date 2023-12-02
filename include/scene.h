@@ -18,6 +18,7 @@ struct SceneData {
     glm::vec3 camDefocusDiskVertical;
     int maxRayBounces;
     glm::vec3 camDefocusDiskHorizontal;
+    int filterType;
 };
 
 // TODO move to own header file

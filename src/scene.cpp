@@ -84,6 +84,8 @@ void Scene::initCornellBoxSceneData() {
     sceneData.sqrtSpp = 2;
     sceneData.maxRayBounces = 2;
     sceneData.triangleCount = triangles.size();
+    sceneData.filterType =
+        static_cast<std::underlying_type_t<FilterType>>(FilterType::GAUSSIAN);
 
     camera.width = width;
     camera.height = height;
