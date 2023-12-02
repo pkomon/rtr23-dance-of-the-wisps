@@ -207,12 +207,13 @@ layout (set = 1, binding = 0) uniform sampler2D textures[MAX_TEXTURES];
 
 // Global variables
 float seed = 0.0;
+float inv_spp = float(1.0 / float(sceneData.spp));
 
 // Function declarations
 
 // Ray tracing related
 vec3 rayAt(float t);
-Ray makeRay(uvec2 screenPos);
+Ray makeRay(uvec2 screenPos, vec2 s);
 void sampleBSDF(inout BSDFRecord bRec, Intersection its);
 vec3 evalBSDF(Intersection its);
 float schlickApproximation(float cosTheta, float indexOfRefraction);
@@ -292,11 +293,14 @@ void main() {
     seed = float(baseHash(screenPos)) / float(0xffffffffU) + sceneData.time;
 
     vec3 pixelColor = vec3(0.0);
-    for (int n = 0; n < uint(sceneData.spp); ++n) {
-        Ray ray = makeRay(screenPos);
-        pixelColor += LiMIS(ray);
+    // stratify the locations of the sampling positions around each pixel
+    for (int s_j = 0; s_j < sceneData.spp; ++s_j) {
+        for (int s_i = 0; s_i < sceneData.spp; ++s_i) {
+            Ray ray = makeRay(screenPos, vec2(s_i, s_j));
+            pixelColor += LiMIS(ray);
+        }
     }
-    float scale = 1.0 / sceneData.spp;
+    const float scale = inv_spp * inv_spp;
     pixelColor *= scale;
     pixelColor = sqrt(pixelColor);
 
@@ -874,11 +878,11 @@ vec3 LiBSDFSampling(Ray r) {
     return L;
 }
 
-Ray makeRay(uvec2 screenPos) {
+Ray makeRay(uvec2 screenPos, vec2 s) {
     vec3 pixelCenter = sceneData.camPixel00Location 
                      + (screenPos.x * sceneData.camPixelDeltaU)
                      + (screenPos.y * sceneData.camPixelDeltaV);
-    vec2 p = -0.5 * randomVec2f();
+    vec2 p = -0.5 + inv_spp * (s + randomVec2f());
     vec3 pxSampleSquare = (p.x * sceneData.camPixelDeltaU) 
                         + (p.y * sceneData.camPixelDeltaV);
     vec3 pixelSample = pixelCenter + pxSampleSquare;

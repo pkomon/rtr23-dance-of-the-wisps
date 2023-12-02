@@ -81,7 +81,7 @@ void Scene::initCornellBoxSceneData() {
     sceneData = {};
     startTime = std::chrono::high_resolution_clock::now();
     sceneData.time = 0.0f;
-    sceneData.spp = 1;
+    sceneData.sqrtSpp = 2;
     sceneData.maxRayBounces = 2;
     sceneData.triangleCount = triangles.size();
 
