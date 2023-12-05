@@ -24,6 +24,8 @@ private:
     const float SCROLL_SENSITIVITY = 2.0f;
     const float DEFOCUS_ANGLE_SENSITIVITY = 2.0f;
 
+    void updateCamera();
+
     Scene* scene;
     bool isLeftMousePressed = false;
     bool isShiftPressed = false;

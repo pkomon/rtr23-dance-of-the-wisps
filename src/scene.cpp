@@ -412,3 +412,9 @@ void Scene::addDefaultTextures() {
         meshIdToImagePath[texturesSize + i] = nonePngPath;
     }
 }
+
+void Scene::updateSceneTime() {
+    auto now = std::chrono::high_resolution_clock::now();
+    sceneData.time =
+        std::chrono::duration<float, std::milli>(now - startTime).count();
+}

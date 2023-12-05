@@ -120,6 +120,7 @@ public:
      * something is not found to be valid.
      */
     void controlScene();
+    void updateSceneTime();
 
 private:
     Camera camera = Camera(sceneData);
