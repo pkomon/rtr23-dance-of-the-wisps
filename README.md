@@ -15,3 +15,4 @@ You can download Vulkan SDK [here](https://vulkan.lunarg.com/sdk/home#windows).
 - For devs: Careful with the use of code formatter. The order of included files matter.
 - Beware that validation layers are "hardcodedly" on. In the future, this must be configurable by the user.
 - Beware that all loaded meshes (i.e. triangles) must have corresponding normals per each vertex.
+- `FILTER_TIME_OFFSET` is currently set to 0.0, meaning reconstruction filter will be always applied to the rendered image. However, for the initial rendered frames--including when the camera is updated--beware that there might be some noticable visual artifacts. Increasing this value means that the reconstruction filter will be not applied for the defined amount of time elapsed. See also the function `evalReconstructionFilter()` and the constant defined in the compute shader.

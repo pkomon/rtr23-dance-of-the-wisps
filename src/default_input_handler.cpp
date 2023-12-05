@@ -67,7 +67,7 @@ void DefaultInputHandler::cursorPosCallback(double xPos, double yPos) {
             camera.position = cartesian;
         }
 
-        camera.update();
+        updateCamera();
     }
     xPosLast = xPos;
     yPosLast = yPos;
@@ -98,6 +98,12 @@ void DefaultInputHandler::scrollCallback(double xOffset, double yOffset) {
         auto cartesian = toCartesian(camera.lookAt, spherical.x, spherical.y, spherical.z);
         camera.position = cartesian;
     }
-    camera.update();
+    updateCamera();
 
+}
+
+void DefaultInputHandler::updateCamera() {
+    auto& camera = scene->getCamera();
+    camera.update();
+    scene->startTime = std::chrono::high_resolution_clock::now();
 }

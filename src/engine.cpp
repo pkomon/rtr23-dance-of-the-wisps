@@ -362,10 +362,7 @@ void Engine::prepareFrame(uint32_t imageIdx) {
     }
 
     // update SceneData every frame (hmm...)
-    auto now = std::chrono::high_resolution_clock::now();
-    scene->sceneData.time =
-        std::chrono::duration<float, std::milli>(now - scene->startTime)
-            .count();
+    scene->updateSceneTime();
     frame.sceneBuffer.copyMemory((void *)&scene->sceneData, sizeof(SceneData));
 
     frame.writeDescriptorSet();
