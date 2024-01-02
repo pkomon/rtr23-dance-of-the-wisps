@@ -8,7 +8,7 @@
 
 class Engine {
 public:
-    Engine(GLFWwindow *window, Scene *scene);
+    Engine(GLFWwindow *window, std::unique_ptr<Scene> scene);
 
     ~Engine();
 
@@ -60,7 +60,7 @@ private:
     vk::DescriptorSet texturesDescSet;
 
     // assets
-    Scene *scene{nullptr};
+    std::unique_ptr<Scene> scene;
     std::set<int> loadedImageIndices;
     std::unordered_map<size_t, vkImage::Texture *> meshIdToTexture;
 

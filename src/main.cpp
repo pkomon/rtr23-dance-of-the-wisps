@@ -1,6 +1,6 @@
 #include "app.h"
 #include "default_input_handler.h"
-#include "scene_loader.h"
+#include "gltf_scene_loader.h"
 
 int main() {
     try {
@@ -9,17 +9,16 @@ int main() {
         int imageHeight = static_cast<int>(imageWidth / aspectRatio);
         imageHeight = (imageHeight < 1) ? 1 : imageHeight;
 
-        // std::unique_ptr<SceneLoader> loader = std::make_unique<GltfSceneLoader>();
-        // Scene* scene = loader->loadFromFile("models/cornell_box/cornell_box_scene.glb");
+        //GltfSceneLoader loader;
+        //std::unique_ptr<Scene> scene = loader.loadFromFile("models/cornell_box/cornell_box_scene.glb");
 
-        Scene *scene = new Scene(imageWidth, imageHeight);
+        auto scene = std::make_unique<Scene>(imageWidth, imageHeight);
         scene->initCornellBoxScene();
         // scene->initSimpleObjMeshScene();
 
-        auto inputHandler = std::make_unique<DefaultInputHandler>(scene);
-        App *app = new App(scene, inputHandler.get());
+        auto inputHandler = std::make_unique<DefaultInputHandler>(scene.get());
+        auto app = std::make_unique<App>(std::move(scene), inputHandler.get());
         app->run();
-        delete app;
     } catch (const std::exception &e) {
         std::cerr << e.what() << '\n';
     }

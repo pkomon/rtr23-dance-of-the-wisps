@@ -1,4 +1,4 @@
-#include "scene_loader.h"
+#include "gltf_scene_loader.h"
 
 #define TINYGLTF_IMPLEMENTATION
 #define TINYGLTF_NO_STB_IMAGE_WRITE         /* do not use std_image_write.h but define tinygltf::WriteImageData */
@@ -43,13 +43,13 @@ static std::vector<ReturnAsT> accessorToVector(const tinygltf::Accessor &accesso
     return result;
 }
 
-Scene *GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
+std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
     auto gltfModel = loadGltfModel(path);
 
     // only use first scene for now
     const auto &gltfScene = gltfModel.scenes[0];
 
-    auto *scene = new Scene(512, 512); //TODO width, height
+    auto scene = std::make_unique<Scene>(512, 512); //TODO width, height
 
     std::map<size_t, size_t> gltfMeshIndexToSceneMeshIndex;
     for (size_t gltfMeshIndex = 0; gltfMeshIndex < gltfModel.meshes.size(); ++gltfMeshIndex) {
