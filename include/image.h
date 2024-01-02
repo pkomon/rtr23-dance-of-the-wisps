@@ -4,10 +4,11 @@
 
 namespace vkImage {
 
+    using stbi_uc = unsigned char;
     struct TextureInputBundle {
         vk::Device logicalDevice;
         vk::PhysicalDevice physicalDevice;
-        std::vector<const char *> fileNames;
+        const char *fileName;
         vk::CommandBuffer commandBuffer;
         vk::Queue queue;
         vk::DescriptorSetLayout layout;
@@ -55,4 +56,38 @@ namespace vkImage {
                                    const std::vector<vk::Format> &candidates,
                                    vk::ImageTiling tiling,
                                    vk::FormatFeatureFlags features);
+
+    class Texture {
+    public:
+        Texture(TextureInputBundle inputBundle);
+        ~Texture();
+
+        vk::DescriptorImageInfo makeDescriptorImageInfo();
+    
+    private:
+        int width, height, channels;
+        vk::Device logicalDevice;
+        vk::PhysicalDevice physicalDevice;
+        const char *fileName;
+        stbi_uc *pixels;
+
+        // resources
+        vk::Image image;
+        vk::DeviceMemory imageMemory;
+        vk::ImageView imageView;
+        vk::Sampler sampler;
+
+        // resource descriptors
+        vk::DescriptorSetLayout layout;
+        vk::DescriptorSet descriptorSet;
+        vk::DescriptorPool descriptorPool;
+
+        vk::CommandBuffer commandBuffer;
+        vk::Queue queue;
+
+        void load();
+        void populate();
+        void makeView();
+        void makeSampler();
+    };
 }

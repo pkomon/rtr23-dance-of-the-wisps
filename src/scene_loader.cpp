@@ -117,7 +117,7 @@ Scene *GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
     scene->sceneData = {};
     scene->startTime = std::chrono::high_resolution_clock::now();
     scene->sceneData.time = 0.0f;
-    scene->sceneData.spp = 4;
+    scene->sceneData.sqrtSpp = 4;
     scene->sceneData.maxRayBounces = 3;
     scene->sceneData.triangleCount = scene->triangles.size();
 

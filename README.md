@@ -10,7 +10,9 @@ You can download Vulkan SDK [here](https://vulkan.lunarg.com/sdk/home#windows).
 - Currently only Windows supported.
 - Beware the path of shader files are obtained dynamically using ```std::filepath::current_path(fileName)```. If necessary, please modify it accordingly, and then build it. See also ```Engine::make_pipeline()```. This must be improved in the future.
 - Beware that shader files needs to be compiled before each build (_assuming there has been a change in the shader files_). CMake tries to automate this process using `GLSLANG_VALIDATOR` (see also `CMakeLists.txt` at the project root). However, if `GLSLANG_VALIDATOR` isn't found by CMake, you have to compile shader file(s) manually. For that please run ```./shader_compiler.bat``` in the __projectRoot/src/shaders__ folder. Make sure that the compilation ends with no errors.
-- Beware the Vulkan path entered in __src/shaders/shader_compiler.bat__. Modify it accordingly.\
+- Beware the Vulkan path entered in __src/shaders/shader_compiler.bat__. Modify it accordingly.
+- Beware that compiled shader file will be located at __projectRoot/build__ and expected to be read from that location. If this is not the case, please modify shader file acquisition in `Engine::makePipeline()` accordingly.
 - For devs: Careful with the use of code formatter. The order of included files matter.
 - Beware that validation layers are "hardcodedly" on. In the future, this must be configurable by the user.
 - Beware that all loaded meshes (i.e. triangles) must have corresponding normals per each vertex.
+- `FILTER_TIME_OFFSET` is currently set to 0.0, meaning reconstruction filter will be always applied to the rendered image. However, for the initial rendered frames--including when the camera is updated--beware that there might be some noticable visual artifacts. Increasing this value means that the reconstruction filter will be not applied for the defined amount of time elapsed. See also the function `evalReconstructionFilter()` and the constant defined in the compute shader.

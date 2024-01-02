@@ -7,12 +7,39 @@ const float PI = 3.1415926535897932385;
 const float INV_PI = 0.31830988618379067154;
 const float INV_TWOPI = 0.15915494309189533577;
 const float INV_FOURPI = 0.07957747154594766788;
+const int MAX_TEXTURES = 8;
+
+/**
+* Currently set to 0.0, meaning reconstruction filter will be always applied.
+* However, for the initial rendered frames--including when the camera is
+* updated--beware that there might be some noticable visual artifacts.
+* Increasing this value means that the reconstruction filter will be not applied
+* for the defined amount of time elapsed. See also evalReconstructionFilter().
+*
+* if FILTER_TIME_OFFSET > sceneData.time:
+*   applyReconstructionFilter()
+* else:
+*   skipApplyReconstructionFilter()
+**/
+const float FILTER_TIME_OFFSET = 0.0;
 
 // Material Types
 const int DIFFUSE_TYPE = 0;
 const int METAL_TYPE = 1;
 const int DIELECTRIC_TYPE = 2;
 const int EMITTER_TYPE = 3; 
+
+// Texture Types
+const int UNDEFINED_TEXTURE = 0;
+const int CHECKERED_TEXTURE = 1;
+const int BITMAP_TEXTURE = 2;
+
+// Filter Types
+const int UNDEFINED_FILTER = 0;
+const int GAUSSIAN_FILTER = 1;
+const int MITCHELL_NETRAVALI_FILTER = 2;
+const int MEDIAN_FILTER = 3;
+const int ADAPTIVE_MEDIAN_FILTER = 4;
 
 // Structs
 struct Sphere {
@@ -45,6 +72,12 @@ struct Triangle {
     // padding: 0
     vec3 normalC;
     // padding: 0
+    vec2 texCoordA;
+    // rest padding: 0
+    vec2 texCoordB;
+    // rest padding: 0
+    vec2 texCoordC;
+    // rest padding: 0
 };
 
 struct Ray {
@@ -80,12 +113,14 @@ struct Intersection {
     vec3 albedo;
     int materialType;
     Frame shadingFrame;   // based on the shading normal
-    Frame geometricFrame; // based on the true geometry
-    int attempts;
+    Frame geoFrame;       // based on the true geometry
+    int attempts;         // intersection attempts, see also LiIntersections()
     uint meshIdx;         // index of the mesh, if hit, otherwise -1
+    vec2 uv;              // uv coordinates of the mesh
+    int textureType;
 };
 
-struct BSDFRecord {
+struct BSDFRecord { 
     vec3 wi;
     vec3 wo;
 };
@@ -100,12 +135,14 @@ struct BVHNode {
 };
 
 struct TopLevelLeafNode {
+    mat4 model;
     mat4 inverseModel;
     ivec4 mainProperties;
     // The use case are:
     //      *  - x: bottomLevelRootIndex
     //      *  - y: materialType of the bottom level.
-    //      *  - Rest: Padding.
+    //      *  - z: textureType of the bottom level.
+    //      *  - w: positive integer if it has texture coordinates.
     vec4 genericProperty;
     // The use case are:
     //      * 1. Parameter for material type:
@@ -143,9 +180,11 @@ layout (local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 
 // Storage and uniform buffers
 layout (binding = 0, rgba8) uniform image2D colorBuffer;
+
 layout(std140, binding = 1) readonly buffer TriangleData {
     Triangle triangles[];
 } triangleData;
+
 layout(set = 0, binding = 2) uniform SceneData {
     vec3 camPixel00Location;
     int triangleCount;
@@ -158,13 +197,9 @@ layout(set = 0, binding = 2) uniform SceneData {
     vec3 camDefocusDiskVertical;
     int maxRayBounces;
     vec3 camDefocusDiskHorizontal;
-    // padding: 0.0
+    int filterType;
 } sceneData;
 
-// Note by Can: Seriously... you wouldn't believe the stupid amount of time
-// that I spent to work this out. Apparently memory layout specifications such
-// as std140 matters... Learning things the hard way :-(
-// Tip for WGSL: to my knowledge you don't specify anything like this.
 layout(std430, binding = 3) readonly buffer TriangleIndexData {
     uint triangleIndices[];
 } triangleIndexData;
@@ -189,14 +224,13 @@ layout(std140, binding = 8) readonly buffer EmitterData {
     Emitter emitters[];
 } emitterData;
 
-// Global variables
-float seed = 0.0;
+layout (set = 1, binding = 0) uniform sampler2D textures[MAX_TEXTURES];
 
 // Function declarations
 
 // Ray tracing related
 vec3 rayAt(float t);
-Ray makeRay(uvec2 screenPos);
+Ray makeRay(uvec2 screenPos, vec2 s);
 void sampleBSDF(inout BSDFRecord bRec, Intersection its);
 vec3 evalBSDF(Intersection its);
 float schlickApproximation(float cosTheta, float indexOfRefraction);
@@ -207,6 +241,7 @@ void sampleTriangleSurface(int randTriangleIdx, inout EmitterRecord eRec);
 float computeLightPdf(EmitterRecord eRec);
 float balanceHeuristic(float nf, float fPdf, float ng, float gPdf);
 float powerHeuristic(float nf, float fPdf, float ng, float gPdf);
+vec3 evalTexture(Intersection its);
 
 // Intersection tests
 bool isBoundingBoxHit(Ray ray, BVHNode node, vec3 invDir);
@@ -269,21 +304,42 @@ vec3 squareToCosineHemisphere(vec2 p);
 float squareToCosineHemispherePdf(float cosTheta);
 vec3 squareToUniformTriangle(vec2 p);
 
+// Reconstruction filter related
+float[9] evalFilterWeights();
+float evalGaussianFilter(float x);
+float evalMitchellNetravaliFilter(float x);
+vec3 evalReconstructionFilter(ivec2 screenPos);
+vec3 evalMedianFilter(ivec2 screenPos);
+vec3 evalAdaptiveMedianFilter(ivec2 screenPos);
+float rgbToGrayscale(vec3 color);
+
+// Global variables
+float seed = 0.0;
+float inv_spp = float(1.0 / float(sceneData.spp));
+float[9] filterWeights = evalFilterWeights();
+
 // Function implementations
 void main() {
-    uvec2 screenPos = gl_GlobalInvocationID.xy;
+    const uvec2 screenPos = gl_GlobalInvocationID.xy;
     seed = float(baseHash(screenPos)) / float(0xffffffffU) + sceneData.time;
 
     vec3 pixelColor = vec3(0.0);
-    for (int n = 0; n < uint(sceneData.spp); ++n) {
-        Ray ray = makeRay(screenPos);
-        pixelColor += LiMIS(ray);
+    // stratify the locations of the sampling positions around each pixel
+    for (int s_j = 0; s_j < sceneData.spp; ++s_j) {
+        for (int s_i = 0; s_i < sceneData.spp; ++s_i) {
+            Ray ray = makeRay(screenPos, vec2(s_i, s_j));
+            pixelColor += LiMIS(ray);
+        }
     }
-    float scale = 1.0 / sceneData.spp;
+    const float scale = inv_spp * inv_spp;
     pixelColor *= scale;
     pixelColor = sqrt(pixelColor);
 
-    imageStore(colorBuffer, ivec2(screenPos), vec4(pixelColor, 1.0));
+    const ivec2 iScreenPos = ivec2(screenPos);
+    imageStore(colorBuffer, iScreenPos, vec4(pixelColor, 1.0));
+
+    const vec3 filteredPixel = evalReconstructionFilter(iScreenPos);
+    imageStore(colorBuffer, iScreenPos, vec4(filteredPixel, 1.0));
 }
 
 vec3 rayAt(Ray ray, float t) {
@@ -294,6 +350,7 @@ bool rayIntersectScene(Ray ray, bool isShadowRay, inout Intersection its) {
     its.t = INFINITY;
     its.attempts = 0;
     its.meshIdx = -1;
+    its.textureType = 0;
     return rayIntersectTopLevelBVH(ray, isShadowRay, its);
 }
 
@@ -465,7 +522,6 @@ vec3 LiMIS(Ray r) {
     }
     
     while (true) {
-        // if (depth >= sceneData.maxRayBounces) {
         if (depth >= sceneData.maxRayBounces && randomFloat() >= rrProb) {
             break;
         }
@@ -528,7 +584,7 @@ vec3 LiMIS(Ray r) {
         if (its.materialType == DIFFUSE_TYPE) {
             ray.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
         }
-        ray.direction = frameToWorld(its.geometricFrame, bRec.wo);
+        ray.direction = frameToWorld(its.geoFrame, bRec.wo);
 
         isShadowRay = false;
         bool isSceneHit = rayIntersectScene(ray, isShadowRay, its);
@@ -857,11 +913,11 @@ vec3 LiBSDFSampling(Ray r) {
     return L;
 }
 
-Ray makeRay(uvec2 screenPos) {
+Ray makeRay(uvec2 screenPos, vec2 s) {
     vec3 pixelCenter = sceneData.camPixel00Location 
                      + (screenPos.x * sceneData.camPixelDeltaU)
                      + (screenPos.y * sceneData.camPixelDeltaV);
-    vec2 p = -0.5 * randomVec2f();
+    vec2 p = -0.5 + inv_spp * (s + randomVec2f());
     vec3 pxSampleSquare = (p.x * sceneData.camPixelDeltaU) 
                         + (p.y * sceneData.camPixelDeltaV);
     vec3 pixelSample = pixelCenter + pxSampleSquare;
@@ -971,28 +1027,53 @@ bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
 
     if (t > tMin && t < tMax) {
         its.t = t;
-        vec3 pHit = rayAt(ray, its.t);
-        // Note: Not sure how efficient this is...
-        its.p = (inverse(leafNode.inverseModel) * vec4(pHit, 1.0)).xyz;
         its.materialType = leafNode.mainProperties.y;
+        its.textureType = leafNode.mainProperties.z;
         its.albedo = leafNode.albedo.xyz;
         its.genericProperty = leafNode.genericProperty;
-        its.geometricFrame.n = normalize((transpose(leafNode.inverseModel) * vec4(n, 0.0)).xyz);
 
-        // assuming we have vertex normals(!)
-        vec3 interpolatedNormal = (1.0 - u - v) * triangle.normalA 
-                                + u * triangle.normalB + v * triangle.normalC;
-        // transform interpolated normal to world space
-        interpolatedNormal = normalize((transpose(leafNode.inverseModel) * vec4(interpolatedNormal, 0.0)).xyz);
-        its.shadingFrame.n = interpolatedNormal;
+        // Find the barycentric coordinates
+        const float uvSum = u + v;
+        const vec3 barycentricCoord = vec3(1.0 - uvSum, u, v);
+
+        if (leafNode.mainProperties.w > 0) {
+            // mesh has texture coordinates
+            its.uv = barycentricCoord.x * triangle.texCoordA 
+                   + barycentricCoord.y * triangle.texCoordB
+                   + barycentricCoord.z * triangle.texCoordC;
+        } else {
+            its.uv = vec2(u, v);
+        }
+
+        // compute intersection point
+        its.p = barycentricCoord.x * triangle.cornerA
+              + barycentricCoord.y * triangle.cornerB
+              + barycentricCoord.z * triangle.cornerC;
+
+        // initialize geometric frame normal
+        its.geoFrame.n = n;
+
+        // compute shading normal
+        its.shadingFrame.n = barycentricCoord.x * triangle.normalA 
+                           + barycentricCoord.y * triangle.normalB
+                           + barycentricCoord.z * triangle.normalC;
+        its.shadingFrame.n = normalize(its.shadingFrame.n);
+
+        // apply transform (T) to normals and point
+        its.geoFrame.n = normalize((
+            transpose(leafNode.inverseModel) * vec4(its.geoFrame.n, 0.0)).xyz);
+        its.shadingFrame.n = normalize((
+            transpose(leafNode.inverseModel) * vec4(its.shadingFrame.n, 0.0)
+        ).xyz);
+        its.p = (leafNode.model * vec4(its.p, 1.0)).xyz;
 
         // intersection found
         if (isShadowRay) {
             // we can return immediately since this is only a shadow ray query
             return true;
         } else {
-            its.geometricFrame = makeFrame(n);
-            its.shadingFrame = makeFrame(interpolatedNormal);
+            its.geoFrame = makeFrame(its.geoFrame.n);
+            its.shadingFrame = makeFrame(its.shadingFrame.n);
 
             float cosTheta = dot(
                 its.shadingFrame.n,
@@ -1152,16 +1233,16 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
 
 vec3 evalBSDF(Intersection its) {
     if (its.materialType == DIFFUSE_TYPE) {
-        return INV_PI * its.albedo;
+        return INV_PI * evalTexture(its);
     } else if (its.materialType == METAL_TYPE) {
-        return its.albedo;
+        return evalTexture(its);
     } else if (its.materialType == DIELECTRIC_TYPE) {
         return vec3(1.0);
     } else if (its.materialType == EMITTER_TYPE) {
         return vec3(0.0);
     } else {
         // Default: DIFFUSE
-        return INV_PI * its.albedo;
+        return INV_PI * evalTexture(its);
     }
 }
 
@@ -1346,4 +1427,209 @@ float powerHeuristic(float nf, float fPdf, float ng, float gPdf) {
     float f = nf * fPdf;
     float g = ng * gPdf;
     return (f * f) / (f * f + g * g);
+}
+
+vec3 evalTexture(Intersection its) {
+    if (its.textureType == UNDEFINED_TEXTURE) {
+        return its.albedo;
+    } else if (its.textureType == CHECKERED_TEXTURE) {
+        int x = int(its.p.x);
+        int y = int(its.p.y);
+        int z = int(its.p.z);
+
+        bool isEven = (x + y + z) % 2 == 0;
+        if (isEven) {
+            return its.albedo;
+        } else {
+            return vec3(1.0);
+        }
+    } else if (its.textureType == BITMAP_TEXTURE) {
+        return texture(textures[its.meshIdx], its.uv).xyz;
+    } else {
+        // default: UNDEFINED_TEXTURE
+        return its.albedo;
+    }
+}
+
+float[9] evalFilterWeights() {
+    float weights[9];
+
+    float totalWeight = 0.0;
+    for (int i = -1; i <= 1; ++i) {
+        for (int j = -1; j <= 1; ++j) {
+            int index = (i + 1) * 3 + (j + 1);
+            if (sceneData.filterType == GAUSSIAN_FILTER) {
+                weights[index] = evalGaussianFilter(i) * evalGaussianFilter(j);
+            } else if (sceneData.filterType == MITCHELL_NETRAVALI_FILTER) {
+                weights[index] = evalMitchellNetravaliFilter(i)
+                               * evalMitchellNetravaliFilter(j);
+            }
+            totalWeight += weights[index];
+        }
+    }
+
+    // Normalize weights
+    for (int i = 0; i < 9; ++i) {
+        weights[i] /= totalWeight;
+    }
+
+    return weights;
+}
+
+float evalGaussianFilter(float x) {
+    const float radius = 2.0; 
+    const float sigma = 2.0;
+    const float alpha = -1.0 / (2.0 * sigma * sigma);
+    return max(0.0, exp(alpha * x * x) - exp(alpha * radius * radius));
+}
+
+float evalMitchellNetravaliFilter(float x) {
+    const float B = 1.0 / 3.0;
+    const float C = 1.0 / 3.0;
+    const float radius = 2.0;
+
+    const float absX = abs(2.0 * x / radius);
+    const float x2 = x * x;
+    const float x3 = x2 * x;
+    if (absX < 1.0) {
+        return 1.0 / 6.0 * ((12 - 9 * B - 6 * C) * x3 +
+                            (-18 + 12 * B + 6 * C) * x2 + (6 - 2 * B));
+    } else if (absX >= 1.0 && absX < 2.0) {
+        return 1.0 / 6.0 * ((-B - 6 * B) * x3 + (6 * B + 30 * B) * x2 +
+                            (-12 * B - 48 * B) * x + (8 * B + 24 * B));
+    } else {
+        return 0.0;
+    }
+}
+
+vec3 evalReconstructionFilter(ivec2 screenPos) {
+    const vec3 origPixel = imageLoad(colorBuffer, screenPos).rgb;
+
+    if (sceneData.time < FILTER_TIME_OFFSET ||
+        sceneData.filterType == UNDEFINED_FILTER) {
+        return origPixel;
+    } else if (sceneData.filterType == MEDIAN_FILTER) {
+        return evalMedianFilter(screenPos);
+    } else if (sceneData.filterType == ADAPTIVE_MEDIAN_FILTER) {
+        return evalAdaptiveMedianFilter(screenPos);
+    } else {
+        vec3 result = vec3(0.0);
+        for (int i = -1; i <= 1; ++i) {
+            for (int j = -1; j <= 1; ++j) {
+                const int index = (i + 1) * 3 + (j + 1);
+                const vec3 pixel = imageLoad(colorBuffer,
+                                             screenPos + ivec2(j, i)).rgb;
+                result += pixel * filterWeights[index];
+            }
+        }
+        return result;
+    }
+}
+
+vec3 evalMedianFilter(ivec2 screenPos) {
+    vec3 colors[9];
+    float grays[9];
+
+    // Collect colors in the neighborhood
+    int index = 0;
+    for (int i = -1; i <= 1; ++i) {
+        for (int j = -1; j <= 1; ++j) {
+            colors[index++] = imageLoad(colorBuffer,
+                                        screenPos + ivec2(j, i)).rgb;
+            grays[index - 1] = rgbToGrayscale(colors[index - 1]);
+        }
+    }
+
+    // Sort colors according to grayscale intensity
+    for (int i = 0; i < index - 1; ++i) {
+        for (int j = 0; j < index - i - 1; ++j) {
+            if (grays[j] > grays[j + 1]) {
+                vec3 color = colors[j];
+                float gray = grays[j];
+                colors[j] = colors[j + 1];
+                grays[j] = grays[j + 1];
+                colors[j + 1] = color;
+                grays[j + 1] = gray;
+            }
+        }
+    }
+
+    // Return the median
+    return colors[4];
+}
+
+vec3 evalAdaptiveMedianFilter(ivec2 screenPos) {
+    /**
+    * Implemented according to Digital Image Processing, 4th edition, Chapter 5,
+    * Adaptive Median Filtering, Rafael C. Gonzales and Richard E. Woods
+    **/
+    const int MIN_WINDOW_SIZE = 3;
+    const int MAX_WINDOW_SIZE = 7;
+
+    int windowSize = MIN_WINDOW_SIZE;
+    vec3 zXY3 = imageLoad(colorBuffer, screenPos).rgb;
+    float zXY = rgbToGrayscale(imageLoad(colorBuffer, screenPos).rgb);
+    vec3 result = zXY3;
+
+    while (windowSize <= MAX_WINDOW_SIZE) {
+        vec3 values3[MAX_WINDOW_SIZE * MAX_WINDOW_SIZE];
+        float values[MAX_WINDOW_SIZE * MAX_WINDOW_SIZE];
+
+        // Collect pixel values in the window
+        int index = 0;
+        for (int i = -windowSize / 2; i <= windowSize / 2; ++i) {
+            for (int j = -windowSize / 2; j <= windowSize / 2; ++j) {
+                values3[index++] = imageLoad(colorBuffer,
+                                             screenPos + ivec2(j, i)).rgb;
+                values[index - 1] = rgbToGrayscale(values3[index - 1]);
+            }
+        }
+
+        // Sort colors according to grayscale intensity
+        for (int i = 0; i < index - 1; ++i) {
+            for (int j = 0; j < index - i - 1; ++j) {
+                if (values[j] > values[j + 1]) {
+                    vec3 temp3 = values3[j];
+                    float temp = values[j];
+                    values3[j] = values3[j + 1];
+                    values[j] = values[j + 1];
+                    values3[j + 1] = temp3;
+                    values[j + 1] = temp;
+                }
+            }
+        }
+
+        vec3 zMin3 = values3[0];
+        vec3 zMax3 = values3[(MAX_WINDOW_SIZE * MAX_WINDOW_SIZE) - 1];
+        vec3 zMed3 = vec3(values3[index / 2].r, values3[index / 2].g,
+                          values3[index / 2].b);
+        float zMin = rgbToGrayscale(zMin3);
+        float zMax = rgbToGrayscale(zMax3);
+        float zMed = rgbToGrayscale(zMed3);
+
+        if (zMed > zMin && zMed < zMax) {
+            // Level B
+            if (zXY > zMin && zXY < zMax) {
+                // result is zXY
+                break;
+            } else {
+                result = zMed3;
+                break;
+            }
+        } else {
+            // Level A
+            windowSize += 2;
+            if (windowSize > MAX_WINDOW_SIZE) {
+                result = zMed3;
+                break;
+            }
+        }
+    }
+
+    return result;
+}
+
+float rgbToGrayscale(vec3 color) {
+    const vec3 weights = vec3(0.299, 0.587, 0.114);
+    return dot(color, weights);
 }

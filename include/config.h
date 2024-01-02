@@ -21,6 +21,7 @@
 #include <mutex>
 
 # define M_PI 3.14159265358979323846  /* pi */
+const size_t MAX_TEXTURES = 8;
 
 /**
  * @brief Represents a BVH node. For efficiency reasons parameters
@@ -45,13 +46,14 @@ struct LinearBVHNode {
 };
 
 struct TopLevelLeafNode {
+    glm::mat4 model;
     glm::mat4 inverseModel;
-    glm::vec<4, int> mainProperties;
     // The use case are:
     //      *  - x: bottomLevelRootIndex
     //      *  - y: materialType of the bottom level.
-    //      *  - Rest: Padding.
-    glm::vec4 genericProperty;
+    //      *  - z: textureType of the bottom level.
+    //      *  - w: positive integer if it has texture coordinates.
+    glm::vec<4, int> mainProperties;
     // The use case are:
     //      * 1. Parameter for material type:
     //      *  - MaterialType.DIFFUSE: no use case.
@@ -61,6 +63,7 @@ struct TopLevelLeafNode {
     //      *  - MaterialType.Dielectric:
     //      *    - x: Index of refraction.
     //      *    - Rest: Padding.
+    glm::vec4 genericProperty;
     glm::vec4 albedo;
 };
 
@@ -68,6 +71,46 @@ enum class PipelineTypes {
     RAYTRACE,
 };
 
+enum class DescriptorSetTypes {
+    RAYTRACE_SET_0, RAYTRACE_SET_1
+};
+
 enum class MaterialType { DIFFUSE = 0, METAL = 1, DIELECTRIC = 2, EMITTER = 3 };
 
+enum class FilterType {
+    UNDEFINED = 0,
+    GAUSSIAN = 1,
+    MITCHELL_NETRAVALI = 2,
+    MEDIAN = 3,
+    ADAPTIVE_MEDIAN = 4
+};
+
+/**
+ * @brief Represents types of textures.
+ * 
+ * - UNDEFINED: No texture.
+ * - CHECKERED: Checkered texture.
+ * - BITMAP: Bitmap texture.
+ */
+enum class TextureType { 
+    UNDEFINED = 0,
+    CHECKERED = 1,
+    BITMAP = 2
+};
+
 std::vector<std::string> split(std::string line, std::string delimiter);
+/**
+ * @brief Throws a runtime error, if directory does not exist or accesible.
+ * @param dirPath directory path to check
+ */
+void checkDirectoryExist(const std::string& dirPath);
+/**
+ * @brief Throws a runtime error, if file does not exist or accesible.
+ * @param filePath file path to check
+ */
+void checkFileExist(const std::string& dirPath);
+/**
+ * @brief Throws a runtime error, if one of the file does not exist.
+ * @param filePath file path to check
+ */
+void checkFilesExist(const std::vector<std::string>& filePaths);

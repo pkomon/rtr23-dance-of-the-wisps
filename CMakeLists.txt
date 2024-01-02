@@ -149,7 +149,7 @@ if(GLSLANG_VALIDATOR)
 
     # Example usage: Compile a shader file
     set(SHADER_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/raytracer.comp")
-    set(SPIRV_OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders/raytracer.spv")
+    set(SPIRV_OUTPUT "${CMAKE_CURRENT_SOURCE_DIR}/build/raytracer.spv")
 
     compile_glsl_shader(${SHADER_SOURCE} ${SPIRV_OUTPUT})
 
