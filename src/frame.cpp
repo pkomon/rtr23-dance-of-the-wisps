@@ -25,7 +25,7 @@ void vkUtil::SwapChainFrame::makeDescriptorResources(
     triangleBuffer.createResources(logicalDevice);
 
     // scene buffer
-    input.size = sizeof(SceneData);
+    input.size = sizeof(DynamicSceneData);
     input.usageFlags = vk::BufferUsageFlagBits::eUniformBuffer;
     sceneBuffer = vkUtil::createBuffer(input);
     sceneBuffer.createResources(logicalDevice);

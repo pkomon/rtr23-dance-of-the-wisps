@@ -4,7 +4,7 @@
 #include <sstream>
 #include <unordered_set>
 
-Camera::Camera(SceneData &sceneData) : sceneData(&sceneData) {}
+Camera::Camera(DynamicSceneData &sceneData) : sceneData(&sceneData) {}
 
 void Camera::update() {
     // TODO keep track of changes since last update and only do necessary
@@ -62,7 +62,7 @@ Scene::Scene(int width, int height) : width(width), height(height) {
 
 void Scene::setCamera(const Camera &camera) {
     this->camera = camera;
-    this->camera.sceneData = &this->sceneData;
+    this->camera.sceneData = &this->dynamicSceneData;
 }
 Camera &Scene::getCamera() { return camera; }
 
@@ -71,20 +71,20 @@ Scene::updateTriangleIndices(const std::vector<uint32_t> &newIndices,
                              const bool applyTransform) {
     if (!applyTransform) {
         // just add all new indices
-        triangleIndices.insert(std::end(triangleIndices),
-                               std::begin(newIndices), std::end(newIndices));
+        staticSceneData.triangleIndices.insert(std::end(staticSceneData.triangleIndices),
+                                               std::begin(newIndices), std::end(newIndices));
         return newIndices;
     }
 
-    // apply offset (this->triangleIndices.size()) to each new index
+    // apply offset (this->staticSceneData.triangleIndices.size()) to each new index
     auto offSetIndices = [&](uint32_t i) {
-        return (uint32_t)triangleIndices.size() + i;
+        return (uint32_t)staticSceneData.triangleIndices.size() + i;
     };
     std::vector<uint32_t> indices(newIndices.size());
     std::transform(newIndices.begin(), newIndices.end(), indices.begin(),
                    offSetIndices);
-    triangleIndices.insert(std::end(triangleIndices), std::begin(indices),
-                           std::end(indices));
+    staticSceneData.triangleIndices.insert(std::end(staticSceneData.triangleIndices), std::begin(indices),
+                                           std::end(indices));
     return indices;
 }
 
@@ -106,7 +106,7 @@ void Scene::updateBottomLevelBVHNodes(std::vector<LinearBVHNode> &nodes,
         }
 
         // place updated node into the bottom level BVH
-        bottomLevelBVH[nodesConsumed + i] = nodeToUpdate;
+        staticSceneData.bottomLevelBVH[nodesConsumed + i] = nodeToUpdate;
         ++i;
     }
 
@@ -133,11 +133,11 @@ void Scene::updateTopLevelLeafNodes(const int nodesConsumed,
         hasTexCoord);
     topLevelLeafNode.genericProperty = genericProperty;
     topLevelLeafNode.albedo = glm::vec4(albedo.x, albedo.y, albedo.z, 0.0);
-    meshIdTotopLevelLeafNode.insert(
+    staticSceneData.meshIdTotopLevelLeafNode.insert(
         std::pair<size_t, TopLevelLeafNode>(meshId, topLevelLeafNode));
 }
 
-void Scene::initScene() {
+void Scene::initBVHsAndTriangleData() {
     // fill pointers in graphics objects
     // TODO ugly, better solution
     for (auto &object : objects) {
@@ -146,7 +146,7 @@ void Scene::initScene() {
     }
 
     // beware the importance of sequence of events
-    // further encapsulation requires cross references etc. (avoiding for now)
+    // further encapsulation requires cross-references etc. (avoiding for now)
     size_t totalNodes = 0;
 
     std::vector<size_t> meshIdsInOrder;
@@ -157,7 +157,7 @@ void Scene::initScene() {
     for (auto meshId : meshIdsUsed) {
         totalNodes += bottomLevelBVHs[meshId].linearBVHNodes.size();
     }
-    bottomLevelBVH = std::vector<LinearBVHNode>(totalNodes);
+    staticSceneData.bottomLevelBVH = std::vector<LinearBVHNode>(totalNodes);
 
     auto nodesConsumed = 0;
     auto triangleIndexConsumed = 0;
@@ -177,19 +177,19 @@ void Scene::initScene() {
 
             for (const auto &triangle :
                  meshes[object.meshId]->getTriangleList()) {
-                triangles.push_back(triangle);
+                staticSceneData.triangles.push_back(triangle);
             }
 
             if (material.type == MaterialType::EMITTER) {
                 EmitterData emitter;
-                int firstTriangleIdx = triangleIndices.size();
+                int firstTriangleIdx = staticSceneData.triangleIndices.size();
                 int endTriangleIdx =
                     firstTriangleIdx +
                     bottomLevelBVHs[object.meshId].primitiveIndices.size() - 1;
                 emitter.properties =
                     glm::vec4(firstTriangleIdx, endTriangleIdx,
                               meshes[object.meshId]->getArea(), i);
-                emitterData.push_back(emitter);
+                staticSceneData.emitterData.push_back(emitter);
             }
 
             updateTriangleIndices(bottomLevelBvh.primitiveIndices, true);
@@ -207,7 +207,7 @@ void Scene::initScene() {
         } else {
             auto firstUsageObjectId = meshIdToObjectId[object.meshId];
             auto existingNodeStart =
-                meshIdTotopLevelLeafNode[firstUsageObjectId].mainProperties.x;
+                staticSceneData.meshIdTotopLevelLeafNode[firstUsageObjectId].mainProperties.x;
             updateTopLevelLeafNodes(existingNodeStart, object.transform, i,
                                     material.type, material.genericProperty,
                                     material.albedo, material.textureType,
@@ -218,8 +218,8 @@ void Scene::initScene() {
     // build top level BVH
     BVH bvh(1, PartitionStrategy::SurfaceAreaHeuristic);
     bvh.build(objects);
-    objMeshIndices.swap(bvh.primitiveIndices);
-    topLevelBVH.swap(bvh.linearBVHNodes);
+    staticSceneData.objMeshIndices.swap(bvh.primitiveIndices);
+    staticSceneData.topLevelBVH.swap(bvh.linearBVHNodes);
 }
 
 size_t Scene::addMesh(const std::shared_ptr<AbstractMesh> &mesh) {
@@ -239,7 +239,13 @@ BoundingBox GraphicsObject::getBoundingBox() const {
     return BoundingBox::Transform(transform, mesh->getBoundingBox());
 }
 
-void Scene::controlScene() {
+GraphicsObject::GraphicsObject(size_t meshId, size_t materialId, glm::mat4 transform):
+    meshId(meshId),
+    materialId(materialId),
+    transform(transform)
+{}
+
+void Scene::validateScene() {
     std::stringstream msg;
     for (const auto &graphicsObj : objects) {
         if (!graphicsObj.mesh->isMeshUsable()) {
@@ -279,6 +285,10 @@ void Scene::addDefaultTextures() {
 
 void Scene::updateSceneTime() {
     auto now = std::chrono::high_resolution_clock::now();
-    sceneData.time =
+    dynamicSceneData.time =
         std::chrono::duration<float, std::milli>(now - startTime).count();
+}
+
+void Scene::addGraphicsObject(GraphicsObject object) {
+    objects.push_back(object);
 }

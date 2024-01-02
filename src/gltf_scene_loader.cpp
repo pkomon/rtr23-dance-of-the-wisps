@@ -102,7 +102,7 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
         int gltfMaterialIndex = gltfModel.meshes[sceneMeshIndex].primitives[0].material;
         auto sceneMaterialIndex = gltfMaterialIndexToSceneMaterialIndex[gltfMaterialIndex];
 
-        scene->objects.emplace_back(sceneMeshIndex, sceneMaterialIndex, transform);
+        scene->addGraphicsObject(GraphicsObject(sceneMeshIndex, sceneMaterialIndex, transform));
     }
 
     if (!foundCamera) {
@@ -112,14 +112,14 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
     //TODO right now there is a bug when EmitterData in scene is empty (bc then we try to allocate a buffer of size 0)
     // bypass this by making sure in the scene there is at least 1 emitter material that is used by SOME object
 
-    scene->initScene();
+    scene->initBVHsAndTriangleData();
 
-    scene->sceneData = {};
+    scene->dynamicSceneData = {};
     scene->startTime = std::chrono::high_resolution_clock::now();
-    scene->sceneData.time = 0.0f;
-    scene->sceneData.sqrtSpp = 4;
-    scene->sceneData.maxRayBounces = 3;
-    scene->sceneData.triangleCount = scene->triangles.size();
+    scene->dynamicSceneData.time = 0.0f;
+    scene->dynamicSceneData.sqrtSpp = 4;
+    scene->dynamicSceneData.maxRayBounces = 3;
+    scene->dynamicSceneData.triangleCount = scene->staticSceneData.triangles.size();
 
     scene->setCamera(camera);
     scene->getCamera().update();

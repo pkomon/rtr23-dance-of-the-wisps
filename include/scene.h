@@ -6,7 +6,7 @@
 #include "obj_mesh.h"
 #include "triangle.h"
 
-struct SceneData {
+struct DynamicSceneData {
     glm::vec3 camPixel00Location;
     int triangleCount;
     glm::vec3 pixelDeltaU;
@@ -25,7 +25,7 @@ struct SceneData {
 class Camera {
 public:
     Camera() = default;
-    Camera(SceneData &sceneData);
+    Camera(DynamicSceneData &sceneData);
 
     // need to call update() after changing any of these values
     glm::vec3 position;
@@ -37,12 +37,12 @@ public:
     int width;
     int height;
 
-    // updates base vectors and SceneData according to fields
+    // updates base vectors and DynamicSceneData according to fields
     void update();
 
     void translateLocal(const glm::vec3 &translation);
 
-    SceneData *sceneData = nullptr;
+    DynamicSceneData *sceneData = nullptr;
 
 private:
     glm::vec3 w, u, v;
@@ -71,6 +71,9 @@ struct GraphicsObject {
     size_t materialId;
     glm::mat4 transform;
 
+    GraphicsObject() = default;
+    GraphicsObject(size_t meshId, size_t materialId, glm::mat4 transform);
+
     // TODO avoid using both, pointers and indices
     AbstractMesh *mesh;
     Material *material;
@@ -78,55 +81,81 @@ struct GraphicsObject {
     BoundingBox getBoundingBox() const;
 };
 
-struct MeshBvhPair {
-    Mesh mesh;
-    BVH bvh;
+struct StaticSceneData {
+    std::vector<Triangle> triangles;
+    std::vector<LinearBVHNode> topLevelBVH;
+    std::vector<LinearBVHNode> bottomLevelBVH;
+    std::vector<uint32_t> triangleIndices;
+    std::vector<uint32_t> objMeshIndices;
+    std::unordered_map<size_t, TopLevelLeafNode> meshIdTotopLevelLeafNode;
+    std::vector<EmitterData> emitterData;
 };
 
 class Scene {
 public:
     Scene(int width, int height);
 
-    std::vector<LinearBVHNode> topLevelBVH;
-    std::vector<uint32_t> objMeshIndices;
-    std::unordered_map<size_t, TopLevelLeafNode> meshIdTotopLevelLeafNode;
-    std::vector<Triangle> triangles;
-    std::vector<LinearBVHNode> bottomLevelBVH;
-    std::vector<uint32_t> triangleIndices;
-    std::vector<EmitterData> emitterData;
-    SceneData sceneData;
+    StaticSceneData staticSceneData;
+    DynamicSceneData dynamicSceneData;
+
     int width, height;
     std::chrono::high_resolution_clock::time_point startTime;
 
-    std::vector<std::shared_ptr<AbstractMesh>> meshes;
-    std::vector<BVH> bottomLevelBVHs;
-    std::vector<Material> materials;
-    std::vector<GraphicsObject> objects;
+    //TODO refactor
+    // - make private
+    // - add possibility to load textures from other sources than single image file
+    //   (e.g. already in memory or load from some binary file format e.g. gltf/glb)
+    //
+    // the only reason for storing the file names here is for deferring file-loading
+    // because GPU upload happens later and we dont want to store all the texture in RAM until then
+    // we could instead provide a general way of retrieving pixel contents from some source generically
+    // example:
+    //  base class TextureLoader with method std::vector<unsigned char> load()
+    //  impl PngTextureLoader(string path)
+    //  impl GlbTextureLoader(string gltfPath, int textureId)
+    // also I think we should map to material id rather than to mesh id or even just to GraphicsObject id
     std::unordered_map<size_t, std::string> meshIdToImagePath;
 
     void setCamera(const Camera &camera);
+
     Camera &getCamera();
-    void initScene();
+
+    /**
+     * @brief Prepares BVH data structure and triangle list for usage in shader.
+     */
+    void initBVHsAndTriangleData();
+
     size_t addMesh(const std::shared_ptr<AbstractMesh> &mesh);
+
     size_t addMaterial(const Material &material);
+
+    void addGraphicsObject(GraphicsObject object);
+
     /**
      * @brief Adds a default texture "none.png" if no textures path is defined.
      * Throws an error if the textures directory, or the file is not found.
      */
     void addDefaultTextures();
+
     /**
-     * @brief Controls the current state of the scene and throws an error if
+     * @brief Validates the current state of the scene and throws an error if
      * something is not found to be valid.
      */
-    void controlScene();
+    void validateScene();
+
     void updateSceneTime();
 
 private:
-    Camera camera = Camera(sceneData);
+    Camera camera = Camera(dynamicSceneData);
+
+    std::vector<std::shared_ptr<AbstractMesh>> meshes;
+    std::vector<BVH> bottomLevelBVHs;
+    std::vector<Material> materials;
+    std::vector<GraphicsObject> objects;
 
     /**
-     * @brief Updates triangleIndices with the provided indices. Does not check
-     * whether provided indices already contained in this.triangleIndices (i.e.
+     * @brief Updates this->staticSceneData.triangleIndices with the provided indices. Does not check
+     * whether provided indices already contained in this->staticSceneData.triangleIndices (i.e.
      * caller responsibility).
      *
      * @param newIndices new triangle indices of a mesh

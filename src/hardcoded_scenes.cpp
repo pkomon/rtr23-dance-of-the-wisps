@@ -106,32 +106,32 @@ void initCornellBoxMeshData(Scene &scene) {
     auto emitterMeshIndex = scene.addMesh(lightPanelMesh);
 
     // create graphics objects, can reuse materials and meshes arbitrarily
-    scene.objects.emplace_back(cBoxBaseMeshIndex, diffuseMaterialId, glm::mat4(1.0f));
-    scene.objects.emplace_back(cBoxRedMeshIndex, diffuseMaterialWithTextureId, glm::mat4(1.0f));
-    scene.objects.emplace_back(cBoxGreenMeshIndex, diffuseMaterialWithTexture2Id, glm::mat4(1.0f));
-    scene.objects.emplace_back(smallBoxMeshIndex, diffuseMaterialId, glm::mat4(1.0f));
+    scene.addGraphicsObject(GraphicsObject(cBoxBaseMeshIndex, diffuseMaterialId, glm::mat4(1.0f)));
+    scene.addGraphicsObject(GraphicsObject(cBoxRedMeshIndex, diffuseMaterialWithTextureId, glm::mat4(1.0f)));
+    scene.addGraphicsObject(GraphicsObject(cBoxGreenMeshIndex, diffuseMaterialWithTexture2Id, glm::mat4(1.0f)));
+    scene.addGraphicsObject(GraphicsObject(smallBoxMeshIndex, diffuseMaterialId, glm::mat4(1.0f)));
 
     auto smallBox2Transform = glm::scale(
             glm::translate(glm::mat4(1.0f), glm::vec3(-10.0f, 0.0f, 0.0f)),
             glm::vec3(0.5f));
-    scene.objects.emplace_back(smallBoxMeshIndex, diffuseMaterialId, smallBox2Transform);
+    scene.addGraphicsObject(GraphicsObject(smallBoxMeshIndex, diffuseMaterialId, smallBox2Transform));
 
-    scene.objects.emplace_back(bunnyMeshIndex, diffuseMaterialId, glm::mat4(1.0f));
-    scene.objects.emplace_back(largeBoxMeshIndex, diffuseMaterialId, glm::mat4(1.0f));
-    scene.objects.emplace_back(emitterMeshIndex, emitterMaterialId, glm::mat4(1.0f));
-    scene.objects.emplace_back(dragonMeshIndex, diffuseMaterialId, glm::mat4(1.0f));
+    scene.addGraphicsObject(GraphicsObject(bunnyMeshIndex, diffuseMaterialId, glm::mat4(1.0f)));
+    scene.addGraphicsObject(GraphicsObject(largeBoxMeshIndex, diffuseMaterialId, glm::mat4(1.0f)));
+    scene.addGraphicsObject(GraphicsObject(emitterMeshIndex, emitterMaterialId, glm::mat4(1.0f)));
+    scene.addGraphicsObject(GraphicsObject(dragonMeshIndex, diffuseMaterialId, glm::mat4(1.0f)));
 
-    scene.initScene();
+    scene.initBVHsAndTriangleData();
 }
 
 void initCornellBoxSceneData(Scene &scene) {
-    scene.sceneData = {};
+    scene.dynamicSceneData = {};
     scene.startTime = std::chrono::high_resolution_clock::now();
-    scene.sceneData.time = 0.0f;
-    scene.sceneData.sqrtSpp = 2;
-    scene.sceneData.maxRayBounces = 2;
-    scene.sceneData.triangleCount = scene.triangles.size();
-    scene.sceneData.filterType =
+    scene.dynamicSceneData.time = 0.0f;
+    scene.dynamicSceneData.sqrtSpp = 2;
+    scene.dynamicSceneData.maxRayBounces = 2;
+    scene.dynamicSceneData.triangleCount = scene.staticSceneData.triangles.size();
+    scene.dynamicSceneData.filterType =
             static_cast<std::underlying_type_t<FilterType>>(FilterType::GAUSSIAN);
 
     Camera camera;
