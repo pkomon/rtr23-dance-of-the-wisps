@@ -102,6 +102,7 @@ add_executable(
 	src/gltf_scene_loader.cpp
 	src/mesh.cpp
 	src/hardcoded_scenes.cpp
+	src/camera.cpp
 )
 
 include_directories(ext/stb)
