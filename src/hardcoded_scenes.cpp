@@ -125,13 +125,14 @@ void initCornellBoxMeshData(Scene &scene) {
 }
 
 void initCornellBoxSceneData(Scene &scene) {
-    scene.dynamicSceneData = {};
     scene.startTime = std::chrono::high_resolution_clock::now();
-    scene.dynamicSceneData.time = 0.0f;
-    scene.dynamicSceneData.sqrtSpp = 2;
-    scene.dynamicSceneData.maxRayBounces = 2;
-    scene.dynamicSceneData.triangleCount = scene.staticSceneData.triangles.size();
-    scene.dynamicSceneData.filterType =
+
+    DynamicSceneData& dynamicSceneData = scene.getDynamicSceneData();
+    dynamicSceneData.time = 0.0f;
+    dynamicSceneData.sqrtSpp = 2;
+    dynamicSceneData.maxRayBounces = 2;
+    dynamicSceneData.triangleCount = scene.getStaticSceneData().triangles.size();
+    dynamicSceneData.filterType =
             static_cast<std::underlying_type_t<FilterType>>(FilterType::GAUSSIAN);
 
     Camera camera;
@@ -141,9 +142,7 @@ void initCornellBoxSceneData(Scene &scene) {
     camera.lookAt = {0.0f, 0.0f, -1.0f};
     camera.verticalFov = 35.0f;
     camera.defocusAngle = 0.5f;
-
     scene.setCamera(camera);
-    scene.getCamera().update();
 }
 
 

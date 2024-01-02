@@ -12,7 +12,7 @@ namespace vkUtil {
         vk::DescriptorBufferInfo descriptor;
 
         void createResources(vk::Device logicalDevice);
-        void copyMemory(void *data, size_t size);
+        void copyMemory(const void *data, size_t size);
         void destroy(vk::Device logicalDevice);
 
     private:

@@ -225,14 +225,14 @@ void Engine::makeFrameResources() {
         frame.renderFinished = vkInit::makeSemaphore(device);
         frame.inFlight = vkInit::makeFence(device);
 
-        const StaticSceneData& staticSceneData = scene->staticSceneData;
+        const StaticSceneData& staticSceneData = scene->getStaticSceneData();
         frame.makeDescriptorResources(
                 device, physicalDevice, staticSceneData.triangles.size() * sizeof(Triangle),
                 staticSceneData.triangleIndices.size() * sizeof(uint32_t),
                 staticSceneData.bottomLevelBVH.size() * sizeof(LinearBVHNode),
                 staticSceneData.topLevelBVH.size() * sizeof(LinearBVHNode),
                 staticSceneData.objMeshIndices.size() * sizeof(uint32_t),
-                staticSceneData.meshIdTotopLevelLeafNode.size() * sizeof(TopLevelLeafNode),
+                staticSceneData.meshIdToTopLevelLeafNode.size() * sizeof(TopLevelLeafNode),
                 staticSceneData.emitterData.size() * sizeof(EmitterData));
         frame.typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0] =
             vkInit::allocateDescriptorSet(
@@ -322,7 +322,7 @@ void Engine::prepareFrame(uint32_t imageIdx) {
 
     // Trying to copy storage buffers once (not really neat but such is life)
     if (!loadedImageIndices.contains(imageIdx)) {
-        const StaticSceneData& staticSceneData = scene->staticSceneData;
+        const StaticSceneData& staticSceneData = scene->getStaticSceneData();
 
         // copy triangles
         frame.triangleBuffer.copyMemory((void *)staticSceneData.triangles.data(),
@@ -351,7 +351,7 @@ void Engine::prepareFrame(uint32_t imageIdx) {
 
         // copy top level leaf nodes
         std::vector<TopLevelLeafNode> topLevelLeafNodes;
-        for (auto pair : staticSceneData.meshIdTotopLevelLeafNode) {
+        for (auto pair : staticSceneData.meshIdToTopLevelLeafNode) {
             topLevelLeafNodes.push_back(pair.second);
         }
         frame.topLevelLeafNodesBuffer.copyMemory(
@@ -368,7 +368,7 @@ void Engine::prepareFrame(uint32_t imageIdx) {
 
     // update DynamicSceneData every frame (hmm...)
     scene->updateSceneTime();
-    frame.sceneBuffer.copyMemory((void *)&scene->dynamicSceneData, sizeof(DynamicSceneData));
+    frame.sceneBuffer.copyMemory((const void *)&scene->getDynamicSceneData(), sizeof(DynamicSceneData));
 
     frame.writeDescriptorSet();
 }

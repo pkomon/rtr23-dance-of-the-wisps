@@ -114,15 +114,15 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
 
     scene->initBVHsAndTriangleData();
 
-    scene->dynamicSceneData = {};
     scene->startTime = std::chrono::high_resolution_clock::now();
-    scene->dynamicSceneData.time = 0.0f;
-    scene->dynamicSceneData.sqrtSpp = 4;
-    scene->dynamicSceneData.maxRayBounces = 3;
-    scene->dynamicSceneData.triangleCount = scene->staticSceneData.triangles.size();
+
+    DynamicSceneData& dynamicSceneData = scene->getDynamicSceneData();
+    dynamicSceneData.time = 0.0f;
+    dynamicSceneData.sqrtSpp = 4;
+    dynamicSceneData.maxRayBounces = 3;
+    dynamicSceneData.triangleCount = scene->getStaticSceneData().triangles.size();
 
     scene->setCamera(camera);
-    scene->getCamera().update();
 
     return scene;
 }

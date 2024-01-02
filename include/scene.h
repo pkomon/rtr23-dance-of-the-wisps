@@ -25,7 +25,7 @@ struct DynamicSceneData {
 class Camera {
 public:
     Camera() = default;
-    Camera(DynamicSceneData &sceneData);
+    Camera(DynamicSceneData &dynamicSceneData);
 
     // need to call update() after changing any of these values
     glm::vec3 position;
@@ -38,11 +38,11 @@ public:
     int height;
 
     // updates base vectors and DynamicSceneData according to fields
-    void update();
+    void updateDynamicSceneData();
 
     void translateLocal(const glm::vec3 &translation);
 
-    DynamicSceneData *sceneData = nullptr;
+    DynamicSceneData *dynamicSceneData = nullptr;
 
 private:
     glm::vec3 w, u, v;
@@ -87,16 +87,13 @@ struct StaticSceneData {
     std::vector<LinearBVHNode> bottomLevelBVH;
     std::vector<uint32_t> triangleIndices;
     std::vector<uint32_t> objMeshIndices;
-    std::unordered_map<size_t, TopLevelLeafNode> meshIdTotopLevelLeafNode;
+    std::unordered_map<size_t, TopLevelLeafNode> meshIdToTopLevelLeafNode;
     std::vector<EmitterData> emitterData;
 };
 
 class Scene {
 public:
     Scene(int width, int height);
-
-    StaticSceneData staticSceneData;
-    DynamicSceneData dynamicSceneData;
 
     int width, height;
     std::chrono::high_resolution_clock::time_point startTime;
@@ -131,6 +128,10 @@ public:
 
     void addGraphicsObject(GraphicsObject object);
 
+    DynamicSceneData& getDynamicSceneData();
+    const DynamicSceneData& getDynamicSceneData() const;
+    const StaticSceneData& getStaticSceneData() const;
+
     /**
      * @brief Adds a default texture "none.png" if no textures path is defined.
      * Throws an error if the textures directory, or the file is not found.
@@ -146,6 +147,16 @@ public:
     void updateSceneTime();
 
 private:
+    /**
+     * Used by shader for rendering. Transferred (member-wise) to GPU only once.
+     */
+    StaticSceneData staticSceneData;
+
+    /**
+     * Used by shader for rendering. Transferred (as a whole) to GPU every frame.
+     */
+    DynamicSceneData dynamicSceneData;
+
     Camera camera = Camera(dynamicSceneData);
 
     std::vector<std::shared_ptr<AbstractMesh>> meshes;

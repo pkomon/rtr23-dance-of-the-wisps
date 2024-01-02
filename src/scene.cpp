@@ -4,9 +4,13 @@
 #include <sstream>
 #include <unordered_set>
 
-Camera::Camera(DynamicSceneData &sceneData) : sceneData(&sceneData) {}
+Camera::Camera(DynamicSceneData &dynamicSceneData) : dynamicSceneData(&dynamicSceneData) {}
 
-void Camera::update() {
+void Camera::updateDynamicSceneData() {
+    if (dynamicSceneData == nullptr) {
+        throw std::runtime_error("cannot update camera: no scene data assigned");
+    }
+
     // TODO keep track of changes since last update and only do necessary
     // calculations
 
@@ -40,13 +44,13 @@ void Camera::update() {
 
     // update cpu-side of shader data (which will be used to update GPU-side on
     // next frame)
-    sceneData->camPosition = position;
-    sceneData->pixelDeltaU = pixelDeltaU;
-    sceneData->pixelDeltaV = pixelDeltaV;
-    sceneData->camPixel00Location = camPixel00Location;
-    sceneData->defocusAngle = defocusAngle;
-    sceneData->camDefocusDiskHorizontal = camDefocusDiskHorizontal;
-    sceneData->camDefocusDiskVertical = camDefocusDiskVertical;
+    dynamicSceneData->camPosition = position;
+    dynamicSceneData->pixelDeltaU = pixelDeltaU;
+    dynamicSceneData->pixelDeltaV = pixelDeltaV;
+    dynamicSceneData->camPixel00Location = camPixel00Location;
+    dynamicSceneData->defocusAngle = defocusAngle;
+    dynamicSceneData->camDefocusDiskHorizontal = camDefocusDiskHorizontal;
+    dynamicSceneData->camDefocusDiskVertical = camDefocusDiskVertical;
 }
 
 void Camera::translateLocal(const glm::vec3 &translation) {
@@ -62,7 +66,8 @@ Scene::Scene(int width, int height) : width(width), height(height) {
 
 void Scene::setCamera(const Camera &camera) {
     this->camera = camera;
-    this->camera.sceneData = &this->dynamicSceneData;
+    this->camera.dynamicSceneData = &this->dynamicSceneData;
+    this->camera.updateDynamicSceneData();
 }
 Camera &Scene::getCamera() { return camera; }
 
@@ -133,7 +138,7 @@ void Scene::updateTopLevelLeafNodes(const int nodesConsumed,
         hasTexCoord);
     topLevelLeafNode.genericProperty = genericProperty;
     topLevelLeafNode.albedo = glm::vec4(albedo.x, albedo.y, albedo.z, 0.0);
-    staticSceneData.meshIdTotopLevelLeafNode.insert(
+    staticSceneData.meshIdToTopLevelLeafNode.insert(
         std::pair<size_t, TopLevelLeafNode>(meshId, topLevelLeafNode));
 }
 
@@ -207,7 +212,7 @@ void Scene::initBVHsAndTriangleData() {
         } else {
             auto firstUsageObjectId = meshIdToObjectId[object.meshId];
             auto existingNodeStart =
-                staticSceneData.meshIdTotopLevelLeafNode[firstUsageObjectId].mainProperties.x;
+                staticSceneData.meshIdToTopLevelLeafNode[firstUsageObjectId].mainProperties.x;
             updateTopLevelLeafNodes(existingNodeStart, object.transform, i,
                                     material.type, material.genericProperty,
                                     material.albedo, material.textureType,
@@ -291,4 +296,16 @@ void Scene::updateSceneTime() {
 
 void Scene::addGraphicsObject(GraphicsObject object) {
     objects.push_back(object);
+}
+
+DynamicSceneData &Scene::getDynamicSceneData() {
+    return dynamicSceneData;
+}
+
+const DynamicSceneData &Scene::getDynamicSceneData() const {
+    return dynamicSceneData;
+}
+
+const StaticSceneData &Scene::getStaticSceneData() const {
+    return staticSceneData;
 }

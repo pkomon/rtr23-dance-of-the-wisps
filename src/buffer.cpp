@@ -7,7 +7,7 @@ void vkUtil::Buffer::createResources(vk::Device logicalDevice) {
     descriptor.range = size;
 }
 
-void vkUtil::Buffer::copyMemory(void *data, size_t size) {
+void vkUtil::Buffer::copyMemory(const void *data, size_t size) {
     memcpy(writeLocation, data, size);
 }
 
