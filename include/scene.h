@@ -106,7 +106,6 @@ public:
 
     void setCamera(const Camera &camera);
     Camera &getCamera();
-    void initCornellBoxScene();
     void initScene();
     size_t addMesh(const std::shared_ptr<AbstractMesh> &mesh);
     size_t addMaterial(const Material &material);
@@ -124,9 +123,6 @@ public:
 
 private:
     Camera camera = Camera(sceneData);
-
-    void initCornellBoxSceneData();
-    void initCornellBoxMeshData();
 
     /**
      * @brief Updates triangleIndices with the provided indices. Does not check
