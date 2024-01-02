@@ -118,9 +118,10 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
 
     DynamicSceneData& dynamicSceneData = scene->getDynamicSceneData();
     dynamicSceneData.time = 0.0f;
-    dynamicSceneData.sqrtSpp = 4;
-    dynamicSceneData.maxRayBounces = 3;
+    dynamicSceneData.sqrtSpp = 2;
+    dynamicSceneData.maxRayBounces = 2;
     dynamicSceneData.triangleCount = scene->getStaticSceneData().triangles.size();
+    dynamicSceneData.filterType = static_cast<int>(FilterType::UNDEFINED);
 
     scene->setCamera(camera);
 

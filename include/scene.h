@@ -9,7 +9,7 @@
 
 struct DynamicSceneData {
     glm::vec3 camPixel00Location;
-    int triangleCount;
+    int triangleCount; //TODO this isn't really dynamic
     glm::vec3 pixelDeltaU;
     float time;
     glm::vec3 pixelDeltaV;
@@ -124,12 +124,12 @@ private:
     /**
      * Used by shader for rendering. Transferred (member-wise) to GPU only once.
      */
-    StaticSceneData staticSceneData;
+    StaticSceneData staticSceneData{};
 
     /**
      * Used by shader for rendering. Transferred (as a whole) to GPU every frame.
      */
-    DynamicSceneData dynamicSceneData;
+    DynamicSceneData dynamicSceneData{};
 
     Camera camera = Camera(dynamicSceneData);
 
