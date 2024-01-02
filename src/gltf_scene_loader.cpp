@@ -49,7 +49,7 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
     // only use first scene for now
     const auto &gltfScene = gltfModel.scenes[0];
 
-    auto scene = std::make_unique<Scene>(512, 512); //TODO width, height
+    auto scene = std::make_unique<Scene>(width, height); //TODO width, height
 
     std::map<size_t, size_t> gltfMeshIndexToSceneMeshIndex;
     for (size_t gltfMeshIndex = 0; gltfMeshIndex < gltfModel.meshes.size(); ++gltfMeshIndex) {
@@ -80,6 +80,8 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
             }
             // this node is a camera
             camera = getCameraFromGltfNode(node, gltfModel.cameras[node.camera]);
+            camera.width = width;
+            camera.height = height;
             std::cout << "\tFound camera in gltf scene." << std::endl;
             foundCamera = true;
             continue;
@@ -121,7 +123,7 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
     dynamicSceneData.sqrtSpp = 2;
     dynamicSceneData.maxRayBounces = 2;
     dynamicSceneData.triangleCount = scene->getStaticSceneData().triangles.size();
-    dynamicSceneData.filterType = static_cast<int>(FilterType::UNDEFINED);
+    dynamicSceneData.filterType = static_cast<std::underlying_type_t<FilterType>>(FilterType::GAUSSIAN);
 
     scene->setCamera(camera);
 
@@ -196,10 +198,6 @@ Camera GltfSceneLoader::getCameraFromGltfNode(const tinygltf::Node &node, const 
     if (gltfCamera.extras.Has("focusDistance")) {
         camera.focusDistance = static_cast<float>(gltfCamera.extras.Get("focusDistance").GetNumberAsDouble());
     }
-
-    //TODO width and height should be set based on window size
-    camera.width = 512;
-    camera.height = 512;
 
     return camera;
 }

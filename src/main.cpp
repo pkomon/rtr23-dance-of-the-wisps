@@ -10,8 +10,11 @@ int main() {
         int imageHeight = static_cast<int>(imageWidth / aspectRatio);
         imageHeight = (imageHeight < 1) ? 1 : imageHeight;
 
-        //GltfSceneLoader loader;
+        GltfSceneLoader loader;
+        loader.width = imageWidth;
+        loader.height = imageHeight;
         //std::unique_ptr<Scene> scene = loader.loadFromFile("models/cornell_box/cornell_box_scene.glb");
+        //std::unique_ptr<Scene> scene = loader.loadFromFile("models/cornell_box/cornell_box_scene_no_transforms.glb");
 
         std::unique_ptr<Scene> scene = createCornellBoxScene(imageWidth, imageHeight);
 

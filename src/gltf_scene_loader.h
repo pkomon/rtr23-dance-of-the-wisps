@@ -7,6 +7,9 @@ class GltfSceneLoader : public SceneLoader {
 public:
     std::unique_ptr<Scene> loadFromFile(const std::filesystem::path &path) override;
 
+    int width;
+    int height;
+
 private:
     static void logModelStats(const tinygltf::Model &model);
 
