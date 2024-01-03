@@ -103,6 +103,7 @@ add_executable(
 	src/mesh.cpp
 	src/hardcoded_scenes.cpp
 	src/camera.cpp
+	src/animator.cpp
 )
 
 include_directories(ext/stb)
