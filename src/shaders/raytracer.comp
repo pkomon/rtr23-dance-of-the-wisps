@@ -8,6 +8,7 @@ const float INV_PI = 0.31830988618379067154;
 const float INV_TWOPI = 0.15915494309189533577;
 const float INV_FOURPI = 0.07957747154594766788;
 const int MAX_TEXTURES = 8;
+const int UPSCALE_FACTOR = 2;
 
 /**
 * Currently set to 0.0, meaning reconstruction filter will be always applied.
@@ -242,6 +243,7 @@ float computeLightPdf(EmitterRecord eRec);
 float balanceHeuristic(float nf, float fPdf, float ng, float gPdf);
 float powerHeuristic(float nf, float fPdf, float ng, float gPdf);
 vec3 evalTexture(Intersection its);
+void upscaleAndStorePixels(const ivec2 screenPos, const vec3 pixelColor);
 
 // Intersection tests
 bool isBoundingBoxHit(Ray ray, BVHNode node, vec3 invDir);
@@ -321,6 +323,13 @@ float[9] filterWeights = evalFilterWeights();
 // Function implementations
 void main() {
     const uvec2 screenPos = gl_GlobalInvocationID.xy;
+
+    // Skip rendering if current pixel doesn't align with the upscale factor 
+    if (screenPos.x % UPSCALE_FACTOR != 0 || screenPos.y % UPSCALE_FACTOR != 0){
+        return;
+    }
+
+    const uvec2 scaledScreenPos = screenPos / UPSCALE_FACTOR;
     seed = float(baseHash(screenPos)) / float(0xffffffffU) + sceneData.time;
 
     vec3 pixelColor = vec3(0.0);
@@ -335,8 +344,8 @@ void main() {
     pixelColor *= scale;
     pixelColor = sqrt(pixelColor);
 
-    const ivec2 iScreenPos = ivec2(screenPos);
-    imageStore(colorBuffer, iScreenPos, vec4(pixelColor, 1.0));
+    ivec2 iScreenPos = ivec2(screenPos);
+    upscaleAndStorePixels(iScreenPos, pixelColor);
 
     const vec3 filteredPixel = evalReconstructionFilter(iScreenPos);
     imageStore(colorBuffer, iScreenPos, vec4(filteredPixel, 1.0));
@@ -1632,4 +1641,13 @@ vec3 evalAdaptiveMedianFilter(ivec2 screenPos) {
 float rgbToGrayscale(vec3 color) {
     const vec3 weights = vec3(0.299, 0.587, 0.114);
     return dot(color, weights);
+}
+
+void upscaleAndStorePixels(const ivec2 screenPos, const vec3 pixelColor) {
+    for (int dx = 0; dx < UPSCALE_FACTOR; ++dx) {
+        for (int dy = 0; dy < UPSCALE_FACTOR; ++dy) {
+            const ivec2 pixelPos = screenPos + ivec2(dx, dy);
+            imageStore(colorBuffer, pixelPos, vec4(pixelColor, 1.0));
+        }
+    }
 }
