@@ -6,6 +6,7 @@
 #include "obj_mesh.h"
 #include "triangle.h"
 #include "camera.h"
+#include "animator.h"
 
 struct DynamicSceneData {
     glm::vec3 camPixel00Location;
@@ -53,8 +54,8 @@ struct GraphicsObject {
     GraphicsObject(MeshId meshId, MaterialId materialId, glm::mat4 transform);
 
     // TODO avoid using both, pointers and indices
-    AbstractMesh *mesh;
-    Material *material;
+    AbstractMesh *mesh = nullptr;
+    Material *material = nullptr;
 
     BoundingBox getBoundingBox() const;
 };
@@ -106,6 +107,8 @@ public:
 
     GraphicsObjectId addGraphicsObject(GraphicsObject object);
 
+    void addTargetAnimator(std::unique_ptr<TargetAnimatorBase> targetAnimator);
+
     DynamicSceneData& getDynamicSceneData();
     const DynamicSceneData& getDynamicSceneData() const;
     const StaticSceneData& getStaticSceneData() const;
@@ -124,6 +127,9 @@ public:
 
     void updateSceneTime();
 
+    void updateAnimators();
+
+
 private:
     /**
      * Used by shader for rendering. Transferred (member-wise) to GPU only once.
@@ -141,6 +147,8 @@ private:
     std::vector<BVH> bottomLevelBVHs;
     std::vector<Material> materials;
     std::vector<GraphicsObject> objects;
+
+    std::vector<std::unique_ptr<TargetAnimatorBase>> targetAnimators;
 
     /**
      * @brief Updates this->staticSceneData.triangleIndices with the provided indices. Does not check

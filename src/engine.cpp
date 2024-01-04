@@ -368,6 +368,7 @@ void Engine::prepareFrame(uint32_t imageIdx) {
 
     // update DynamicSceneData every frame (hmm...)
     scene->updateSceneTime();
+    scene->updateAnimators();
     frame.sceneBuffer.copyMemory((const void *)&scene->getDynamicSceneData(), sizeof(DynamicSceneData));
 
     frame.writeDescriptorSet();

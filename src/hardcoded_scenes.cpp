@@ -19,6 +19,39 @@ std::unique_ptr<Scene> createCornellBoxScene(int width, int height) {
     return scene;
 }
 
+std::unique_ptr<Scene> createCornellBoxSceneWithAnimation(int width, int height) {
+    auto scene = createCornellBoxScene(width, height);
+
+    auto animator = Animator<glm::vec3>();
+    animator.interpolationType = InterpolationType::LINEAR;
+    animator.setKeyframe(0.0f, {0.0f, 0.0f, 100.0f});
+    animator.setKeyframe(5.0f, {50.0f, 0.0f, 100.0f});
+    animator.setKeyframe(10.0f, {0.0f, 0.0f, 100.0f});
+    animator.setKeyframe(15.0f, {-50.0f, 0.0f, 100.0f});
+    animator.setKeyframe(20.0f, {0.0f, 0.0f, 100.0f});
+    animator.calculateInterpolationPoints();
+
+    std::unique_ptr<TargetAnimatorBase> cameraPositionAnimator =
+            std::make_unique<TargetAnimator<glm::vec3>>(scene->getCamera().transform.translation, animator);
+    scene->addTargetAnimator(std::move(cameraPositionAnimator));
+
+    auto animatorRotation = Animator<glm::quat>();
+    animatorRotation.interpolationType = InterpolationType::LINEAR;
+    animatorRotation.setKeyframe(0.0f, glm::quat(glm::vec3(0.0f)));
+    animatorRotation.setKeyframe(5.0f, glm::quat(glm::vec3(0.0f, glm::atan(1.0f/2.0f), 0.0f)));
+    animatorRotation.setKeyframe(10.0f, glm::quat(glm::vec3(0.0f)));
+    animatorRotation.setKeyframe(15.0f, glm::quat(glm::vec3(0.0f, -glm::atan(1.0f/2.0f), 0.0f)));
+    animatorRotation.setKeyframe(20.0f, glm::quat(glm::vec3(0.0f)));
+    animatorRotation.calculateInterpolationPoints();
+
+    std::unique_ptr<TargetAnimatorBase> cameraRotationAnimator =
+            std::make_unique<TargetAnimator<glm::quat>>(scene->getCamera().transform.rotation, animatorRotation);
+    scene->addTargetAnimator(std::move(cameraRotationAnimator));
+
+    return scene;
+}
+
+
 void initCornellBoxMeshData(Scene &scene) {
     // current path should be project root
     const auto currentPath =

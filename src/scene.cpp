@@ -243,6 +243,10 @@ GraphicsObjectId Scene::addGraphicsObject(GraphicsObject object) {
     return objects.size() - 1;
 }
 
+void Scene::addTargetAnimator(std::unique_ptr<TargetAnimatorBase> targetAnimator) {
+    targetAnimators.push_back(std::move(targetAnimator));
+}
+
 DynamicSceneData &Scene::getDynamicSceneData() {
     return dynamicSceneData;
 }
@@ -253,4 +257,11 @@ const DynamicSceneData &Scene::getDynamicSceneData() const {
 
 const StaticSceneData &Scene::getStaticSceneData() const {
     return staticSceneData;
+}
+
+void Scene::updateAnimators() {
+    for (const auto& targetAnimatorPtr : targetAnimators) {
+        targetAnimatorPtr->apply(dynamicSceneData.time / 1000.0f);
+    }
+    camera.updateDynamicSceneData();
 }
