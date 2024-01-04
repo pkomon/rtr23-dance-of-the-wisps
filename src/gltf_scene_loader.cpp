@@ -183,14 +183,16 @@ Camera GltfSceneLoader::getCameraFromGltfNode(const tinygltf::Node &node, const 
 
     auto camera = Camera();
     auto transform = getTransformFromGltfNodeAsMat4(node);
-    camera.position = glm::vec3(transform * glm::vec4(0, 0, 0, 1));
-    camera.lookAt = glm::vec3(transform * glm::vec4(0, 0, -100, 1));
+    camera.transform.translation = glm::vec3(transform * glm::vec4(0, 0, 0, 1));
+    camera.transform.lookAt(transform * glm::vec4(0, 0, -100, 1));
     camera.verticalFov = glm::degrees(static_cast<float>(gltfCamera.perspective.yfov));
 
-    std::cout << "\tposition: " << camera.position.x << ", "
-              << camera.position.y << ", " << camera.position.z << std::endl;
-    std::cout << "\tlookAt: " << camera.lookAt.x << ", "
-              << camera.lookAt.y << ", " << camera.lookAt.z << std::endl;
+    const glm::vec3 cameraPosition = camera.transform.translation;
+    const glm::vec3 cameraLookAt = camera.transform.getLookAt();
+    std::cout << "\tposition: " << cameraPosition.x << ", "
+              << cameraPosition.y << ", " << cameraPosition.z << std::endl;
+    std::cout << "\tlookAt: " << cameraLookAt.x << ", "
+              << cameraLookAt.y << ", " << cameraLookAt.z << std::endl;
 
     if (gltfCamera.extras.Has("defocusAngle")) {
         camera.defocusAngle = static_cast<float>(gltfCamera.extras.Get("defocusAngle").GetNumberAsDouble());
