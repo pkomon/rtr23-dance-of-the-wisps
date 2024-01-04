@@ -104,6 +104,7 @@ add_executable(
 	src/hardcoded_scenes.cpp
 	src/camera.cpp
 	src/animator.cpp
+	src/transform.cpp
 )
 
 include_directories(ext/stb)

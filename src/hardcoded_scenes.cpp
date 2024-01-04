@@ -138,8 +138,8 @@ void initCornellBoxSceneData(Scene &scene) {
     Camera camera;
     camera.width = scene.width;
     camera.height = scene.height;
-    camera.position = {0.0f, 0.0f, 100.0f};
-    camera.lookAt = {0.0f, 0.0f, -1.0f};
+    camera.transform.translation = {0.0f, 0.0f, 100.0f};
+    camera.transform.lookAt(glm::vec3(0.0f, 0.0f, -1.0f));
     camera.verticalFov = 35.0f;
     camera.defocusAngle = 0.5f;
     scene.setCamera(camera);
