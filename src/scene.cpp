@@ -66,7 +66,7 @@ void Scene::updateBottomLevelBVHNodes(std::vector<LinearBVHNode> &nodes,
 }
 
 void Scene::updateTopLevelLeafNodes(const int nodesConsumed,
-                                    const glm::mat4 &model, const size_t meshId,
+                                    const glm::mat4 &model, const MeshId meshId,
                                     const MaterialType materialType,
                                     const glm::vec4 &genericProperty,
                                     const glm::vec3 &albedo,
@@ -83,7 +83,7 @@ void Scene::updateTopLevelLeafNodes(const int nodesConsumed,
     topLevelLeafNode.genericProperty = genericProperty;
     topLevelLeafNode.albedo = glm::vec4(albedo.x, albedo.y, albedo.z, 0.0);
     staticSceneData.meshIdToTopLevelLeafNode.insert(
-        std::pair<size_t, TopLevelLeafNode>(meshId, topLevelLeafNode));
+        std::pair<MeshId, TopLevelLeafNode>(meshId, topLevelLeafNode));
 }
 
 void Scene::initBVHsAndTriangleData() {
@@ -98,8 +98,8 @@ void Scene::initBVHsAndTriangleData() {
     // further encapsulation requires cross-references etc. (avoiding for now)
     size_t totalNodes = 0;
 
-    std::vector<size_t> meshIdsInOrder;
-    std::unordered_set<size_t> meshIdsUsed;
+    std::vector<MeshId> meshIdsInOrder;
+    std::unordered_set<MeshId> meshIdsUsed;
     for (const auto &object : objects) {
         meshIdsUsed.insert(object.meshId);
     }
@@ -112,8 +112,8 @@ void Scene::initBVHsAndTriangleData() {
     auto triangleIndexConsumed = 0;
 
     // for mesh id, contains object index of object that first used the mesh
-    std::unordered_map<size_t, size_t> meshIdToObjectId;
-    std::unordered_set<size_t> objectIndicesMissed;
+    std::unordered_map<MeshId, GraphicsObjectId> meshIdToObjectId;
+    std::unordered_set<GraphicsObjectId> objectIndicesMissed;
     for (size_t i = 0; i < objects.size(); i++) {
         auto &object = objects[i];
         auto &material = materials[object.materialId];
@@ -171,7 +171,7 @@ void Scene::initBVHsAndTriangleData() {
     staticSceneData.topLevelBVH.swap(bvh.linearBVHNodes);
 }
 
-size_t Scene::addMesh(const std::shared_ptr<AbstractMesh> &mesh) {
+MeshId Scene::addMesh(const std::shared_ptr<AbstractMesh> &mesh) {
     BVH bvh(2, PartitionStrategy::SurfaceAreaHeuristic);
     bvh.build(mesh->getTriangleList());
     meshes.push_back(mesh);
@@ -179,7 +179,7 @@ size_t Scene::addMesh(const std::shared_ptr<AbstractMesh> &mesh) {
     return meshes.size() - 1;
 }
 
-size_t Scene::addMaterial(const Material &material) {
+MaterialId Scene::addMaterial(const Material &material) {
     materials.push_back(material);
     return materials.size() - 1;
 }
@@ -188,7 +188,7 @@ BoundingBox GraphicsObject::getBoundingBox() const {
     return BoundingBox::Transform(transform, mesh->getBoundingBox());
 }
 
-GraphicsObject::GraphicsObject(size_t meshId, size_t materialId, glm::mat4 transform):
+GraphicsObject::GraphicsObject(MeshId meshId, MaterialId materialId, glm::mat4 transform):
     meshId(meshId),
     materialId(materialId),
     transform(transform)
@@ -238,8 +238,9 @@ void Scene::updateSceneTime() {
         std::chrono::duration<float, std::milli>(now - startTime).count();
 }
 
-void Scene::addGraphicsObject(GraphicsObject object) {
+GraphicsObjectId Scene::addGraphicsObject(GraphicsObject object) {
     objects.push_back(object);
+    return objects.size() - 1;
 }
 
 DynamicSceneData &Scene::getDynamicSceneData() {

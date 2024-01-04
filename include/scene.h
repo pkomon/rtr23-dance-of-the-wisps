@@ -40,13 +40,17 @@ struct Material {
     TextureType textureType = TextureType::UNDEFINED;
 };
 
+using MeshId = std::size_t;
+using MaterialId = std::size_t;
+using GraphicsObjectId = std::size_t;
+
 struct GraphicsObject {
-    size_t meshId;
-    size_t materialId;
+    MeshId meshId;
+    MaterialId materialId;
     glm::mat4 transform;
 
     GraphicsObject() = default;
-    GraphicsObject(size_t meshId, size_t materialId, glm::mat4 transform);
+    GraphicsObject(MeshId meshId, MaterialId materialId, glm::mat4 transform);
 
     // TODO avoid using both, pointers and indices
     AbstractMesh *mesh;
@@ -61,7 +65,7 @@ struct StaticSceneData {
     std::vector<LinearBVHNode> bottomLevelBVH;
     std::vector<uint32_t> triangleIndices;
     std::vector<uint32_t> objMeshIndices;
-    std::unordered_map<size_t, TopLevelLeafNode> meshIdToTopLevelLeafNode;
+    std::unordered_map<MeshId, TopLevelLeafNode> meshIdToTopLevelLeafNode;
     std::vector<EmitterData> emitterData;
 };
 
@@ -85,7 +89,7 @@ public:
     //  impl PngTextureLoader(string path)
     //  impl GlbTextureLoader(string gltfPath, int textureId)
     // also I think we should map to material id rather than to mesh id or even just to GraphicsObject id
-    std::unordered_map<size_t, std::string> meshIdToImagePath;
+    std::unordered_map<MeshId, std::string> meshIdToImagePath;
 
     void setCamera(const Camera &camera);
 
@@ -96,11 +100,11 @@ public:
      */
     void initBVHsAndTriangleData();
 
-    size_t addMesh(const std::shared_ptr<AbstractMesh> &mesh);
+    MeshId addMesh(const std::shared_ptr<AbstractMesh> &mesh);
 
-    size_t addMaterial(const Material &material);
+    MaterialId addMaterial(const Material &material);
 
-    void addGraphicsObject(GraphicsObject object);
+    GraphicsObjectId addGraphicsObject(GraphicsObject object);
 
     DynamicSceneData& getDynamicSceneData();
     const DynamicSceneData& getDynamicSceneData() const;
@@ -186,7 +190,7 @@ private:
      * @param hasTexCoord positive if it has texture coordinates
      */
     void updateTopLevelLeafNodes(const int nodesConsumed,
-                                 const glm::mat4 &model, const size_t meshId,
+                                 const glm::mat4 &model, const MeshId meshId,
                                  const MaterialType materialType,
                                  const glm::vec4 &genericProperty,
                                  const glm::vec3 &albedo,
