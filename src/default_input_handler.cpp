@@ -24,6 +24,8 @@ void DefaultInputHandler::keyCallback(int key, int scancode, int action, int mod
         isShiftPressed = action != GLFW_RELEASE;
     } else if (key == GLFW_KEY_LEFT_CONTROL) {
         isCtrlPressed = action != GLFW_RELEASE;
+    } else if (key == GLFW_KEY_SPACE) {
+        scene->startTime = std::chrono::high_resolution_clock::now();
     }
 }
 
