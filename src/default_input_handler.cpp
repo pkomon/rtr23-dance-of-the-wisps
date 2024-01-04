@@ -24,6 +24,8 @@ void DefaultInputHandler::keyCallback(int key, int scancode, int action, int mod
         isShiftPressed = action != GLFW_RELEASE;
     } else if (key == GLFW_KEY_LEFT_CONTROL) {
         isCtrlPressed = action != GLFW_RELEASE;
+    } else if (key == GLFW_KEY_SPACE) {
+        scene->startTime = std::chrono::high_resolution_clock::now();
     }
 }
 
@@ -54,17 +56,19 @@ void DefaultInputHandler::cursorPosCallback(double xPos, double yPos) {
 
         if (isShiftPressed) {
             auto move = DRAG_SENSITIVITY * glm::vec3(xDiff, -yDiff, 0);
-            camera.translateLocal(move);
+            camera.transform.translateLocal(move);
+            rotationCenter += camera.transform.transformDirection(move);
         } else {
             // transform to spherical, apply rotation, transform back to cartesian
             // there are probably faster ways of doing this, but good enough for now
-            auto spherical = toSpherical(camera.lookAt, camera.position);
+            auto spherical = toSpherical(rotationCenter, camera.transform.translation);
             //std::cout << "r=" << spherical.x << ", phi=" << spherical.y << ", theta=" << spherical.z << std::endl;
             spherical.y += yDiff * ORBIT_SENSITIVITY;
             spherical.z -= xDiff * ORBIT_SENSITIVITY;
-            auto cartesian = toCartesian(camera.lookAt, spherical.x, spherical.y, spherical.z);
+            auto cartesian = toCartesian(rotationCenter, spherical.x, spherical.y, spherical.z);
             //std::cout << "x=" << spherical.x << ", y=" << spherical.y << ", z=" << spherical.z << std::endl;
-            camera.position = cartesian;
+            camera.transform.translation = cartesian;
+            camera.transform.lookAt(rotationCenter);
         }
 
         updateCamera();
@@ -92,11 +96,11 @@ void DefaultInputHandler::scrollCallback(double xOffset, double yOffset) {
         camera.defocusAngle = std::max(0.0f, camera.defocusAngle + DEFOCUS_ANGLE_SENSITIVITY * sign);
         std::cout << "defocus angle: " << camera.defocusAngle << std::endl;
     } else {
-        auto spherical = toSpherical(camera.lookAt, camera.position);
+        auto spherical = toSpherical(rotationCenter, camera.transform.translation);
         spherical.x = std::max(1.0f, spherical.x + SCROLL_SENSITIVITY * sign);
         std::cout << "radius: " << spherical.x << std::endl;
-        auto cartesian = toCartesian(camera.lookAt, spherical.x, spherical.y, spherical.z);
-        camera.position = cartesian;
+        auto cartesian = toCartesian(rotationCenter, spherical.x, spherical.y, spherical.z);
+        camera.transform.translation = cartesian;
     }
     updateCamera();
 
@@ -104,6 +108,6 @@ void DefaultInputHandler::scrollCallback(double xOffset, double yOffset) {
 
 void DefaultInputHandler::updateCamera() {
     auto& camera = scene->getCamera();
-    camera.update();
+    camera.updateDynamicSceneData();
     scene->startTime = std::chrono::high_resolution_clock::now();
 }

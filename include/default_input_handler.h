@@ -32,4 +32,5 @@ private:
     bool isCtrlPressed = false;
     double xPosLast;
     double yPosLast;
+    glm::vec3 rotationCenter = glm::vec3(0.0f);
 };

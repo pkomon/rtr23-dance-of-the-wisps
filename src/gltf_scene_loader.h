@@ -1,0 +1,26 @@
+#pragma once
+
+#include "scene_loader.h"
+
+/*implementation for loading binary GLTF2.0 files (usually .glb extension)*/
+class GltfSceneLoader : public SceneLoader {
+public:
+    std::unique_ptr<Scene> loadFromFile(const std::filesystem::path &path) override;
+
+    int width;
+    int height;
+
+private:
+    static void logModelStats(const tinygltf::Model &model);
+
+    static tinygltf::Model loadGltfModel(const std::filesystem::path &path);
+
+    static glm::mat4 getTransformFromGltfNodeAsMat4(const tinygltf::Node &node);
+
+    static Camera getCameraFromGltfNode(const tinygltf::Node &node, const tinygltf::Camera &gltfCamera);
+
+    static std::shared_ptr<AbstractMesh> createMeshFromGltfMesh(const tinygltf::Mesh &mesh,
+                                                                const tinygltf::Model &model);
+
+    static Material getMaterialFromGltfMaterial(const tinygltf::Material &gltfMaterial);
+};

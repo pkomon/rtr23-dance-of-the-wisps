@@ -1,4 +1,4 @@
-#include "scene_loader.h"
+#include "gltf_scene_loader.h"
 
 #define TINYGLTF_IMPLEMENTATION
 #define TINYGLTF_NO_STB_IMAGE_WRITE         /* do not use std_image_write.h but define tinygltf::WriteImageData */
@@ -43,13 +43,13 @@ static std::vector<ReturnAsT> accessorToVector(const tinygltf::Accessor &accesso
     return result;
 }
 
-Scene *GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
+std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
     auto gltfModel = loadGltfModel(path);
 
     // only use first scene for now
     const auto &gltfScene = gltfModel.scenes[0];
 
-    auto *scene = new Scene(512, 512); //TODO width, height
+    auto scene = std::make_unique<Scene>(width, height); //TODO width, height
 
     std::map<size_t, size_t> gltfMeshIndexToSceneMeshIndex;
     for (size_t gltfMeshIndex = 0; gltfMeshIndex < gltfModel.meshes.size(); ++gltfMeshIndex) {
@@ -80,6 +80,8 @@ Scene *GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
             }
             // this node is a camera
             camera = getCameraFromGltfNode(node, gltfModel.cameras[node.camera]);
+            camera.width = width;
+            camera.height = height;
             std::cout << "\tFound camera in gltf scene." << std::endl;
             foundCamera = true;
             continue;
@@ -102,7 +104,7 @@ Scene *GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
         int gltfMaterialIndex = gltfModel.meshes[sceneMeshIndex].primitives[0].material;
         auto sceneMaterialIndex = gltfMaterialIndexToSceneMaterialIndex[gltfMaterialIndex];
 
-        scene->objects.emplace_back(sceneMeshIndex, sceneMaterialIndex, transform);
+        scene->addGraphicsObject(GraphicsObject(sceneMeshIndex, sceneMaterialIndex, transform));
     }
 
     if (!foundCamera) {
@@ -112,17 +114,18 @@ Scene *GltfSceneLoader::loadFromFile(const std::filesystem::path &path) {
     //TODO right now there is a bug when EmitterData in scene is empty (bc then we try to allocate a buffer of size 0)
     // bypass this by making sure in the scene there is at least 1 emitter material that is used by SOME object
 
-    scene->initScene();
+    scene->initBVHsAndTriangleData();
 
-    scene->sceneData = {};
     scene->startTime = std::chrono::high_resolution_clock::now();
-    scene->sceneData.time = 0.0f;
-    scene->sceneData.sqrtSpp = 4;
-    scene->sceneData.maxRayBounces = 3;
-    scene->sceneData.triangleCount = scene->triangles.size();
+
+    DynamicSceneData& dynamicSceneData = scene->getDynamicSceneData();
+    dynamicSceneData.time = 0.0f;
+    dynamicSceneData.sqrtSpp = 2;
+    dynamicSceneData.maxRayBounces = 2;
+    dynamicSceneData.triangleCount = scene->getStaticSceneData().triangles.size();
+    dynamicSceneData.filterType = static_cast<std::underlying_type_t<FilterType>>(FilterType::GAUSSIAN);
 
     scene->setCamera(camera);
-    scene->getCamera().update();
 
     return scene;
 }
@@ -159,8 +162,11 @@ glm::mat4 GltfSceneLoader::getTransformFromGltfNodeAsMat4(const tinygltf::Node &
     }
 
     if (!node.rotation.empty()) {
-        auto quat = glm::quat(node.rotation[3], node.rotation[0], node.rotation[1], node.rotation[2]);
-        transform = transform * glm::mat4_cast(quat);
+        auto rotation = glm::quat(static_cast<float>(node.rotation[3]),
+                                  static_cast<float>(node.rotation[0]),
+                                  static_cast<float>(node.rotation[1]),
+                                  static_cast<float>(node.rotation[2]));
+        transform = transform * glm::mat4_cast(rotation);
     }
 
     if (!node.scale.empty()) {
@@ -177,14 +183,16 @@ Camera GltfSceneLoader::getCameraFromGltfNode(const tinygltf::Node &node, const 
 
     auto camera = Camera();
     auto transform = getTransformFromGltfNodeAsMat4(node);
-    camera.position = glm::vec3(transform * glm::vec4(0, 0, 0, 1));
-    camera.lookAt = glm::vec3(transform * glm::vec4(0, 0, -1, 1));
+    camera.transform.translation = glm::vec3(transform * glm::vec4(0, 0, 0, 1));
+    camera.transform.lookAt(transform * glm::vec4(0, 0, -100, 1));
     camera.verticalFov = glm::degrees(static_cast<float>(gltfCamera.perspective.yfov));
 
-    std::cout << "\tposition: " << camera.position.x << ", "
-              << camera.position.y << ", " << camera.position.z << std::endl;
-    std::cout << "\tlookAt: " << camera.lookAt.x << ", "
-              << camera.lookAt.y << ", " << camera.lookAt.z << std::endl;
+    const glm::vec3 cameraPosition = camera.transform.translation;
+    const glm::vec3 cameraLookAt = camera.transform.getLookAt();
+    std::cout << "\tposition: " << cameraPosition.x << ", "
+              << cameraPosition.y << ", " << cameraPosition.z << std::endl;
+    std::cout << "\tlookAt: " << cameraLookAt.x << ", "
+              << cameraLookAt.y << ", " << cameraLookAt.z << std::endl;
 
     if (gltfCamera.extras.Has("defocusAngle")) {
         camera.defocusAngle = static_cast<float>(gltfCamera.extras.Get("defocusAngle").GetNumberAsDouble());
@@ -192,10 +200,6 @@ Camera GltfSceneLoader::getCameraFromGltfNode(const tinygltf::Node &node, const 
     if (gltfCamera.extras.Has("focusDistance")) {
         camera.focusDistance = static_cast<float>(gltfCamera.extras.Get("focusDistance").GetNumberAsDouble());
     }
-
-    //TODO width and height should be set based on window size
-    camera.width = 512;
-    camera.height = 512;
 
     return camera;
 }
@@ -284,6 +288,11 @@ Material GltfSceneLoader::getMaterialFromGltfMaterial(const tinygltf::Material &
             material.albedo *= static_cast<float>(brightnessFactor);
         }
     }
+
+    std::cout << "\ttype: " << static_cast<int>(material.type) << std::endl
+              << "\talbedo:" << material.albedo.x << ", " << material.albedo.y << ", " << material.albedo.z << std::endl
+              << "\tgeneric_property: " << material.genericProperty.x << ", " << material.genericProperty.y << ", "
+              << material.genericProperty.z << ", " << material.genericProperty.w << std::endl;
 
     return material;
 }

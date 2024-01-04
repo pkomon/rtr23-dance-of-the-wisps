@@ -1,9 +1,9 @@
 #include "app.h"
 
-App::App(Scene *scene, InputHandler *handler) {
+App::App(std::unique_ptr<Scene> scene, InputHandler *handler) {
     buildGlfwWindow(scene->width, scene->height);
     initTimer();
-    graphicsEngine = new Engine(window, scene);
+    graphicsEngine = std::make_unique<Engine>(window, std::move(scene));
     inputAdapter = GlfwInputAdapter(*window, *handler);
     inputAdapter.setup();
 }
@@ -55,5 +55,6 @@ void App::initTimer() {
 }
 
 App::~App() {
-    delete graphicsEngine;
+    glfwDestroyWindow(window);
+    glfwTerminate();
 }

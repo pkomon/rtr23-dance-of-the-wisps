@@ -5,10 +5,12 @@
 #include "mesh.h"
 #include "obj_mesh.h"
 #include "triangle.h"
+#include "camera.h"
+#include "animator.h"
 
-struct SceneData {
+struct DynamicSceneData {
     glm::vec3 camPixel00Location;
-    int triangleCount;
+    int triangleCount; //TODO this isn't really dynamic
     glm::vec3 pixelDeltaU;
     float time;
     glm::vec3 pixelDeltaV;
@@ -19,33 +21,6 @@ struct SceneData {
     int maxRayBounces;
     glm::vec3 camDefocusDiskHorizontal;
     int filterType;
-};
-
-// TODO move to own header file
-class Camera {
-public:
-    Camera() = default;
-    Camera(SceneData &sceneData);
-
-    // need to call update() after changing any of these values
-    glm::vec3 position;
-    glm::vec3 lookAt; // only gives camera orientation
-    float focusDistance = 100.0f;
-    glm::vec3 viewUp = glm::vec3(0.0f, 1.0f, 0.0f);
-    float verticalFov = 35.0f; // in degrees
-    float defocusAngle = 0.0f;
-    int width;
-    int height;
-
-    // updates base vectors and SceneData according to fields
-    void update();
-
-    void translateLocal(const glm::vec3 &translation);
-
-    SceneData *sceneData = nullptr;
-
-private:
-    glm::vec3 w, u, v;
 };
 
 struct EmitterData {
@@ -66,71 +41,118 @@ struct Material {
     TextureType textureType = TextureType::UNDEFINED;
 };
 
+using MeshId = std::size_t;
+using MaterialId = std::size_t;
+using GraphicsObjectId = std::size_t;
+
 struct GraphicsObject {
-    size_t meshId;
-    size_t materialId;
+    MeshId meshId;
+    MaterialId materialId;
     glm::mat4 transform;
 
+    GraphicsObject() = default;
+    GraphicsObject(MeshId meshId, MaterialId materialId, glm::mat4 transform);
+
     // TODO avoid using both, pointers and indices
-    AbstractMesh *mesh;
-    Material *material;
+    AbstractMesh *mesh = nullptr;
+    Material *material = nullptr;
 
     BoundingBox getBoundingBox() const;
 };
 
-struct MeshBvhPair {
-    Mesh mesh;
-    BVH bvh;
+struct StaticSceneData {
+    std::vector<Triangle> triangles;
+    std::vector<LinearBVHNode> topLevelBVH;
+    std::vector<LinearBVHNode> bottomLevelBVH;
+    std::vector<uint32_t> triangleIndices;
+    std::vector<uint32_t> objMeshIndices;
+    std::unordered_map<MeshId, TopLevelLeafNode> meshIdToTopLevelLeafNode;
+    std::vector<EmitterData> emitterData;
 };
 
 class Scene {
 public:
     Scene(int width, int height);
 
-    std::vector<LinearBVHNode> topLevelBVH;
-    std::vector<uint32_t> objMeshIndices;
-    std::unordered_map<size_t, TopLevelLeafNode> meshIdTotopLevelLeafNode;
-    std::vector<Triangle> triangles;
-    std::vector<LinearBVHNode> bottomLevelBVH;
-    std::vector<uint32_t> triangleIndices;
-    std::vector<EmitterData> emitterData;
-    SceneData sceneData;
     int width, height;
     std::chrono::high_resolution_clock::time_point startTime;
 
-    std::vector<std::shared_ptr<AbstractMesh>> meshes;
-    std::vector<BVH> bottomLevelBVHs;
-    std::vector<Material> materials;
-    std::vector<GraphicsObject> objects;
-    std::unordered_map<size_t, std::string> meshIdToImagePath;
+    //TODO refactor
+    // - make private
+    // - add possibility to load textures from other sources than single image file
+    //   (e.g. already in memory or load from some binary file format e.g. gltf/glb)
+    //
+    // the only reason for storing the file names here is for deferring file-loading
+    // because GPU upload happens later and we dont want to store all the texture in RAM until then
+    // we could instead provide a general way of retrieving pixel contents from some source generically
+    // example:
+    //  base class TextureLoader with method std::vector<unsigned char> load()
+    //  impl PngTextureLoader(string path)
+    //  impl GlbTextureLoader(string gltfPath, int textureId)
+    // also I think we should map to material id rather than to mesh id or even just to GraphicsObject id
+    std::unordered_map<MeshId, std::string> meshIdToImagePath;
 
     void setCamera(const Camera &camera);
+
     Camera &getCamera();
-    void initCornellBoxScene();
-    void initScene();
-    size_t addMesh(const std::shared_ptr<AbstractMesh> &mesh);
-    size_t addMaterial(const Material &material);
+
+    /**
+     * @brief Prepares BVH data structure and triangle list for usage in shader.
+     */
+    void initBVHsAndTriangleData();
+
+    MeshId addMesh(const std::shared_ptr<AbstractMesh> &mesh);
+
+    MaterialId addMaterial(const Material &material);
+
+    GraphicsObjectId addGraphicsObject(GraphicsObject object);
+
+    void addTargetAnimator(std::unique_ptr<TargetAnimatorBase> targetAnimator);
+
+    DynamicSceneData& getDynamicSceneData();
+    const DynamicSceneData& getDynamicSceneData() const;
+    const StaticSceneData& getStaticSceneData() const;
+
     /**
      * @brief Adds a default texture "none.png" if no textures path is defined.
      * Throws an error if the textures directory, or the file is not found.
      */
     void addDefaultTextures();
+
     /**
-     * @brief Controls the current state of the scene and throws an error if
+     * @brief Validates the current state of the scene and throws an error if
      * something is not found to be valid.
      */
-    void controlScene();
+    void validateScene();
+
     void updateSceneTime();
 
-private:
-    Camera camera = Camera(sceneData);
+    void updateAnimators();
 
-    void initCornellBoxSceneData();
-    void initCornellBoxMeshData();
+
+private:
+    /**
+     * Used by shader for rendering. Transferred (member-wise) to GPU only once.
+     */
+    StaticSceneData staticSceneData{};
 
     /**
-     * @brief Updates triangleIndices with the provided indices. Does not check
-     * whether provided indices already contained in this.triangleIndices (i.e.
+     * Used by shader for rendering. Transferred (as a whole) to GPU every frame.
+     */
+    DynamicSceneData dynamicSceneData{};
+
+    Camera camera = Camera(dynamicSceneData);
+
+    std::vector<std::shared_ptr<AbstractMesh>> meshes;
+    std::vector<BVH> bottomLevelBVHs;
+    std::vector<Material> materials;
+    std::vector<GraphicsObject> objects;
+
+    std::vector<std::unique_ptr<TargetAnimatorBase>> targetAnimators;
+
+    /**
+     * @brief Updates this->staticSceneData.triangleIndices with the provided indices. Does not check
+     * whether provided indices already contained in this->staticSceneData.triangleIndices (i.e.
      * caller responsibility).
      *
      * @param newIndices new triangle indices of a mesh
@@ -176,7 +198,7 @@ private:
      * @param hasTexCoord positive if it has texture coordinates
      */
     void updateTopLevelLeafNodes(const int nodesConsumed,
-                                 const glm::mat4 &model, const size_t meshId,
+                                 const glm::mat4 &model, const MeshId meshId,
                                  const MaterialType materialType,
                                  const glm::vec4 &genericProperty,
                                  const glm::vec3 &albedo,

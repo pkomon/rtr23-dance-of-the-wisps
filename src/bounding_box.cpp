@@ -56,14 +56,28 @@ BoundingBox BoundingBox::Merge(const BoundingBox &bBox, const glm::vec3 &p) {
     return result;
 }
 
+//TODO in future: this is only an approximation to the tightest bounding box possible
+// we would get best possible aabb by actually transforming the mesh and recomputing the bounding box entirely
 BoundingBox BoundingBox::Transform(const glm::mat4 &transform,
                                    const BoundingBox &bBox) {
-    BoundingBox result;
-    auto oldMinCorner =
-        glm::vec4(bBox.minCorner.x, bBox.minCorner.y, bBox.minCorner.z, 1.0);
-    auto oldMaxCorner =
-        glm::vec4(bBox.maxCorner.x, bBox.maxCorner.y, bBox.maxCorner.z, 1.0);
-    result.minCorner = glm::vec3(transform * oldMinCorner);
-    result.maxCorner = glm::vec3(transform * oldMaxCorner);
+    auto result = BoundingBox(glm::vec3(std::numeric_limits<float>::infinity()),
+                              glm::vec3(-std::numeric_limits<float>::infinity()));
+
+    std::array<glm::vec3, 8> corners = {
+        bBox.minCorner,
+         { bBox.minCorner.x, bBox.minCorner.y, bBox.maxCorner.z },
+         { bBox.minCorner.x, bBox.maxCorner.y, bBox.minCorner.z },
+         { bBox.maxCorner.x, bBox.minCorner.y, bBox.minCorner.z },
+         { bBox.minCorner.x, bBox.maxCorner.y, bBox.maxCorner.z },
+         { bBox.maxCorner.x, bBox.minCorner.y, bBox.maxCorner.z },
+         { bBox.maxCorner.x, bBox.maxCorner.y, bBox.minCorner.z },
+         bBox.maxCorner
+    };
+
+    for (const auto& corner : corners) {
+        auto transformedCorner = glm::vec3(transform * glm::vec4(corner, 1.0f));
+        result = BoundingBox::Merge(result, transformedCorner);
+    }
+
     return result;
 }

@@ -99,8 +99,12 @@ add_executable(
 	src/bvh.cpp
 	src/input_handler.cpp
 	src/default_input_handler.cpp
-	src/scene_loader.cpp
+	src/gltf_scene_loader.cpp
 	src/mesh.cpp
+	src/hardcoded_scenes.cpp
+	src/camera.cpp
+	src/animator.cpp
+	src/transform.cpp
 )
 
 include_directories(ext/stb)

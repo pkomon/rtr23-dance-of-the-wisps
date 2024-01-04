@@ -9,10 +9,11 @@
 #include "swapchain.h"
 #include "sync.h"
 
-Engine::Engine(GLFWwindow *window, Scene *scene) {
-    this->window = window;
-    this->scene = scene;
-    scene->controlScene();
+Engine::Engine(GLFWwindow *window, std::unique_ptr<Scene> scene):
+    window(window),
+    scene(std::move(scene))
+{
+    this->scene->validateScene();
 
     makeInstance();
     makeDevice();
@@ -66,6 +67,7 @@ void Engine::makeSwapchain() {
 
 void Engine::recreateSwapchain() {
     // stall the windowing library until we have valid width
+    //TODO move this to class App eventually, engine should not depend on the window library used
     width = 0, height = 0;
     while (width == 0 || height == 0) {
         glfwGetFramebufferSize(window, &width, &height);
@@ -223,14 +225,15 @@ void Engine::makeFrameResources() {
         frame.renderFinished = vkInit::makeSemaphore(device);
         frame.inFlight = vkInit::makeFence(device);
 
+        const StaticSceneData& staticSceneData = scene->getStaticSceneData();
         frame.makeDescriptorResources(
-            device, physicalDevice, scene->triangles.size() * sizeof(Triangle),
-            scene->triangleIndices.size() * sizeof(uint32_t),
-            scene->bottomLevelBVH.size() * sizeof(LinearBVHNode),
-            scene->topLevelBVH.size() * sizeof(LinearBVHNode),
-            scene->objMeshIndices.size() * sizeof(uint32_t),
-            scene->meshIdTotopLevelLeafNode.size() * sizeof(TopLevelLeafNode),
-            scene->emitterData.size() * sizeof(EmitterData));
+                device, physicalDevice, staticSceneData.triangles.size() * sizeof(Triangle),
+                staticSceneData.triangleIndices.size() * sizeof(uint32_t),
+                staticSceneData.bottomLevelBVH.size() * sizeof(LinearBVHNode),
+                staticSceneData.topLevelBVH.size() * sizeof(LinearBVHNode),
+                staticSceneData.objMeshIndices.size() * sizeof(uint32_t),
+                staticSceneData.meshIdToTopLevelLeafNode.size() * sizeof(TopLevelLeafNode),
+                staticSceneData.emitterData.size() * sizeof(EmitterData));
         frame.typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0] =
             vkInit::allocateDescriptorSet(
                 device,
@@ -319,34 +322,36 @@ void Engine::prepareFrame(uint32_t imageIdx) {
 
     // Trying to copy storage buffers once (not really neat but such is life)
     if (!loadedImageIndices.contains(imageIdx)) {
+        const StaticSceneData& staticSceneData = scene->getStaticSceneData();
+
         // copy triangles
-        frame.triangleBuffer.copyMemory((void *)scene->triangles.data(),
-                                        scene->triangles.size() *
-                                            sizeof(Triangle));
+        frame.triangleBuffer.copyMemory((void *)staticSceneData.triangles.data(),
+                                        staticSceneData.triangles.size() *
+                                        sizeof(Triangle));
 
         // copy triangle indices
         frame.triangleIndexBuffer.copyMemory(
-            (void *)scene->triangleIndices.data(),
-            scene->triangleIndices.size() * sizeof(uint32_t));
+                (void *)staticSceneData.triangleIndices.data(),
+                staticSceneData.triangleIndices.size() * sizeof(uint32_t));
 
         // copy bottom level bvh nodes
         frame.bottomLevelBVHBuffer.copyMemory(
-            (void *)scene->bottomLevelBVH.data(),
-            scene->bottomLevelBVH.size() * sizeof(LinearBVHNode));
+                (void *)staticSceneData.bottomLevelBVH.data(),
+                staticSceneData.bottomLevelBVH.size() * sizeof(LinearBVHNode));
 
         // copy top level bvh nodes
-        frame.topLevelBVHBuffer.copyMemory((void *)scene->topLevelBVH.data(),
-                                           scene->topLevelBVH.size() *
-                                               sizeof(LinearBVHNode));
+        frame.topLevelBVHBuffer.copyMemory((void *)staticSceneData.topLevelBVH.data(),
+                                           staticSceneData.topLevelBVH.size() *
+                                           sizeof(LinearBVHNode));
 
         // copy ObjMesh indices
         frame.objMeshIndexBuffer.copyMemory(
-            (void *)scene->objMeshIndices.data(),
-            scene->objMeshIndices.size() * sizeof(uint32_t));
+                (void *)staticSceneData.objMeshIndices.data(),
+                staticSceneData.objMeshIndices.size() * sizeof(uint32_t));
 
         // copy top level leaf nodes
         std::vector<TopLevelLeafNode> topLevelLeafNodes;
-        for (auto pair : scene->meshIdTotopLevelLeafNode) {
+        for (auto pair : staticSceneData.meshIdToTopLevelLeafNode) {
             topLevelLeafNodes.push_back(pair.second);
         }
         frame.topLevelLeafNodesBuffer.copyMemory(
@@ -354,16 +359,17 @@ void Engine::prepareFrame(uint32_t imageIdx) {
             topLevelLeafNodes.size() * sizeof(TopLevelLeafNode));
 
         // copy emitter data
-        frame.emitterDataBuffer.copyMemory((void *)scene->emitterData.data(),
-                                           scene->emitterData.size() *
-                                               sizeof(EmitterData));
+        frame.emitterDataBuffer.copyMemory((void *)staticSceneData.emitterData.data(),
+                                           staticSceneData.emitterData.size() *
+                                           sizeof(EmitterData));
 
         loadedImageIndices.insert(imageIdx);
     }
 
-    // update SceneData every frame (hmm...)
+    // update DynamicSceneData every frame (hmm...)
     scene->updateSceneTime();
-    frame.sceneBuffer.copyMemory((void *)&scene->sceneData, sizeof(SceneData));
+    scene->updateAnimators();
+    frame.sceneBuffer.copyMemory((const void *)&scene->getDynamicSceneData(), sizeof(DynamicSceneData));
 
     frame.writeDescriptorSet();
 }
@@ -570,10 +576,7 @@ Engine::~Engine() {
 
     device.destroy();
 
-    delete scene;
-
     instance.destroySurfaceKHR(surface);
     instance.destroyDebugUtilsMessengerEXT(debugMessenger, nullptr, dldi);
     instance.destroy();
-    glfwTerminate();
 }

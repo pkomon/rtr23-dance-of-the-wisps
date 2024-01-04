@@ -38,7 +38,7 @@ void Mesh::calculateArea() {
 void Mesh::calculateAabb() {
     BoundingBox boundingBox;
     for (const auto &v: vertices) {
-        boundingBox.Merge(boundingBox, v);
+        boundingBox = BoundingBox::Merge(boundingBox, v);
     }
     this->aabb = boundingBox;
 }

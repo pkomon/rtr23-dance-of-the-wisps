@@ -7,7 +7,7 @@
 
 class App {
 private:
-    Engine *graphicsEngine;
+    std::unique_ptr<Engine> graphicsEngine;
     GLFWwindow *window;
     GlfwInputAdapter inputAdapter;
 
@@ -20,7 +20,7 @@ private:
     void initTimer();
 
 public:
-    App(Scene* scene, InputHandler* handler);
+    App(std::unique_ptr<Scene> scene, InputHandler* handler);
     ~App();
     void run();
 };
