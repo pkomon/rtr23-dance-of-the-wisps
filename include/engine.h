@@ -85,7 +85,7 @@ private:
 
     void prepareScene(vk::CommandBuffer commandBuffer);
     void prepareFrame(uint32_t imageIdx);
-    void prepareRaytrace(vk::CommandBuffer commandBufer, vk::Image img);
-    void dispatchRaytrace(vk::CommandBuffer commandBufer, uint32_t imgIdx);
+    void prepareRaytrace(vk::CommandBuffer commandBuffer, vk::Image img);
+    void dispatchRaytrace(vk::CommandBuffer commandBuffer, uint32_t imgIdx);
     void preparePresent(vk::CommandBuffer commandBuffer, vk::Image img);
 };

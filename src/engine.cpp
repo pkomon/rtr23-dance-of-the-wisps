@@ -374,7 +374,7 @@ void Engine::prepareFrame(uint32_t imageIdx) {
     frame.writeDescriptorSet();
 }
 
-void Engine::prepareRaytrace(vk::CommandBuffer commandBufer, vk::Image img) {
+void Engine::prepareRaytrace(vk::CommandBuffer commandBuffer, vk::Image img) {
     vk::ImageSubresourceRange imgSubresourceRange;
     imgSubresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
     imgSubresourceRange.baseMipLevel = 0;
@@ -397,14 +397,14 @@ void Engine::prepareRaytrace(vk::CommandBuffer commandBufer, vk::Image img) {
     barrier.dstAccessMask = vk::AccessFlagBits::eMemoryWrite;
     dstStage = vk::PipelineStageFlagBits::eComputeShader;
 
-    commandBufer.pipelineBarrier(srcStage, dstStage, vk::DependencyFlags(),
-                                 nullptr, nullptr, barrier);
+    commandBuffer.pipelineBarrier(srcStage, dstStage, vk::DependencyFlags(),
+                                  nullptr, nullptr, barrier);
 }
 
-void Engine::dispatchRaytrace(vk::CommandBuffer commandBufer, uint32_t imgIdx) {
-    commandBufer.bindPipeline(vk::PipelineBindPoint::eCompute,
-                              typeToPipeline[PipelineTypes::RAYTRACE]);
-    commandBufer.bindDescriptorSets(
+void Engine::dispatchRaytrace(vk::CommandBuffer commandBuffer, uint32_t imgIdx) {
+    commandBuffer.bindPipeline(vk::PipelineBindPoint::eCompute,
+                               typeToPipeline[PipelineTypes::RAYTRACE]);
+    commandBuffer.bindDescriptorSets(
         vk::PipelineBindPoint::eCompute,
         typeToPipelineLayout[PipelineTypes::RAYTRACE], 0,
         swapchainFrames[imgIdx]
@@ -412,13 +412,13 @@ void Engine::dispatchRaytrace(vk::CommandBuffer commandBufer, uint32_t imgIdx) {
         nullptr);
 
     // bind textures
-    commandBufer.bindDescriptorSets(
+    commandBuffer.bindDescriptorSets(
         vk::PipelineBindPoint::eCompute,
         typeToPipelineLayout[PipelineTypes::RAYTRACE], 1, texturesDescSet,
         nullptr);
 
-    commandBufer.dispatch(static_cast<uint32_t>(swapchainExtent.width / 8),
-                          static_cast<uint32_t>(swapchainExtent.height / 8), 1);
+    commandBuffer.dispatch(static_cast<uint32_t>(swapchainExtent.width / 8),
+                           static_cast<uint32_t>(swapchainExtent.height / 8), 1);
 }
 
 void Engine::preparePresent(vk::CommandBuffer commandBuffer, vk::Image img) {
