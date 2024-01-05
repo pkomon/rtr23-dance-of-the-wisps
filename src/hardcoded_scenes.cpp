@@ -174,7 +174,7 @@ void initCornellBoxSceneData(Scene &scene) {
     camera.transform.translation = {0.0f, 0.0f, 100.0f};
     camera.transform.lookAt(glm::vec3(0.0f, 0.0f, -1.0f));
     camera.verticalFov = 35.0f;
-    camera.defocusAngle = 0.5f;
+    camera.defocusAngle = 0.1f;
     scene.setCamera(camera);
 }
 
