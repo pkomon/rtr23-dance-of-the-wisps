@@ -121,6 +121,14 @@ void initCornellBoxMeshData(Scene &scene) {
     int mirrorMaterialId = scene.addMaterial(
         {MaterialType::MIRROR, glm::vec3(0.0f), glm::vec4(0.0f)});
 
+    // Gold value, taken from:
+    // https://chris.hindefjord.se/resources/rgb-ior-metals/ IOR (real part)
+    // albedo: 0.18299	0.42108	1.37340 IOR (imaginary part)
+    // albedo: 3.4242	2.34590	1.77040
+    int smoothConductorId = scene.addMaterial(
+        {MaterialType::SMOOTH_CONDUCTOR, glm::vec3(0.18299, 0.42108, 1.37340),
+         glm::vec4(3.4242, 2.34590, 1.77040, 0.0)});
+
     // load meshes
     auto cBoxBaseMesh = std::make_shared<vkMesh::ObjMesh>();
     cBoxBaseMesh->load(cBoxBasePath);
@@ -171,7 +179,7 @@ void initCornellBoxMeshData(Scene &scene) {
                                            smallBox2Transform));
 
     scene.addGraphicsObject(
-        GraphicsObject(bunnyMeshIndex, mirrorMaterialId, glm::mat4(1.0f)));
+        GraphicsObject(bunnyMeshIndex, smoothConductorId, glm::mat4(1.0f)));
     scene.addGraphicsObject(
         GraphicsObject(largeBoxMeshIndex, diffuseMaterialId, glm::mat4(1.0f)));
     scene.addGraphicsObject(

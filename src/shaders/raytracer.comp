@@ -26,7 +26,7 @@ const float FILTER_TIME_OFFSET = 0.0;
 
 // Material Types
 const int DIFFUSE_TYPE = 0;
-const int METAL_TYPE = 1;
+const int SMOOTH_CONDUCTOR_TYPE = 1;
 const int DIELECTRIC_TYPE = 2;
 const int EMITTER_TYPE = 3;
 const int MIRROR_TYPE = 4;
@@ -55,8 +55,10 @@ struct Sphere {
     //      *  - MaterialType.DIFFUSE: no use case.
     //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
     //      *  - MaterialType.MIRROR: no use case.
-    //      *  - MaterialType.METAL:
-    //      *    - x: Fuzz.
+    //      *  - MaterialType.SMOOTH_CONDUCTOR_TYPE:
+    //      *    - x: Red component of imaginary index of refraction.
+    //      *    - y: Green component of imaginary index of refraction.
+    //      *    - z: Blue component of imaginary index of refraction.
     //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
     //      *  - MaterialType.Dielectric:
     //      *    - x: Index of refraction.
@@ -111,8 +113,10 @@ struct Intersection {
     //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
     //      *    - Rest: Padding.
     //      *  - MaterialType.MIRROR: no use case.
-    //      *  - MaterialType.METAL:
-    //      *    - x: Fuzz.
+    //      *  - MaterialType.SMOOTH_CONDUCTOR_TYPE:
+    //      *    - x: Red component of imaginary index of refraction.
+    //      *    - y: Green component of imaginary index of refraction.
+    //      *    - z: Blue component of imaginary index of refraction.
     //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
     //      *    - Rest: Padding.
     //      *  - MaterialType.Dielectric:
@@ -138,6 +142,8 @@ struct BSDFRecord {
     // false, if sample (i.e. wo) cannot be generated. Otherwise, true.
     // Default: true. See also `sampleBSDF()`
     bool isValidSample;
+    // if any, evaluated BSDF value for the sample, otherwise vec3(0.0).
+    vec3 f;
 };
 
 struct BVHNode {
@@ -165,8 +171,10 @@ struct TopLevelLeafNode {
     //      *    - w: Texture index. (cast to int)
     //      *    - Rest: Padding.
     //      *  - MaterialType.MIRROR: no use case.
-    //      *  - MaterialType.METAL:
-    //      *    - x: Fuzz.
+    //      *  - MaterialType.SMOOTH_CONDUCTOR_TYPE:
+    //      *    - x: Red component of imaginary index of refraction.
+    //      *    - y: Green component of imaginary index of refraction.
+    //      *    - z: Blue component of imaginary index of refraction.
     //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
     //      *    - Rest: Padding.
     //      *  - MaterialType.Dielectric:
@@ -191,6 +199,11 @@ struct EmitterRecord {
     uint meshIdx; // index of the mesh
     vec3 wo;
     vec3 n;
+};
+
+struct Complex {
+    float real; // real number
+    float im; // imaginary number
 };
 
 // thread operations (hmm... there might be better numbers here. e.g. different
@@ -265,6 +278,8 @@ vec3 evalTexture(Intersection its);
 bool computeRefraction(inout BSDFRecord bRec, vec3 normal);
 float fresnelDielectric(float cosThetaIncident, float eta);
 bool isSpecular(int materialType);
+vec3 fresnelConductorVec(float cosThetaIncident, vec3 eta, vec3 k);
+float fresnelConductorComplex(float cosThetaIncident, Complex eta);
 float balanceHeuristic(float nf, float fPdf, float ng, float gPdf);
 float powerHeuristic(float nf, float fPdf, float ng, float gPdf);
 
@@ -339,6 +354,18 @@ vec3 evalAdaptiveMedianFilter(ivec2 screenPos);
 float rgbToGrayscale(vec3 color);
 void upscaleAndStorePixels(const ivec2 screenPos, const vec3 pixelColor);
 void bilinearyInterpolatePixels(const ivec2 screenPos);
+
+// Complex number related
+Complex addComplex(Complex a, Complex b);
+Complex subComplex(Complex a, Complex b);
+Complex mulComplex(Complex a, Complex b);
+Complex divComplex(Complex a, Complex b);
+Complex subFloatComplex(float a, Complex b);
+Complex divFloatComplex(float a, Complex b);
+float normComplex(Complex z);
+Complex complexSqrt(Complex z);
+float absComplex(Complex z);
+float copysign(float magnitude, float signF);
 
 // Global variables
 float seed = 0.0;
@@ -607,6 +634,11 @@ vec3 LiMIS(Ray r) {
         if (!bRec.isValidSample) {
             break;
         }
+        throughput *= bRec.f * absCosTheta;
+        if (isNearZero(throughput, 1e-4)) {
+            break;
+        }
+        const float bsdfPdf = evalBSDFPdf(its.materialType, bRec);
 
         // initialize new ray
         ray.origin = its.p;
@@ -614,14 +646,6 @@ vec3 LiMIS(Ray r) {
             ray.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
         }
         ray.direction = frameToWorld(its.geoFrame, bRec.wo);
-
-        const float bsdfPdf = evalBSDFPdf(its.materialType, bRec);
-        if (!bRec.isSpecular) {
-            throughput *= evalBSDF(its) * absCosTheta;
-            if (isNearZero(throughput, 1e-4) || bsdfPdf < 1e-4) {
-                break;
-            }
-        }
 
         isShadowRay = false;
         isSceneHit = rayIntersectScene(ray, isShadowRay, its);
@@ -643,8 +667,7 @@ vec3 LiMIS(Ray r) {
                 break;
             } else {
                 // we didn't hit any light source
-                if (!bRec.isSpecular) {
-                    // evaluate bsdf pdf iff prior hit wasn't specular
+                if (bsdfPdf > 1e-4) {
                     throughput /= bsdfPdf;
                 }
             }
@@ -875,9 +898,14 @@ vec3 LiNEE(Ray r) {
             break;
         }
 
+        throughput *= bRec.f * absCosTheta;
+        if (isNearZero(throughput, 1e-4)) {
+            break;
+        }
+
         const float bsdfPdf = evalBSDFPdf(its.materialType, bRec);
-        if (!bRec.isSpecular && bsdfPdf > 0) {
-            throughput *= evalBSDF(its) * absCosTheta / bsdfPdf;
+        if (bsdfPdf > 1e-4) {
+            throughput /= bsdfPdf;
         }
 
         ray.origin = its.p;
@@ -946,11 +974,6 @@ vec3 LiBSDFSampling(Ray r) {
         }
 
         sampleBSDF(bRec, its);
-        if (its.materialType == METAL_TYPE) {
-            if (dot(bRec.wo, its.shadingFrame.n) <= 0.0) {
-                break;
-            } 
-        }
 
         float pdf = evalBSDFPdf(its.materialType, bRec);
         if (pdf < 1e-4f) {
@@ -1258,16 +1281,22 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
             return;
         }
         bRec.wo = squareToCosineHemisphere(sample2D);
-    } else if (its.materialType == METAL_TYPE) {
+        bRec.f = INV_PI * evalTexture(its);
+    }  else if (its.materialType == SMOOTH_CONDUCTOR_TYPE) {
+        bRec.isSpecular = true;
         if (cosTheta <= 0.0) {
             bRec.isValidSample = false;
             return;
         }
-        vec3 wo = reflect(normalize(bRec.wi), its.shadingFrame.n);
-        float fuzz = its.genericProperty.x;
-        bRec.wo = wo + fuzz * squareToUniformSphere(sample2D);
+
+        bRec.wo = vec3(-bRec.wi.x, -bRec.wi.y, bRec.wi.z);
+        const vec3 eta = its.albedo; // imaginary part of IOR
+        const vec3 k = its.genericProperty.xyz; // imaginary part of IOR
+        const float absCosTheta = abs(cosTheta);
+        bRec.f = fresnelConductorVec(absCosTheta, eta, k) / absCosTheta;
     } else if (its.materialType == DIELECTRIC_TYPE) {
         bRec.isSpecular = true;
+        bRec.f = vec3(1.0);
 
         /** 
          * Dielectrics are characterized by both reflection and transmission.
@@ -1313,6 +1342,7 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
         bRec.isSpecular = true;
         bRec.wo = vec3(-bRec.wi.x, -bRec.wi.y, bRec.wi.z);
         bRec.eta = 1.0;
+        bRec.f = vec3(1.0);
     } else {
         // Default: DIFFUSE
         if (cosTheta <= 0.0) {
@@ -1320,14 +1350,13 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
             return;
         }
         bRec.wo = squareToCosineHemisphere(randomVec2f());
+        bRec.f = INV_PI * evalTexture(its);
     }
 }
 
 vec3 evalBSDF(Intersection its) {
     if (its.materialType == DIFFUSE_TYPE) {
         return INV_PI * evalTexture(its);
-    } else if (its.materialType == METAL_TYPE) {
-        return evalTexture(its);
     } else if (isSpecular(its.materialType)) {
         return vec3(0.0);
     } else if (its.materialType == EMITTER_TYPE) {
@@ -1779,6 +1808,11 @@ bool computeRefraction(inout BSDFRecord bRec, vec3 normal) {
     return true;
 }
 
+/** 
+  * returns fresnel equations for dielectrics
+  * The implementation is heavily influenced from PBRT, Pharr et al.,
+  * 4th. Edition, Ch 9.3 and 9.5
+**/
 float fresnelDielectric(float cosThetaIncident, float eta) {
     cosThetaIncident = clamp(cosThetaIncident, -1.0, 1.0);
 
@@ -1808,9 +1842,123 @@ float fresnelDielectric(float cosThetaIncident, float eta) {
 }
 
 bool isSpecular(int materialType) {
-    if (materialType == DIELECTRIC_TYPE || materialType == MIRROR_TYPE) {
+    if (materialType == DIELECTRIC_TYPE || materialType == MIRROR_TYPE || materialType == SMOOTH_CONDUCTOR_TYPE) {
         return true;
     } else {
         return false;
     }
+}
+
+/** 
+  * returns fresnel equations for conductors
+  * The implementation is heavily influenced from PBRT, Pharr et al.,
+  * 4th. Edition, Ch. 9.3 and 9.4
+**/
+float fresnelConductorComplex(float cosThetaIncident, Complex eta) {
+    cosThetaIncident = clamp(cosThetaIncident, 0.0, 1.0);
+
+    // compute cosTheta target using Snell's law
+    float sin2ThetaIncident = 1.0 - (cosThetaIncident * cosThetaIncident);
+    Complex sin2ThetaTarget = divFloatComplex(sin2ThetaIncident,
+                                              (mulComplex(eta, eta)));
+    Complex cosThetaTarget = complexSqrt(subFloatComplex(1.0, sin2ThetaTarget));
+
+    Complex cosThetaIncidentComplex = {cosThetaIncident, 0.0};
+    Complex etaTimesCosThetaIn = mulComplex(eta, cosThetaIncidentComplex);
+    Complex rParallel = divComplex(
+        subComplex(etaTimesCosThetaIn, cosThetaTarget),
+        addComplex(etaTimesCosThetaIn, cosThetaTarget)
+    );
+
+    Complex cosThetaTarTimesEta = mulComplex(eta, cosThetaTarget);
+    Complex rPerpendicular = divComplex(
+        subComplex(cosThetaIncidentComplex, cosThetaTarTimesEta),
+        addComplex(cosThetaIncidentComplex, cosThetaTarTimesEta)
+    );
+
+    return 0.5 * (normComplex(rParallel) + normComplex(rPerpendicular));
+}
+
+/** 
+  * returns fresnel equations for conductors
+  * The implementation is heavily influenced from PBRT, Pharr et al.,
+  * 4th. Edition, Ch. 9.3 and 9.4
+**/
+vec3 fresnelConductorVec(float cosThetaIncident, vec3 eta, vec3 k) {
+    Complex cRed = {eta.x, k.x};
+    Complex cGreen = {eta.y, k.y};
+    Complex cBlue = {eta.z, k.z};
+    return vec3(fresnelConductorComplex(cosThetaIncident, cRed),
+                fresnelConductorComplex(cosThetaIncident, cGreen),
+                fresnelConductorComplex(cosThetaIncident, cBlue));
+}
+
+Complex addComplex(Complex a, Complex b) {
+    Complex result;
+    result.real = a.real + b.real;
+    result.im = a.im + b.im;
+    return result;
+}
+
+Complex subComplex(Complex a, Complex b) {
+    Complex result;
+    result.real = a.real - b.real;
+    result.im = a.im - b.im;
+    return result;
+}
+
+Complex mulComplex(Complex a, Complex b) {
+    Complex result;
+    result.real = a.real * b.real - a.im * b.im;
+    result.im =  a.real * b.im + a.im * b.real;
+    return result;
+}
+
+Complex divComplex(Complex a, Complex b) {
+    Complex result;
+    const float scale = 1.0 / (b.real * b.real + b.im * b.im);
+    result.real = scale * (a.real * b.real + a.im * b.im);
+    result.im =  scale * (a.im * b.real - a.real * b.im);
+    return result;
+}
+
+Complex subFloatComplex(float a, Complex b) {
+    Complex aComplex = {a, 0.0};
+    return subComplex(aComplex, b);
+}
+
+Complex divFloatComplex(float a, Complex b) {
+    Complex aComplex = {a, 0.0};
+    return divComplex(aComplex, b);
+}
+
+float normComplex(Complex z) {
+    return z.real * z.real + z.im * z.im;
+}
+
+Complex complexSqrt(Complex z) {
+    const float n = absComplex(z);
+    const float t1 = sqrt(0.5 * (n + abs(z.real)));
+    const float t2 = 0.5 * z.im / t1;
+
+    if (n == 0.0) {
+        Complex result = {0.0, 0.0};
+        return result;
+    }
+
+    if (z.real >= 0.0) {
+        Complex result = {t1, t2};
+        return result;
+    } else {
+        Complex result = {abs(t2), copysign(t1, z.im)};
+        return result;
+    }
+}
+
+float absComplex(Complex z) {
+    return sqrt(normComplex(z));
+}
+
+float copysign(float magnitude, float signF) {
+    return abs(magnitude) * sign(signF);
 }

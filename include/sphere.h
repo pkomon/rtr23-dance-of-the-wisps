@@ -4,7 +4,7 @@
 
 /**
  * @brief Represents a sphere. See also compute shader representation.
- * 
+ * @deprecated
  * The use case for the genericProperty are:
  * 1. Parameter for material type:
  *  - MaterialType.DIFFUSE: no use case.
