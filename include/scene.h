@@ -45,6 +45,7 @@ struct Material {
 using MeshId = std::size_t;
 using MaterialId = std::size_t;
 using GraphicsObjectId = std::size_t;
+using TextureId = std::size_t;
 
 struct GraphicsObject {
     MeshId meshId;
@@ -91,9 +92,7 @@ public:
     //  impl PngTextureLoader(string path)
     //  impl GlbTextureLoader(string gltfPath, int textureId)
     // also I think we should map to material id rather than to mesh id or even just to GraphicsObject id
-    std::unordered_map<MeshId, TextureDataLoader*> meshIdToTextureLoader;
-
-    std::vector<std::unique_ptr<TextureDataLoader>> textureDataLoaders;
+    std::unordered_map<MeshId, TextureData*> meshIdToTexture;
 
     void setCamera(const Camera &camera);
 
@@ -105,6 +104,8 @@ public:
     void initBVHsAndTriangleData();
 
     MeshId addMesh(const std::shared_ptr<AbstractMesh> &mesh);
+
+    TextureId addTexture(std::unique_ptr<TextureData> textureData);
 
     MaterialId addMaterial(const Material &material);
 
@@ -149,6 +150,9 @@ private:
     std::vector<std::shared_ptr<AbstractMesh>> meshes;
     std::vector<BVH> bottomLevelBVHs;
     std::vector<Material> materials;
+public: //TODO make private again
+    std::vector<std::unique_ptr<TextureData>> availableTextures;
+private:
     std::vector<GraphicsObject> objects;
 
     std::vector<std::unique_ptr<TargetAnimatorBase>> targetAnimators;

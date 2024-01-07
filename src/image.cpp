@@ -162,8 +162,7 @@ vkImage::findSupportedFormat(vk::PhysicalDevice physicalDevice,
     throw std::runtime_error("Unable to find suitable format");
 }
 
-vkImage::Texture::Texture(TextureInputBundle inputBundle, TextureData data):
-        textureData(data)
+vkImage::Texture::Texture(TextureInputBundle inputBundle, const TextureData& data)
 {
     logicalDevice = inputBundle.logicalDevice;
     physicalDevice = inputBundle.physicalDevice;
@@ -174,6 +173,7 @@ vkImage::Texture::Texture(TextureInputBundle inputBundle, TextureData data):
 
     width = data.width;
     height = data.height;
+    pixels = data.data.data();
 
     ImageInputBundle imgInput;
     imgInput.logicalDevice = logicalDevice;
@@ -190,7 +190,6 @@ vkImage::Texture::Texture(TextureInputBundle inputBundle, TextureData data):
     imageMemory = makeImageMemory(imgInput, image);
 
     populate();
-    data.data.clear();
     makeView();
     makeSampler();
 }
@@ -214,7 +213,7 @@ void vkImage::Texture::populate() {
 
     void *writeLoc =
         logicalDevice.mapMemory(stagingBuffer.deviceMemory, 0, input.size);
-    memcpy(writeLoc, textureData.data.data(), input.size);
+    memcpy(writeLoc, pixels, input.size);
     logicalDevice.unmapMemory(stagingBuffer.deviceMemory);
 
     ImageLayoutTransitionJob transitionJob;

@@ -121,14 +121,14 @@ void initCornellBoxMeshData(Scene &scene) {
     auto cBoxRedMesh = std::make_shared<vkMesh::ObjMesh>();
     cBoxRedMesh->load(cBoxRedPath);
     auto cBoxRedMeshIndex = scene.addMesh(cBoxRedMesh);
-    scene.textureDataLoaders.push_back(std::make_unique<FileTextureData>(bricksJpgPath));
-    scene.meshIdToTextureLoader[cBoxRedMeshIndex] = scene.textureDataLoaders.back().get();
+    scene.addTexture(std::make_unique<FileTextureData>(bricksJpgPath));
+    scene.meshIdToTexture[cBoxRedMeshIndex] = scene.availableTextures.back().get();
 
     auto cBoxGreenMesh = std::make_shared<vkMesh::ObjMesh>();
     cBoxGreenMesh->load(cBoxGreenPath);
     auto cBoxGreenMeshIndex = scene.addMesh(cBoxGreenMesh);
-    scene.textureDataLoaders.push_back(std::make_unique<FileTextureData>(greenAlgPngPath));
-    scene.meshIdToTextureLoader[cBoxGreenMeshIndex] = scene.textureDataLoaders.back().get();
+    scene.addTexture(std::make_unique<FileTextureData>(greenAlgPngPath));
+    scene.meshIdToTexture[cBoxGreenMeshIndex] = scene.availableTextures.back().get();
 
     auto smallBox = std::make_shared<vkMesh::ObjMesh>();
     smallBox->load(smallBoxPath);

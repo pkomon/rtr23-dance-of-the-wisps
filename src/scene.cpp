@@ -5,7 +5,7 @@
 #include <unordered_set>
 
 Scene::Scene(int width, int height) : width(width), height(height) {
-    meshIdToTextureLoader.reserve(MAX_TEXTURES);
+    meshIdToTexture.reserve(MAX_TEXTURES);
 }
 
 void Scene::setCamera(const Camera &camera) {
@@ -204,7 +204,7 @@ void Scene::validateScene() {
         }
     }
 
-    if (meshIdToTextureLoader.size() > MAX_TEXTURES) {
+    if (meshIdToTexture.size() > MAX_TEXTURES) {
         msg << "Textures in the scene exceeds the maximum amount (="
             << MAX_TEXTURES << ") of allowed of textures.";
         throw std::runtime_error(msg.str());
@@ -214,7 +214,7 @@ void Scene::validateScene() {
 }
 
 void Scene::addDefaultTextures() {
-    const auto texturesSize = meshIdToTextureLoader.size();
+    const auto texturesSize = meshIdToTexture.size();
     if (texturesSize == MAX_TEXTURES) {
         return;
     }
@@ -228,11 +228,10 @@ void Scene::addDefaultTextures() {
     const std::string nonePngPath = texturesPathStr + "\\none.png";
     checkFileExist(nonePngPath);
 
-    textureDataLoaders.push_back(std::make_unique<FileTextureData>(nonePngPath));
-    auto textureDataLoaderPointer = textureDataLoaders.back().get();
+    addTexture(std::make_unique<FileTextureData>(nonePngPath));
+    auto textureDataLoaderPointer = availableTextures.back().get();
     for (int i = texturesSize; i < MAX_TEXTURES; ++i) {
-        meshIdToTextureLoader[texturesSize + i] = textureDataLoaderPointer;
-
+        meshIdToTexture[texturesSize + i] = textureDataLoaderPointer;
     }
 }
 
@@ -249,6 +248,11 @@ GraphicsObjectId Scene::addGraphicsObject(GraphicsObject object) {
 
 void Scene::addTargetAnimator(std::unique_ptr<TargetAnimatorBase> targetAnimator) {
     targetAnimators.push_back(std::move(targetAnimator));
+}
+
+TextureId Scene::addTexture(std::unique_ptr<TextureData> textureData) {
+    availableTextures.push_back(std::move(textureData));
+    return availableTextures.size() - 1;
 }
 
 DynamicSceneData &Scene::getDynamicSceneData() {

@@ -6,22 +6,26 @@
 
 #include "stb_image.h"
 
-PreloadedTextureDataLoader::PreloadedTextureDataLoader(TextureData textureData) : textureData(std::move(textureData)) {}
+TextureData::TextureData(int width, int height, const std::vector<unsigned char> &data) :
+        width(width),
+        height(height),
+        data(data) {}
 
-TextureData PreloadedTextureDataLoader::load() {
-    return textureData;
+void TextureData::load() {}
+
+void TextureData::release() {
+    data.clear();
+    data.shrink_to_fit(); // Note: according to cppreference, some implementations may not actually free up space
 }
 
 FileTextureData::FileTextureData(std::filesystem::path path) : path(std::move(path)) {}
 
-TextureData FileTextureData::load() {
-    TextureData result{};
+void FileTextureData::load() {
     int numChannels;
-    stbi_uc *imageData = stbi_load(path.string().c_str(), &result.width, &result.height, &numChannels, STBI_rgb_alpha);
+    stbi_uc *imageData = stbi_load(path.string().c_str(), &width, &height, &numChannels, STBI_rgb_alpha);
     if (!imageData) {
         std::cerr << "Failed to load: " << path << std::endl;
     }
-    result.data.assign(imageData, imageData + (result.width * result.height * 4)); //copy into vector
+    data.assign(imageData, imageData + (width * height * 4)); //copy into vector
     stbi_image_free(imageData);
-    return result;
 }

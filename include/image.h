@@ -60,7 +60,7 @@ namespace vkImage {
 
     class Texture {
     public:
-        Texture(TextureInputBundle inputBundle, TextureData data);
+        Texture(TextureInputBundle inputBundle, const TextureData& data);
         ~Texture();
 
         vk::DescriptorImageInfo makeDescriptorImageInfo();
@@ -69,7 +69,7 @@ namespace vkImage {
         int width, height, channels;
         vk::Device logicalDevice;
         vk::PhysicalDevice physicalDevice;
-        TextureData textureData;
+        const unsigned char *pixels; // non-owning
 
         // resources
         vk::Image image;
