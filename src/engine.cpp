@@ -8,6 +8,7 @@
 #include "obj_mesh.h"
 #include "swapchain.h"
 #include "sync.h"
+#include <vulkan/vk_enum_string_helper.h>
 
 Engine::Engine(GLFWwindow *window, std::unique_ptr<Scene> scene):
     window(window),
@@ -451,9 +452,31 @@ void Engine::preparePresent(vk::CommandBuffer commandBuffer, vk::Image img) {
 
 void Engine::render() {
     // check if path clear (i.e. fence)
-    device.waitForFences(1, &(swapchainFrames[frameNumber].inFlight), VK_TRUE,
-                         UINT64_MAX);
-    device.resetFences(1, &(swapchainFrames[frameNumber].inFlight));
+    auto fenceResult = device.waitForFences(
+        1, &(swapchainFrames[frameNumber].inFlight), VK_TRUE, UINT64_MAX);
+    if (fenceResult != vk::Result::eSuccess) {
+        // very strange... cannot even throw a runtime error if this happens
+        // that's why we are showing a message and exiting... very strange.
+        const auto vkResultStr =
+            std::string(string_VkResult(VkResult(fenceResult)));
+        std::string msg = "Failed at waiting for fences! ";
+        msg = "GPU has encountered an unrecoverable error.";
+        msg += "Error type: " + vkResultStr + ". Exiting...";
+        std::cout << msg << std::endl;
+        exit(0);
+    }
+
+    fenceResult =
+        device.resetFences(1, &(swapchainFrames[frameNumber].inFlight));
+    if (fenceResult != vk::Result::eSuccess) {
+        const auto vkResultStr =
+            std::string(string_VkResult(VkResult(fenceResult)));
+        std::string msg = "Failed at resetting fences! ";
+        msg = "GPU has encountered an unrecoverable error.";
+        msg += "Error type: " + vkResultStr + ". Exiting...";
+        std::cout << msg << std::endl;
+        exit(0);
+    }
 
     // grab image from swapchain
     uint32_t imageIdx;

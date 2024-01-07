@@ -28,7 +28,8 @@ const float FILTER_TIME_OFFSET = 0.0;
 const int DIFFUSE_TYPE = 0;
 const int METAL_TYPE = 1;
 const int DIELECTRIC_TYPE = 2;
-const int EMITTER_TYPE = 3; 
+const int EMITTER_TYPE = 3;
+const int MIRROR_TYPE = 4;
 
 // Texture Types
 const int UNDEFINED_TEXTURE = 0;
@@ -53,6 +54,7 @@ struct Sphere {
     //      * 1. Parameter for material type:
     //      *  - MaterialType.DIFFUSE: no use case.
     //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
+    //      *  - MaterialType.MIRROR: no use case.
     //      *  - MaterialType.METAL:
     //      *    - x: Fuzz.
     //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
@@ -108,6 +110,7 @@ struct Intersection {
     //      *  - MaterialType.DIFFUSE: no use case.
     //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
     //      *    - Rest: Padding.
+    //      *  - MaterialType.MIRROR: no use case.
     //      *  - MaterialType.METAL:
     //      *    - x: Fuzz.
     //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
@@ -129,7 +132,12 @@ struct BSDFRecord {
     vec3 wi;
     float eta; // relative index of refraction
     vec3 wo;
+    // true, if sampled direction is perfectly specular. Otherwise, false.
+    // Default: false. See also `sampleBSDF()`.
     bool isSpecular;
+    // false, if sample (i.e. wo) cannot be generated. Otherwise, true.
+    // Default: true. See also `sampleBSDF()`
+    bool isValidSample;
 };
 
 struct BVHNode {
@@ -156,6 +164,7 @@ struct TopLevelLeafNode {
     //      *  - MaterialType.DIFFUSE: no use case.
     //      *    - w: Texture index. (cast to int)
     //      *    - Rest: Padding.
+    //      *  - MaterialType.MIRROR: no use case.
     //      *  - MaterialType.METAL:
     //      *    - x: Fuzz.
     //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
@@ -553,15 +562,14 @@ vec3 LiMIS(Ray r) {
             break;
         }
 
-        bRec.wi = frameToLocal(its.shadingFrame, -ray.direction);
-        float cosTheta = cosThetaInLocalFrame(bRec.wi);
-        float absCosTheta = abs(cosTheta);
-        if (its.materialType == DIFFUSE_TYPE && cosTheta < 1e-4f ||
-            its.materialType != DIFFUSE_TYPE && absCosTheta < 1e-4f) {
-            break;
-        }
-
+        bRec.wi = normalize(frameToLocal(its.shadingFrame, -ray.direction));
+        const float cosTheta = cosThetaInLocalFrame(bRec.wi);
+        const float absCosTheta = abs(cosTheta);
         if (!isSpecular(its.materialType)) {
+            if (cosTheta < 1e-4) {
+                break;
+            }
+
             /** Emitter Sampling */
             EmitterRecord eRec;
             eRec.pRef = its.p;
@@ -569,7 +577,7 @@ vec3 LiMIS(Ray r) {
 
             Ray shadowRay;
             shadowRay.origin = its.p;
-            if (its.materialType == DIFFUSE_TYPE) {
+            if (its.materialType != DIELECTRIC_TYPE) {
                 shadowRay.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
             }
             shadowRay.direction = eRec.wo;
@@ -578,36 +586,36 @@ vec3 LiMIS(Ray r) {
             isShadowRay = true;
             isSceneHit = rayIntersectScene(shadowRay, isShadowRay, shadowIts);
             bool isLightHit = isSceneHit &&
-                            shadowIts.materialType == EMITTER_TYPE &&
-                            eRec.meshIdx == shadowIts.meshIdx;
+                              shadowIts.materialType == EMITTER_TYPE &&
+                              eRec.meshIdx == shadowIts.meshIdx;
             if (isLightHit) {
-                vec3 Le = evalEmitter(shadowIts);
-                if (!isNearZero(Le, 1e-4)) {
-                    float lightPdf = 1.0 / computeLightPdf(eRec);
+                const float lightPdf = 1.0 / computeLightPdf(eRec);
 
-                    sampleBSDF(bRec, its);
-                    float bsdfPdf = evalBSDFPdf(its.materialType, bRec);
-                    float misWeight = powerHeuristic(1.0, lightPdf, 1.0,
-                                                     bsdfPdf);
+                sampleBSDF(bRec, its);
+                const float bsdfPdf = evalBSDFPdf(its.materialType, bRec);
+                const float misWeight = powerHeuristic(1.0, lightPdf, 1.0,
+                                                        bsdfPdf);
 
-                    L += throughput * evalBSDF(its) * Le * absCosTheta
-                       * misWeight;
-                } 
+                L += throughput * evalBSDF(its) * evalEmitter(shadowIts)
+                   * absCosTheta * misWeight;
             }
         }
 
 
         /** BSDF Sampling */
         sampleBSDF(bRec, its);
-        const float bsdfPdf = evalBSDFPdf(its.materialType, bRec);
+        if (!bRec.isValidSample) {
+            break;
+        }
 
         // initialize new ray
         ray.origin = its.p;
-        if (its.materialType == DIFFUSE_TYPE) {
+        if (its.materialType != DIELECTRIC_TYPE) {
             ray.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
         }
         ray.direction = frameToWorld(its.geoFrame, bRec.wo);
 
+        const float bsdfPdf = evalBSDFPdf(its.materialType, bRec);
         if (!bRec.isSpecular) {
             throughput *= evalBSDF(its) * absCosTheta;
             if (isNearZero(throughput, 1e-4) || bsdfPdf < 1e-4) {
@@ -616,7 +624,7 @@ vec3 LiMIS(Ray r) {
         }
 
         isShadowRay = false;
-        bool isSceneHit = rayIntersectScene(ray, isShadowRay, its);
+        isSceneHit = rayIntersectScene(ray, isShadowRay, its);
         if (isSceneHit) {
             if (bRec.isSpecular && its.materialType == EMITTER_TYPE) {
                 // prior hit had a specular reflection and now we hit a light
@@ -627,8 +635,9 @@ vec3 LiMIS(Ray r) {
                 EmitterRecord eRec;
                 eRec.pRef = its.p;
                 sampleEmitter(eRec);
-                float lightPdf = computeLightPdf(eRec);
-                float misWeight = powerHeuristic(1.0, bsdfPdf, 1.0, lightPdf);
+                const float lightPdf = computeLightPdf(eRec);
+                const float misWeight = powerHeuristic(1.0, bsdfPdf, 1.0,
+                                                       lightPdf);
                 throughput *= misWeight;
                 L += throughput * evalEmitter(its);
                 break;
@@ -818,16 +827,14 @@ vec3 LiNEE(Ray r) {
             break;
         }
 
-        bRec.wi = frameToLocal(its.shadingFrame, -ray.direction);
-        float cosTheta = cosThetaInLocalFrame(bRec.wi);
-        float absCosTheta = abs(cosTheta);
-        if (its.materialType == DIFFUSE_TYPE && cosTheta < 1e-4f ||
-            its.materialType != DIFFUSE_TYPE && absCosTheta < 1e-4f) {
-            break;
-        }
+        bRec.wi = normalize(frameToLocal(its.shadingFrame, -ray.direction));
+        const float cosTheta = cosThetaInLocalFrame(bRec.wi);
+        const float absCosTheta = abs(cosTheta);
+        if (depth > 0 && !bRec.isSpecular) {
+            if (!isSpecular(its.materialType) && cosTheta < 1e-4) {
+                break;
+            }
 
-
-        if (depth > 0 && !isSpecular(its.materialType)) {
             /** Emitter Sampling */
             EmitterRecord eRec;
             eRec.pRef = its.p;
@@ -835,7 +842,7 @@ vec3 LiNEE(Ray r) {
 
             Ray shadowRay;
             shadowRay.origin = its.p;
-            if (its.materialType == DIFFUSE_TYPE) {
+            if (its.materialType != DIELECTRIC_TYPE) {
                 shadowRay.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
             }
             shadowRay.direction = eRec.wo;
@@ -843,11 +850,11 @@ vec3 LiNEE(Ray r) {
             Intersection shadowIts;
             isShadowRay = true;
             isSceneHit = rayIntersectScene(shadowRay, isShadowRay, shadowIts);
-            bool isLightHit = isSceneHit &&
-                              shadowIts.materialType == EMITTER_TYPE &&
-                              eRec.meshIdx == shadowIts.meshIdx;
+            const bool isLightHit = isSceneHit &&
+                                    shadowIts.materialType == EMITTER_TYPE &&
+                                    eRec.meshIdx == shadowIts.meshIdx;
             if (isLightHit) {
-                float lightPdf = computeLightPdf(eRec);
+                const float lightPdf = computeLightPdf(eRec);
                 if (lightPdf < 1e-4f) {
                     break;
                 }
@@ -864,13 +871,17 @@ vec3 LiNEE(Ray r) {
 
         /** BSDF Sampling */
         sampleBSDF(bRec, its);
-        float bsdfPdf = evalBSDFPdf(its.materialType, bRec);
+        if (!bRec.isValidSample) {
+            break;
+        }
+
+        const float bsdfPdf = evalBSDFPdf(its.materialType, bRec);
         if (!bRec.isSpecular && bsdfPdf > 0) {
             throughput *= evalBSDF(its) * absCosTheta / bsdfPdf;
         }
 
         ray.origin = its.p;
-        if (its.materialType == DIFFUSE_TYPE) {
+        if (its.materialType != DIELECTRIC_TYPE) {
             ray.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
         }
         ray.direction = frameToWorld(its.shadingFrame, bRec.wo);
@@ -1239,9 +1250,19 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
     const vec2 sample2D = randomVec2f();
 
     bRec.isSpecular = false; // default: not specular
+    bRec.isValidSample = true; // default: true
+    const float cosTheta = cosThetaInLocalFrame(bRec.wi);
     if (its.materialType == DIFFUSE_TYPE) {
+        if (cosTheta <= 0.0) {
+            bRec.isValidSample = false;
+            return;
+        }
         bRec.wo = squareToCosineHemisphere(sample2D);
     } else if (its.materialType == METAL_TYPE) {
+        if (cosTheta <= 0.0) {
+            bRec.isValidSample = false;
+            return;
+        }
         vec3 wo = reflect(normalize(bRec.wi), its.shadingFrame.n);
         float fuzz = its.genericProperty.x;
         bRec.wo = wo + fuzz * squareToUniformSphere(sample2D);
@@ -1258,8 +1279,7 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
          * Quote taken from PBRT, Pharr et al., 4th Edition, Ch. 9.5
         **/
         bRec.eta = its.genericProperty.x;
-        const float fresnelReflectance = fresnelDielectric(
-            cosThetaInLocalFrame(bRec.wi), bRec.eta);
+        const float fresnelReflectance = fresnelDielectric(cosTheta, bRec.eta);
         const float fresnelTransmittance = 1.0 - fresnelReflectance;
 
         // compute probabilities for sampling reflection and transmission
@@ -1283,8 +1303,22 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
                 return;
             }
         }
+    } else if (its.materialType == MIRROR_TYPE) {
+        if (cosTheta <= 0.0) {
+            bRec.isValidSample = false;
+            return;
+        }
+
+        // sample perfect specular dielectric BRDF
+        bRec.isSpecular = true;
+        bRec.wo = vec3(-bRec.wi.x, -bRec.wi.y, bRec.wi.z);
+        bRec.eta = 1.0;
     } else {
         // Default: DIFFUSE
+        if (cosTheta <= 0.0) {
+            bRec.isValidSample = false;
+            return;
+        }
         bRec.wo = squareToCosineHemisphere(randomVec2f());
     }
 }
@@ -1294,7 +1328,7 @@ vec3 evalBSDF(Intersection its) {
         return INV_PI * evalTexture(its);
     } else if (its.materialType == METAL_TYPE) {
         return evalTexture(its);
-    } else if (its.materialType == DIELECTRIC_TYPE) {
+    } else if (isSpecular(its.materialType)) {
         return vec3(0.0);
     } else if (its.materialType == EMITTER_TYPE) {
         return vec3(0.0);
@@ -1429,7 +1463,7 @@ float cosPhi2InLocalFrame(vec3 v) {
 float evalBSDFPdf(int materialType, BSDFRecord bRec) {
     if (materialType == DIFFUSE_TYPE) {
         return squareToCosineHemispherePdf(cosThetaInLocalFrame(bRec.wo));
-    } else if (bRec.isSpecular) {
+    } else if (isSpecular(materialType)) {
         return 0.0;
     } else {
         return 0.0;
@@ -1774,7 +1808,7 @@ float fresnelDielectric(float cosThetaIncident, float eta) {
 }
 
 bool isSpecular(int materialType) {
-    if (materialType == DIELECTRIC_TYPE) {
+    if (materialType == DIELECTRIC_TYPE || materialType == MIRROR_TYPE) {
         return true;
     } else {
         return false;

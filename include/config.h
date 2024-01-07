@@ -58,6 +58,7 @@ struct TopLevelLeafNode {
     //      * 1. Parameter for material type:
     //      *  - MaterialType.DIFFUSE:
     //      *    - w: Texture index. (cast to int)
+    //      *  - MaterialType.MIRROR: no use case.
     //      *  - MaterialType.METAL:
     //      *    - x: Fuzz.
     //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
@@ -77,7 +78,13 @@ enum class DescriptorSetTypes {
     RAYTRACE_SET_0, RAYTRACE_SET_1
 };
 
-enum class MaterialType { DIFFUSE = 0, METAL = 1, DIELECTRIC = 2, EMITTER = 3 };
+enum class MaterialType {
+    DIFFUSE = 0,
+    METAL = 1,
+    DIELECTRIC = 2,
+    EMITTER = 3,
+    MIRROR = 4,
+};
 
 enum class FilterType {
     UNDEFINED = 0,

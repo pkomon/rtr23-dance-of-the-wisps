@@ -287,6 +287,8 @@ Material GltfSceneLoader::getMaterialFromGltfMaterial(const tinygltf::Material &
             auto brightnessFactor = gltfMaterial.extras.Get("brightnessFactor").GetNumberAsDouble();
             material.albedo *= static_cast<float>(brightnessFactor);
         }
+    } else if (material.type == MaterialType::MIRROR) {
+        // nothing to do
     }
 
     std::cout << "\ttype: " << static_cast<int>(material.type) << std::endl
