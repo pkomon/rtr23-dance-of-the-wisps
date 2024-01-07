@@ -156,28 +156,29 @@ void initCornellBoxMeshData(Scene &scene) {
 
     // create graphics objects, can reuse materials and meshes arbitrarily
     scene.addGraphicsObject(
-        GraphicsObject(cBoxBaseMeshIndex, diffuseMaterialId, glm::mat4(1.0f)));
+        GraphicsObject(cBoxBaseMeshIndex, diffuseMaterialId, Transform()));
     scene.addGraphicsObject(GraphicsObject(
-        cBoxRedMeshIndex, diffuseMaterialWithTextureId, glm::mat4(1.0f)));
+        cBoxRedMeshIndex, diffuseMaterialWithTextureId, Transform()));
     scene.addGraphicsObject(GraphicsObject(
-        cBoxGreenMeshIndex, diffuseMaterialWithTexture2Id, glm::mat4(1.0f)));
+        cBoxGreenMeshIndex, diffuseMaterialWithTexture2Id, Transform()));
     scene.addGraphicsObject(
-        GraphicsObject(smallBoxMeshIndex, diffuseMaterialId, glm::mat4(1.0f)));
+        GraphicsObject(smallBoxMeshIndex, diffuseMaterialId, Transform()));
 
-    auto smallBox2Transform = glm::scale(
-        glm::translate(glm::mat4(1.0f), glm::vec3(-10.0f, 0.0f, 0.0f)),
-        glm::vec3(0.5f));
+    Transform smallBox2Transform;
+    smallBox2Transform.translation = glm::vec3(-10.0f, 0.0f, 0.0f);
+    smallBox2Transform.scale = glm::vec3(0.5f);
+
     scene.addGraphicsObject(GraphicsObject(smallBoxMeshIndex, diffuseMaterialId,
                                            smallBox2Transform));
 
     scene.addGraphicsObject(
-        GraphicsObject(bunnyMeshIndex, mirrorMaterialId, glm::mat4(1.0f)));
+        GraphicsObject(bunnyMeshIndex, mirrorMaterialId, Transform()));
     scene.addGraphicsObject(
-        GraphicsObject(largeBoxMeshIndex, diffuseMaterialId, glm::mat4(1.0f)));
+        GraphicsObject(largeBoxMeshIndex, diffuseMaterialId, Transform()));
     scene.addGraphicsObject(
-        GraphicsObject(emitterMeshIndex, emitterMaterialId, glm::mat4(1.0f)));
+        GraphicsObject(emitterMeshIndex, emitterMaterialId, Transform()));
     scene.addGraphicsObject(
-        GraphicsObject(dragonMeshIndex, dielectricMaterialId, glm::mat4(1.0f)));
+        GraphicsObject(dragonMeshIndex, dielectricMaterialId, Transform()));
 
     scene.initBVHsAndTriangleData();
 }

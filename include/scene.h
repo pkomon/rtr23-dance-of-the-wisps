@@ -50,10 +50,10 @@ using TextureId = std::size_t;
 struct GraphicsObject {
     MeshId meshId;
     MaterialId materialId;
-    glm::mat4 transform;
+    Transform transform;
 
     GraphicsObject() = default;
-    GraphicsObject(MeshId meshId, MaterialId materialId, glm::mat4 transform);
+    GraphicsObject(MeshId meshId, MaterialId materialId, const Transform &transform);
 
     // TODO avoid using both, pointers and indices
     AbstractMesh *mesh = nullptr;

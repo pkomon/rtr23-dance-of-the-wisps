@@ -143,7 +143,7 @@ void Scene::initBVHsAndTriangleData() {
 
             updateTriangleIndices(bottomLevelBvh.primitiveIndices, true);
 
-            updateTopLevelLeafNodes(nodesConsumed, object.transform, i,
+            updateTopLevelLeafNodes(nodesConsumed, object.transform.getMatrix(), i,
                                     material.type, material.genericProperty,
                                     material.albedo, material.textureType,
                                     hasTexCoord);
@@ -157,7 +157,7 @@ void Scene::initBVHsAndTriangleData() {
             auto firstUsageObjectId = meshIdToObjectId[object.meshId];
             auto existingNodeStart =
                 staticSceneData.meshIdToTopLevelLeafNode[firstUsageObjectId].mainProperties.x;
-            updateTopLevelLeafNodes(existingNodeStart, object.transform, i,
+            updateTopLevelLeafNodes(existingNodeStart, object.transform.getMatrix(), i,
                                     material.type, material.genericProperty,
                                     material.albedo, material.textureType,
                                     hasTexCoord);
@@ -185,10 +185,10 @@ MaterialId Scene::addMaterial(const Material &material) {
 }
 
 BoundingBox GraphicsObject::getBoundingBox() const {
-    return BoundingBox::Transform(transform, mesh->getBoundingBox());
+    return BoundingBox::Transform(transform.getMatrix(), mesh->getBoundingBox());
 }
 
-GraphicsObject::GraphicsObject(MeshId meshId, MaterialId materialId, glm::mat4 transform):
+GraphicsObject::GraphicsObject(MeshId meshId, MaterialId materialId, const Transform &transform):
     meshId(meshId),
     materialId(materialId),
     transform(transform)
