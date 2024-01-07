@@ -265,8 +265,14 @@ Material GltfSceneLoader::getMaterialFromGltfMaterial(const tinygltf::Material &
         material.type = static_cast<MaterialType>(materialType);
     }
 
-    if (material.type == MaterialType::METAL) {
-        material.genericProperty.x = gltfMaterial.pbrMetallicRoughness.roughnessFactor; //translates to our fuzziness (?)
+    if (material.type == MaterialType::SMOOTH_CONDUCTOR) {
+        // TODO: this parameter now should be 3D, which should represent
+        // imaginary part of the index of refraction
+        // Hard coded gold value taken from
+        // https://chris.hindefjord.se/resources/rgb-ior-metals/
+        material.genericProperty.x = 3.4242;
+        material.genericProperty.y = 2.34590;
+        material.genericProperty.z = 1.77040;
     } else if (material.type == MaterialType::DIELECTRIC) {
         if (!gltfMaterial.extras.Has("indexOfRefraction")) {
             std::cout << "\tWarning: Material of type " << static_cast<int>(MaterialType::DIELECTRIC)

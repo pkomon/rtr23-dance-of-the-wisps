@@ -58,8 +58,10 @@ struct TopLevelLeafNode {
     //      * 1. Parameter for material type:
     //      *  - MaterialType.DIFFUSE: no use case.
     //      *  - MaterialType.MIRROR: no use case.
-    //      *  - MaterialType.METAL:
-    //      *    - x: Fuzz.
+    //      *  - MaterialType.SMOOTH_CONDUCTOR_TYPE:
+    //      *    - x: Red component of imaginary index of refraction.
+    //      *    - y: Green component of imaginary index of refraction.
+    //      *    - z: Blue component of imaginary index of refraction.
     //      *    - Rest: Padding.
     //      *  - MaterialType.Dielectric:
     //      *    - x: Index of refraction.
@@ -78,7 +80,13 @@ enum class DescriptorSetTypes {
 
 enum class MaterialType {
     DIFFUSE = 0,
-    METAL = 1,
+    // We very closely follow PBRT implementation of smooth conductors. However,
+    // PBRT implements spectral values for the index of refraction value. We
+    // only use RGB's to represent the complex index of refraction value. Hence,
+    // smooth conductors require one real (albedo) and one imaginary (eta)
+    // parameter to represent them. The `albedo` can be passed over to
+    // `Material.albedo` and `eta` to `Material.genericProperty.xyz`.
+    SMOOTH_CONDUCTOR = 1,
     DIELECTRIC = 2,
     EMITTER = 3,
     MIRROR = 4,
