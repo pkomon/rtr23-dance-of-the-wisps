@@ -266,13 +266,13 @@ void Engine::makeAssets() {
 }
 
 void Engine::prepareTextures() {
-    if (scene->meshIdToTexture.size() != MAX_TEXTURES) {
+    if (scene->getTextures().size() != MAX_TEXTURES) {
         scene->addDefaultTextures();
     }
 
     // make a descriptor pool
     vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = scene->meshIdToTexture.size();
+    bindings.count = MAX_TEXTURES;
     bindings.types.reserve(MAX_TEXTURES);
     for (int i = 0; i < MAX_TEXTURES; ++i) {
         bindings.types.push_back(vk::DescriptorType::eCombinedImageSampler);
@@ -293,13 +293,13 @@ void Engine::prepareTextures() {
 
     std::vector<vk::DescriptorImageInfo> descImgInfos;
     descImgInfos.reserve(MAX_TEXTURES);
-    for (const auto &[meshId, textureData] : scene->meshIdToTexture) {
+
+    for (const auto &textureData : scene->getTextures()) {
         //TextureData data = textureData->load();
         textureData->load();
-        meshIdToTexture[meshId] = new vkImage::Texture(textureInfo, *textureData);
+        textures.push_back(new vkImage::Texture(textureInfo, *textureData));
         textureData->release();
-        descImgInfos.push_back(
-            meshIdToTexture[meshId]->makeDescriptorImageInfo());
+        descImgInfos.push_back(textures.back()->makeDescriptorImageInfo());
     }
 
     texturesDescSet = vkInit::allocateDescriptorSet(
@@ -311,7 +311,7 @@ void Engine::prepareTextures() {
     descWrite.dstBinding = 0;
     descWrite.dstArrayElement = 0;
     descWrite.descriptorType = vk::DescriptorType::eCombinedImageSampler;
-    descWrite.descriptorCount = meshIdToTexture.size();
+    descWrite.descriptorCount = MAX_TEXTURES;
     descWrite.pImageInfo = descImgInfos.data();
 
     device.updateDescriptorSets(descWrite, nullptr);
@@ -568,7 +568,7 @@ Engine::~Engine() {
 
     cleanSwapchain();
 
-    for (const auto &[meshId, texture] : meshIdToTexture) {
+    for (const auto &texture : textures) {
         delete texture;
     }
 

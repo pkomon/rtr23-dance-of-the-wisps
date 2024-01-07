@@ -98,15 +98,21 @@ void initCornellBoxMeshData(Scene &scene) {
 
     checkFilesExist(filePaths);
 
+    // create textures
+    TextureId bricksTextureId = scene.addTexture(std::make_unique<FileTextureData>(bricksJpgPath));
+    TextureId algTextureId = scene.addTexture(std::make_unique<FileTextureData>(greenAlgPngPath));
+
     // create materials
     int diffuseMaterialId = scene.addMaterial(
         {MaterialType::DIFFUSE, glm::vec3(0.5f), glm::vec4(0.0f)});
     int diffuseMaterialWithTextureId =
         scene.addMaterial({MaterialType::DIFFUSE, glm::vec3(1.0f, 0.0f, 0.0f),
-                           glm::vec4(0.0f), TextureType::BITMAP});
+                           glm::vec4(0.0f, 0.0f, 0.0f, static_cast<float>(bricksTextureId)),
+                           TextureType::BITMAP});
     int diffuseMaterialWithTexture2Id =
         scene.addMaterial({MaterialType::DIFFUSE, glm::vec3(0.0f, 1.0f, 0.0f),
-                           glm::vec4(0.0f), TextureType::BITMAP});
+                           glm::vec4(0.0f, 0.0f, 0.0f, static_cast<float>(algTextureId)),
+                           TextureType::BITMAP});
     int emitterMaterialId = scene.addMaterial(
         {MaterialType::EMITTER, glm::vec3(40.0f), glm::vec4(0.0f)});
     int dielectricMaterialId =
@@ -121,14 +127,10 @@ void initCornellBoxMeshData(Scene &scene) {
     auto cBoxRedMesh = std::make_shared<vkMesh::ObjMesh>();
     cBoxRedMesh->load(cBoxRedPath);
     auto cBoxRedMeshIndex = scene.addMesh(cBoxRedMesh);
-    scene.addTexture(std::make_unique<FileTextureData>(bricksJpgPath));
-    scene.meshIdToTexture[cBoxRedMeshIndex] = scene.availableTextures.back().get();
 
     auto cBoxGreenMesh = std::make_shared<vkMesh::ObjMesh>();
     cBoxGreenMesh->load(cBoxGreenPath);
     auto cBoxGreenMeshIndex = scene.addMesh(cBoxGreenMesh);
-    scene.addTexture(std::make_unique<FileTextureData>(greenAlgPngPath));
-    scene.meshIdToTexture[cBoxGreenMeshIndex] = scene.availableTextures.back().get();
 
     auto smallBox = std::make_shared<vkMesh::ObjMesh>();
     smallBox->load(smallBoxPath);

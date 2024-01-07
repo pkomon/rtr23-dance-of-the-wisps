@@ -79,21 +79,6 @@ public:
     int width, height;
     std::chrono::high_resolution_clock::time_point startTime;
 
-    //TODO refactor
-    // - make private
-    // - add possibility to load textures from other sources than single image file
-    //   (e.g. already in memory or load from some binary file format e.g. gltf/glb)
-    //
-    // the only reason for storing the file names here is for deferring file-loading
-    // because GPU upload happens later and we dont want to store all the texture in RAM until then
-    // we could instead provide a general way of retrieving pixel contents from some source generically
-    // example:
-    //  base class TextureLoader with method std::vector<unsigned char> load()
-    //  impl PngTextureLoader(string path)
-    //  impl GlbTextureLoader(string gltfPath, int textureId)
-    // also I think we should map to material id rather than to mesh id or even just to GraphicsObject id
-    std::unordered_map<MeshId, TextureData*> meshIdToTexture;
-
     void setCamera(const Camera &camera);
 
     Camera &getCamera();
@@ -133,6 +118,7 @@ public:
 
     void updateAnimators();
 
+    std::vector<std::unique_ptr<TextureData>> &getTextures();
 
 private:
     /**
@@ -150,9 +136,7 @@ private:
     std::vector<std::shared_ptr<AbstractMesh>> meshes;
     std::vector<BVH> bottomLevelBVHs;
     std::vector<Material> materials;
-public: //TODO make private again
-    std::vector<std::unique_ptr<TextureData>> availableTextures;
-private:
+    std::vector<std::unique_ptr<TextureData>> textures;
     std::vector<GraphicsObject> objects;
 
     std::vector<std::unique_ptr<TargetAnimatorBase>> targetAnimators;

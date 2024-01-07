@@ -62,7 +62,7 @@ private:
     // assets
     std::unique_ptr<Scene> scene;
     std::set<int> loadedImageIndices;
-    std::unordered_map<size_t, vkImage::Texture *> meshIdToTexture;
+    std::vector<vkImage::Texture *> textures;
 
     // instance setup
     void makeInstance();
