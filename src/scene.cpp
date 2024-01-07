@@ -3,6 +3,11 @@
 #include "obj_mesh.h"
 #include <sstream>
 #include <unordered_set>
+#include <map>
+
+#include <numeric>
+
+void fillGraphicsObjectPointers();
 
 Scene::Scene(int width, int height) : width(width), height(height) {
     textures.reserve(MAX_TEXTURES);
@@ -65,8 +70,9 @@ void Scene::updateBottomLevelBVHNodes(std::vector<LinearBVHNode> &nodes,
     triangleIndexConsumed += trianglesSize;
 }
 
-void Scene::updateTopLevelLeafNodes(const int nodesConsumed,
-                                    const glm::mat4 &model, const MeshId meshId,
+void Scene::updateTopLevelLeafNodes(const int bottomLevelBvhRootIndex,
+                                    const glm::mat4 &model,
+                                    const GraphicsObjectId graphicsObjectId,
                                     const MaterialType materialType,
                                     const glm::vec4 &genericProperty,
                                     const glm::vec3 &albedo,
@@ -76,99 +82,109 @@ void Scene::updateTopLevelLeafNodes(const int nodesConsumed,
     topLevelLeafNode.model = model;
     topLevelLeafNode.inverseModel = glm::inverse(model);
     topLevelLeafNode.mainProperties = glm::vec<4, int>(
-        nodesConsumed,
+        bottomLevelBvhRootIndex,
         static_cast<std::underlying_type_t<MaterialType>>(materialType),
         static_cast<std::underlying_type_t<TextureType>>(textureType),
         hasTexCoord);
     topLevelLeafNode.genericProperty = genericProperty;
     topLevelLeafNode.albedo = glm::vec4(albedo.x, albedo.y, albedo.z, 0.0);
-    staticSceneData.meshIdToTopLevelLeafNode.insert(
-        std::pair<MeshId, TopLevelLeafNode>(meshId, topLevelLeafNode));
+    staticSceneData.graphicsObjectIdToTopLevelLeafNode.insert(
+        std::pair<MeshId, TopLevelLeafNode>(graphicsObjectId, topLevelLeafNode));
 }
 
-void Scene::initBVHsAndTriangleData() {
+/*void Scene::initDataStructures() {
+    fillGraphicsObjectPointers();
+}*/
+
+void Scene::fillGraphicsObjectPointers() {
     // fill pointers in graphics objects
     // TODO ugly, better solution
     for (auto &object : objects) {
         object.mesh = meshes[object.meshId].get();
         object.material = &materials[object.materialId];
     }
+}
 
-    // beware the importance of sequence of events
-    // further encapsulation requires cross-references etc. (avoiding for now)
-    size_t totalNodes = 0;
-
-    std::vector<MeshId> meshIdsInOrder;
-    std::unordered_set<MeshId> meshIdsUsed;
-    for (const auto &object : objects) {
-        meshIdsUsed.insert(object.meshId);
-    }
-    for (auto meshId : meshIdsUsed) {
-        totalNodes += bottomLevelBVHs[meshId].linearBVHNodes.size();
-    }
-    staticSceneData.bottomLevelBVH = std::vector<LinearBVHNode>(totalNodes);
-
-    auto nodesConsumed = 0;
-    auto triangleIndexConsumed = 0;
-
-    // for mesh id, contains object index of object that first used the mesh
-    std::unordered_map<MeshId, GraphicsObjectId> meshIdToObjectId;
-    std::unordered_set<GraphicsObjectId> objectIndicesMissed;
-    for (size_t i = 0; i < objects.size(); i++) {
-        auto &object = objects[i];
-        auto &material = materials[object.materialId];
-
-        bool meshAlreadyUsed = meshIdToObjectId.contains(object.meshId);
-        const int hasTexCoord = object.mesh->hasTexCoord() ? 1 : -1;
-
-        if (!meshAlreadyUsed) {
-            auto &bottomLevelBvh = bottomLevelBVHs[object.meshId];
-
-            for (const auto &triangle :
-                 meshes[object.meshId]->getTriangleList()) {
-                staticSceneData.triangles.push_back(triangle);
-            }
-
-            if (material.type == MaterialType::EMITTER) {
-                EmitterData emitter;
-                int firstTriangleIdx = staticSceneData.triangleIndices.size();
-                int endTriangleIdx =
-                    firstTriangleIdx +
-                    bottomLevelBVHs[object.meshId].primitiveIndices.size() - 1;
-                emitter.properties =
-                    glm::vec4(firstTriangleIdx, endTriangleIdx,
-                              meshes[object.meshId]->getArea(), i);
-                staticSceneData.emitterData.push_back(emitter);
-            }
-
-            updateTriangleIndices(bottomLevelBvh.primitiveIndices, true);
-
-            updateTopLevelLeafNodes(nodesConsumed, object.transform, i,
-                                    material.type, material.genericProperty,
-                                    material.albedo, material.textureType,
-                                    hasTexCoord);
-
-            updateBottomLevelBVHNodes(bottomLevelBvh.linearBVHNodes,
-                                      nodesConsumed, triangleIndexConsumed,
-                                      bottomLevelBvh.primitiveIndices.size());
-
-            meshIdToObjectId[object.meshId] = i;
-        } else {
-            auto firstUsageObjectId = meshIdToObjectId[object.meshId];
-            auto existingNodeStart =
-                staticSceneData.meshIdToTopLevelLeafNode[firstUsageObjectId].mainProperties.x;
-            updateTopLevelLeafNodes(existingNodeStart, object.transform, i,
-                                    material.type, material.genericProperty,
-                                    material.albedo, material.textureType,
-                                    hasTexCoord);
-        }
-    }
-
+void Scene::buildTopLevelBvh() {
     // build top level BVH
     BVH bvh(1, PartitionStrategy::SurfaceAreaHeuristic);
     bvh.build(objects);
     staticSceneData.objMeshIndices.swap(bvh.primitiveIndices);
     staticSceneData.topLevelBVH.swap(bvh.linearBVHNodes);
+}
+
+void Scene::initBVHsAndTriangleData() {
+
+    fillGraphicsObjectPointers();
+
+    // beware the importance of sequence of events
+    // further encapsulation requires cross-references etc. (avoiding for now)
+    size_t totalNodes = 0;
+
+    for (const auto &bottomLevelBvh : bottomLevelBVHs) {
+        totalNodes += bottomLevelBvh.linearBVHNodes.size();
+    }
+    staticSceneData.bottomLevelBVH = std::vector<LinearBVHNode>(totalNodes);
+
+    auto nodesConsumed = 0;
+    auto triangleIndexConsumed = 0;
+    std::vector<int> bottomLevelRootNodeIndex(meshes.size());
+    std::vector<int> firstTriangleIndex(meshes.size());
+    std::vector<int> lastTriangleIndex(meshes.size());
+    for (MeshId meshId = 0; meshId < meshes.size(); meshId++) {
+        auto& mesh = meshes[meshId];
+        auto& meshBvh = bottomLevelBVHs[meshId];
+
+        // collect triangles
+        for (const auto &triangle : mesh->getTriangleList()) {
+            staticSceneData.triangles.push_back(triangle);
+        }
+
+        // save first triangle index, last triangle index and bottom-level root node index
+        firstTriangleIndex[meshId] = staticSceneData.triangleIndices.size();
+        lastTriangleIndex[meshId] = firstTriangleIndex[meshId] + meshBvh.primitiveIndices.size() - 1;
+        bottomLevelRootNodeIndex[meshId] = nodesConsumed;
+
+        // append triangle indices - appends indices to staticSceneData.triangleIndices
+        updateTriangleIndices(meshBvh.primitiveIndices, true);
+
+        // update bottom level nodes - appends nodes nodes to staticSceneData.bottomLevelBVH
+        updateBottomLevelBVHNodes(meshBvh.linearBVHNodes,
+                                  nodesConsumed, triangleIndexConsumed,
+                                  meshBvh.primitiveIndices.size());
+    }
+
+    // update top level-leaf nodes for each graphics object
+    //  - insert emitter data if node has emitter material
+    //  - set top-level leaf node transform and material properties
+    for (size_t graphicsObjectId = 0; graphicsObjectId < objects.size(); graphicsObjectId++) {
+        const auto &object = objects[graphicsObjectId];
+        const auto &material = materials[object.materialId];
+
+        const int hasTexCoord = object.mesh->hasTexCoord() ? 1 : -1;
+
+        // if graphics object has emitter material, need to update emitter data too
+        if (material.type == MaterialType::EMITTER) {
+            EmitterData emitter;
+            int firstTriangleIdx = firstTriangleIndex[object.meshId];
+            int endTriangleIdx = lastTriangleIndex[object.meshId];
+            emitter.properties = glm::vec4(firstTriangleIdx,
+                                           endTriangleIdx,
+                                           meshes[object.meshId]->getArea(),
+                                           graphicsObjectId);
+            staticSceneData.emitterData.push_back(emitter);
+        }
+
+        updateTopLevelLeafNodes(bottomLevelRootNodeIndex[object.meshId],
+                                object.transform.getMatrix(),
+                                graphicsObjectId,
+                                material.type, material.genericProperty,
+                                material.albedo, material.textureType,
+                                hasTexCoord);
+    }
+
+    buildTopLevelBvh();
+    return;
 }
 
 MeshId Scene::addMesh(const std::shared_ptr<AbstractMesh> &mesh) {
@@ -185,10 +201,10 @@ MaterialId Scene::addMaterial(const Material &material) {
 }
 
 BoundingBox GraphicsObject::getBoundingBox() const {
-    return BoundingBox::Transform(transform, mesh->getBoundingBox());
+    return BoundingBox::Transform(transform.getMatrix(), mesh->getBoundingBox());
 }
 
-GraphicsObject::GraphicsObject(MeshId meshId, MaterialId materialId, glm::mat4 transform):
+GraphicsObject::GraphicsObject(MeshId meshId, MaterialId materialId, const Transform &transform):
     meshId(meshId),
     materialId(materialId),
     transform(transform)
@@ -274,4 +290,8 @@ void Scene::updateAnimators() {
 
 std::vector<std::unique_ptr<TextureData>> &Scene::getTextures() {
     return textures;
+}
+
+GraphicsObject &Scene::getGraphicsObject(GraphicsObjectId id) {
+    return objects.at(id);
 }

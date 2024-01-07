@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scene_loader.h"
+#include "transform.h"
 
 /*implementation for loading binary GLTF2.0 files (usually .glb extension)*/
 class GltfSceneLoader : public SceneLoader {
@@ -16,6 +17,8 @@ private:
     static tinygltf::Model loadGltfModel(const std::filesystem::path &path);
 
     static glm::mat4 getTransformFromGltfNodeAsMat4(const tinygltf::Node &node);
+    static Transform getTransformFromGltfNodeAsTransform(const tinygltf::Node &node);
+
 
     static Camera getCameraFromGltfNode(const tinygltf::Node &node, const tinygltf::Camera &gltfCamera);
 

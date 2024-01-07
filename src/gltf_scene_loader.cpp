@@ -98,7 +98,7 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
         }
 
         int sceneMeshIndex = gltfMeshIndexToSceneMeshIndex[node.mesh];
-        auto transform = getTransformFromGltfNodeAsMat4(node);
+        auto transform = getTransformFromGltfNodeAsTransform(node);
 
         // we apply materials per node, so use material of first mesh primitive of this node's mesh
         int gltfMaterialIndex = gltfModel.meshes[sceneMeshIndex].primitives[0].material;
@@ -154,10 +154,31 @@ tinygltf::Model GltfSceneLoader::loadGltfModel(const std::filesystem::path &path
     return model;
 }
 
-glm::mat4 GltfSceneLoader::getTransformFromGltfNodeAsMat4(const tinygltf::Node &node) {
-    auto transform = glm::mat4(1.0f);
+Transform GltfSceneLoader::getTransformFromGltfNodeAsTransform(const tinygltf::Node &node) {
+    Transform transform;
 
     if (!node.translation.empty()) {
+        transform.translation = glm::vec3(node.translation[0], node.translation[1], node.translation[2]);
+    }
+
+    if (!node.rotation.empty()) {
+        transform.rotation = glm::quat(static_cast<float>(node.rotation[3]),
+                                       static_cast<float>(node.rotation[0]),
+                                       static_cast<float>(node.rotation[1]),
+                                       static_cast<float>(node.rotation[2]));
+    }
+
+    if (!node.scale.empty()) {
+        transform.scale = glm::vec3(node.scale[0], node.scale[1], node.scale[2]);
+    }
+
+    return transform;
+}
+
+glm::mat4 GltfSceneLoader::getTransformFromGltfNodeAsMat4(const tinygltf::Node &node) {
+    return getTransformFromGltfNodeAsTransform(node).getMatrix();
+
+    /*if (!node.translation.empty()) {
         transform = glm::translate(transform, glm::vec3(node.translation[0], node.translation[1], node.translation[2]));
     }
 
@@ -173,7 +194,7 @@ glm::mat4 GltfSceneLoader::getTransformFromGltfNodeAsMat4(const tinygltf::Node &
         transform = glm::scale(transform, glm::vec3(node.scale[0], node.scale[1], node.scale[2]));
     }
 
-    return transform;
+    return transform;*/
 }
 
 Camera GltfSceneLoader::getCameraFromGltfNode(const tinygltf::Node &node, const tinygltf::Camera &gltfCamera) {
@@ -182,9 +203,8 @@ Camera GltfSceneLoader::getCameraFromGltfNode(const tinygltf::Node &node, const 
     }
 
     auto camera = Camera();
-    auto transform = getTransformFromGltfNodeAsMat4(node);
-    camera.transform.translation = glm::vec3(transform * glm::vec4(0, 0, 0, 1));
-    camera.transform.lookAt(transform * glm::vec4(0, 0, -100, 1));
+    auto transform = getTransformFromGltfNodeAsTransform(node);
+    camera.transform = transform;
     camera.verticalFov = glm::degrees(static_cast<float>(gltfCamera.perspective.yfov));
 
     const glm::vec3 cameraPosition = camera.transform.translation;
