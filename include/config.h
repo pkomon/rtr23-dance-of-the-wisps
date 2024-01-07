@@ -57,6 +57,7 @@ struct TopLevelLeafNode {
     // The use case are:
     //      * 1. Parameter for material type:
     //      *  - MaterialType.DIFFUSE: no use case.
+    //      *  - MaterialType.MIRROR: no use case.
     //      *  - MaterialType.METAL:
     //      *    - x: Fuzz.
     //      *    - Rest: Padding.
@@ -75,7 +76,13 @@ enum class DescriptorSetTypes {
     RAYTRACE_SET_0, RAYTRACE_SET_1
 };
 
-enum class MaterialType { DIFFUSE = 0, METAL = 1, DIELECTRIC = 2, EMITTER = 3 };
+enum class MaterialType {
+    DIFFUSE = 0,
+    METAL = 1,
+    DIELECTRIC = 2,
+    EMITTER = 3,
+    MIRROR = 4,
+};
 
 enum class FilterType {
     UNDEFINED = 0,
