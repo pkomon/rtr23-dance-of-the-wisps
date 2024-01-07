@@ -281,11 +281,20 @@ const StaticSceneData &Scene::getStaticSceneData() const {
     return staticSceneData;
 }
 
-void Scene::updateAnimators() {
+void Scene::update() {
+    updateSceneTime();
+
     for (const auto& targetAnimatorPtr : targetAnimators) {
         targetAnimatorPtr->apply(dynamicSceneData.time / 1000.0f);
     }
     camera.updateDynamicSceneData();
+    for (GraphicsObjectId id = 0; id < objects.size(); id++) {
+        const auto& graphicsObject = objects[id];
+        auto& topLevelLeafNode = staticSceneData.graphicsObjectIdToTopLevelLeafNode[id];
+        topLevelLeafNode.model = glm::mat4(1.0f);
+        topLevelLeafNode.inverseModel = glm::inverse(graphicsObject.transform.getMatrix());
+    }
+    buildTopLevelBvh();
 }
 
 std::vector<std::unique_ptr<TextureData>> &Scene::getTextures() {

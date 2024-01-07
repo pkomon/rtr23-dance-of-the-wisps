@@ -109,5 +109,4 @@ void DefaultInputHandler::scrollCallback(double xOffset, double yOffset) {
 void DefaultInputHandler::updateCamera() {
     auto& camera = scene->getCamera();
     camera.updateDynamicSceneData();
-    scene->startTime = std::chrono::high_resolution_clock::now();
 }
