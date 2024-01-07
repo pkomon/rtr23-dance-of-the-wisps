@@ -7,6 +7,7 @@
 #include "triangle.h"
 #include "camera.h"
 #include "animator.h"
+#include "texture_data.h"
 
 struct DynamicSceneData {
     glm::vec3 camPixel00Location;
@@ -90,7 +91,9 @@ public:
     //  impl PngTextureLoader(string path)
     //  impl GlbTextureLoader(string gltfPath, int textureId)
     // also I think we should map to material id rather than to mesh id or even just to GraphicsObject id
-    std::unordered_map<MeshId, std::string> meshIdToImagePath;
+    std::unordered_map<MeshId, TextureDataLoader*> meshIdToTextureLoader;
+
+    std::vector<std::unique_ptr<TextureDataLoader>> textureDataLoaders;
 
     void setCamera(const Camera &camera);
 

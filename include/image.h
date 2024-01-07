@@ -1,6 +1,7 @@
 #pragma once
 
 #include "config.h"
+#include "texture_data.h"
 
 namespace vkImage {
 
@@ -59,7 +60,7 @@ namespace vkImage {
 
     class Texture {
     public:
-        Texture(TextureInputBundle inputBundle);
+        Texture(TextureInputBundle inputBundle, TextureData data);
         ~Texture();
 
         vk::DescriptorImageInfo makeDescriptorImageInfo();
@@ -68,8 +69,7 @@ namespace vkImage {
         int width, height, channels;
         vk::Device logicalDevice;
         vk::PhysicalDevice physicalDevice;
-        const char *fileName;
-        stbi_uc *pixels;
+        TextureData textureData;
 
         // resources
         vk::Image image;
@@ -85,7 +85,6 @@ namespace vkImage {
         vk::CommandBuffer commandBuffer;
         vk::Queue queue;
 
-        void load();
         void populate();
         void makeView();
         void makeSampler();

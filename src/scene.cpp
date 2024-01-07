@@ -5,7 +5,7 @@
 #include <unordered_set>
 
 Scene::Scene(int width, int height) : width(width), height(height) {
-    meshIdToImagePath.reserve(MAX_TEXTURES);
+    meshIdToTextureLoader.reserve(MAX_TEXTURES);
 }
 
 void Scene::setCamera(const Camera &camera) {
@@ -204,7 +204,7 @@ void Scene::validateScene() {
         }
     }
 
-    if (meshIdToImagePath.size() > MAX_TEXTURES) {
+    if (meshIdToTextureLoader.size() > MAX_TEXTURES) {
         msg << "Textures in the scene exceeds the maximum amount (="
             << MAX_TEXTURES << ") of allowed of textures.";
         throw std::runtime_error(msg.str());
@@ -214,7 +214,7 @@ void Scene::validateScene() {
 }
 
 void Scene::addDefaultTextures() {
-    const auto texturesSize = meshIdToImagePath.size();
+    const auto texturesSize = meshIdToTextureLoader.size();
     if (texturesSize == MAX_TEXTURES) {
         return;
     }
@@ -227,8 +227,12 @@ void Scene::addDefaultTextures() {
 
     const std::string nonePngPath = texturesPathStr + "\\none.png";
     checkFileExist(nonePngPath);
+
+    textureDataLoaders.push_back(std::make_unique<FileTextureData>(nonePngPath));
+    auto textureDataLoaderPointer = textureDataLoaders.back().get();
     for (int i = texturesSize; i < MAX_TEXTURES; ++i) {
-        meshIdToImagePath[texturesSize + i] = nonePngPath;
+        meshIdToTextureLoader[texturesSize + i] = textureDataLoaderPointer;
+
     }
 }
 

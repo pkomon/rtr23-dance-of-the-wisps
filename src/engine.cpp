@@ -266,13 +266,13 @@ void Engine::makeAssets() {
 }
 
 void Engine::prepareTextures() {
-    if (scene->meshIdToImagePath.size() != MAX_TEXTURES) {
+    if (scene->meshIdToTextureLoader.size() != MAX_TEXTURES) {
         scene->addDefaultTextures();
     }
 
     // make a descriptor pool
     vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = scene->meshIdToImagePath.size();
+    bindings.count = scene->meshIdToTextureLoader.size();
     bindings.types.reserve(MAX_TEXTURES);
     for (int i = 0; i < MAX_TEXTURES; ++i) {
         bindings.types.push_back(vk::DescriptorType::eCombinedImageSampler);
@@ -293,9 +293,9 @@ void Engine::prepareTextures() {
 
     std::vector<vk::DescriptorImageInfo> descImgInfos;
     descImgInfos.reserve(MAX_TEXTURES);
-    for (const auto &[meshId, textureName] : scene->meshIdToImagePath) {
-        textureInfo.fileName = textureName.c_str();
-        meshIdToTexture[meshId] = new vkImage::Texture(textureInfo);
+    for (const auto &[meshId, textureLoader] : scene->meshIdToTextureLoader) {
+        TextureData data = textureLoader->load();
+        meshIdToTexture[meshId] = new vkImage::Texture(textureInfo, data);
         descImgInfos.push_back(
             meshIdToTexture[meshId]->makeDescriptorImageInfo());
     }

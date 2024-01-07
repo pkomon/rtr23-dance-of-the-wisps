@@ -1,9 +1,8 @@
 #include "image.h"
-#define STB_IMAGE_IMPLEMENTATION
 #include "descriptor.h"
 #include "memory.h"
 #include "single_time_commands.h"
-#include "stb_image.h"
+#include "texture_data.h"
 
 vk::Image vkImage::makeImage(ImageInputBundle input) {
 
@@ -163,16 +162,18 @@ vkImage::findSupportedFormat(vk::PhysicalDevice physicalDevice,
     throw std::runtime_error("Unable to find suitable format");
 }
 
-vkImage::Texture::Texture(TextureInputBundle inputBundle) {
+vkImage::Texture::Texture(TextureInputBundle inputBundle, TextureData data):
+        textureData(data)
+{
     logicalDevice = inputBundle.logicalDevice;
     physicalDevice = inputBundle.physicalDevice;
-    fileName = inputBundle.fileName;
     commandBuffer = inputBundle.commandBuffer;
     queue = inputBundle.queue;
     layout = inputBundle.layout;
     descriptorPool = inputBundle.descriptorPool;
 
-    load();
+    width = data.width;
+    height = data.height;
 
     ImageInputBundle imgInput;
     imgInput.logicalDevice = logicalDevice;
@@ -189,7 +190,7 @@ vkImage::Texture::Texture(TextureInputBundle inputBundle) {
     imageMemory = makeImageMemory(imgInput, image);
 
     populate();
-    free(pixels);
+    data.data.clear();
     makeView();
     makeSampler();
 }
@@ -199,13 +200,6 @@ vkImage::Texture::~Texture() {
     logicalDevice.destroyImage(image);
     logicalDevice.destroyImageView(imageView);
     logicalDevice.destroySampler(sampler);
-}
-
-void vkImage::Texture::load() {
-    pixels = stbi_load(fileName, &width, &height, &channels, STBI_rgb_alpha);
-    if (!pixels) {
-        std::cerr << "Failed to load: " << fileName << std::endl;
-    }
 }
 
 void vkImage::Texture::populate() {
@@ -220,7 +214,7 @@ void vkImage::Texture::populate() {
 
     void *writeLoc =
         logicalDevice.mapMemory(stagingBuffer.deviceMemory, 0, input.size);
-    memcpy(writeLoc, pixels, input.size);
+    memcpy(writeLoc, textureData.data.data(), input.size);
     logicalDevice.unmapMemory(stagingBuffer.deviceMemory);
 
     ImageLayoutTransitionJob transitionJob;
