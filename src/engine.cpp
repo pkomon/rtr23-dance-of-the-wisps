@@ -323,9 +323,10 @@ void Engine::prepareScene(vk::CommandBuffer commandBuffer) {}
 void Engine::prepareFrame(uint32_t imageIdx) {
     vkUtil::SwapChainFrame &frame = swapchainFrames[imageIdx];
 
+    const StaticSceneData& staticSceneData = scene->getStaticSceneData();
+
     // Trying to copy storage buffers once (not really neat but such is life)
     if (!loadedImageIndices.contains(imageIdx)) {
-        const StaticSceneData& staticSceneData = scene->getStaticSceneData();
 
         // copy triangles
         frame.triangleBuffer.copyMemory((void *)staticSceneData.triangles.data(),
@@ -342,25 +343,6 @@ void Engine::prepareFrame(uint32_t imageIdx) {
                 (void *)staticSceneData.bottomLevelBVH.data(),
                 staticSceneData.bottomLevelBVH.size() * sizeof(LinearBVHNode));
 
-        // copy top level bvh nodes
-        frame.topLevelBVHBuffer.copyMemory((void *)staticSceneData.topLevelBVH.data(),
-                                           staticSceneData.topLevelBVH.size() *
-                                           sizeof(LinearBVHNode));
-
-        // copy ObjMesh indices
-        frame.objMeshIndexBuffer.copyMemory(
-                (void *)staticSceneData.objMeshIndices.data(),
-                staticSceneData.objMeshIndices.size() * sizeof(uint32_t));
-
-        // copy top level leaf nodes
-        std::vector<TopLevelLeafNode> topLevelLeafNodes;
-        for (auto pair : staticSceneData.graphicsObjectIdToTopLevelLeafNode) {
-            topLevelLeafNodes.push_back(pair.second);
-        }
-        frame.topLevelLeafNodesBuffer.copyMemory(
-            (void *)topLevelLeafNodes.data(),
-            topLevelLeafNodes.size() * sizeof(TopLevelLeafNode));
-
         // copy emitter data
         frame.emitterDataBuffer.copyMemory((void *)staticSceneData.emitterData.data(),
                                            staticSceneData.emitterData.size() *
@@ -370,9 +352,30 @@ void Engine::prepareFrame(uint32_t imageIdx) {
     }
 
     // update DynamicSceneData every frame (hmm...)
-    scene->updateSceneTime();
-    scene->updateAnimators();
+    scene->update();
+
+    // copy scene data
     frame.sceneBuffer.copyMemory((const void *)&scene->getDynamicSceneData(), sizeof(DynamicSceneData));
+
+    // copy top level bvh nodes
+    frame.topLevelBVHBuffer.copyMemory((void *)staticSceneData.topLevelBVH.data(),
+                                       staticSceneData.topLevelBVH.size() *
+                                       sizeof(LinearBVHNode));
+
+    // copy ObjMesh indices
+    frame.objMeshIndexBuffer.copyMemory(
+            (void *)staticSceneData.objMeshIndices.data(),
+            staticSceneData.objMeshIndices.size() * sizeof(uint32_t));
+
+    // copy top level leaf nodes
+    std::vector<TopLevelLeafNode> topLevelLeafNodes;
+    for (auto pair : staticSceneData.graphicsObjectIdToTopLevelLeafNode) {
+        topLevelLeafNodes.push_back(pair.second);
+    }
+    frame.topLevelLeafNodesBuffer.copyMemory(
+            (void *)topLevelLeafNodes.data(),
+            topLevelLeafNodes.size() * sizeof(TopLevelLeafNode));
+
 
     frame.writeDescriptorSet();
 }

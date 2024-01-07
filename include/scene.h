@@ -96,6 +96,8 @@ public:
 
     GraphicsObjectId addGraphicsObject(GraphicsObject object);
     GraphicsObject& getGraphicsObject(GraphicsObjectId id);
+    //TODO ugly, think about how exactly we want to use GraphicsObject/TopLevelLeafNode
+    TopLevelLeafNode& getTopLevelLeafNode(GraphicsObjectId id);
 
     void addTargetAnimator(std::unique_ptr<TargetAnimatorBase> targetAnimator);
 
@@ -115,9 +117,7 @@ public:
      */
     void validateScene();
 
-    void updateSceneTime();
-
-    void updateAnimators();
+    void update();
 
     std::vector<std::unique_ptr<TextureData>> &getTextures();
 
@@ -144,6 +144,7 @@ private:
 
     void fillGraphicsObjectPointers();
     void buildTopLevelBvh();
+    void updateSceneTime();
 
     /**
      * @brief Updates this->staticSceneData.triangleIndices with the provided indices. Does not check

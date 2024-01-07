@@ -18,7 +18,8 @@ int main() {
         std::unique_ptr<Scene> scene = loader.loadFromFile("models/cornell_box/cornell_box_scene_no_transforms.glb");
 
         //std::unique_ptr<Scene> scene = createCornellBoxScene(imageWidth, imageHeight);
-        //std::unique_ptr<Scene> scene = createCornellBoxSceneWithAnimation(imageWidth, imageHeight);
+        //std::unique_ptr<Scene> scene = createCornellBoxSceneWithCameraAnimation(imageWidth, imageHeight);
+        //std::unique_ptr<Scene> scene = createCornellBoxSceneWithObjectAnimation(imageWidth, imageHeight);
 
         auto inputHandler = std::make_unique<DefaultInputHandler>(scene.get());
         auto app = std::make_unique<App>(std::move(scene), inputHandler.get());
