@@ -112,6 +112,8 @@ void initCornellBoxMeshData(Scene &scene) {
     int dielectricMaterialId =
         scene.addMaterial({MaterialType::DIELECTRIC, glm::vec3(0.0f),
                            glm::vec4(1.5f, 0.0f, 0.0f, 0.0f)});
+    int mirrorMaterialId = scene.addMaterial(
+        {MaterialType::MIRROR, glm::vec3(0.0f), glm::vec4(0.0f)});
 
     // load meshes
     auto cBoxBaseMesh = std::make_shared<vkMesh::ObjMesh>();
@@ -165,7 +167,7 @@ void initCornellBoxMeshData(Scene &scene) {
                                            smallBox2Transform));
 
     scene.addGraphicsObject(
-        GraphicsObject(bunnyMeshIndex, diffuseMaterialId, glm::mat4(1.0f)));
+        GraphicsObject(bunnyMeshIndex, mirrorMaterialId, glm::mat4(1.0f)));
     scene.addGraphicsObject(
         GraphicsObject(largeBoxMeshIndex, diffuseMaterialId, glm::mat4(1.0f)));
     scene.addGraphicsObject(
