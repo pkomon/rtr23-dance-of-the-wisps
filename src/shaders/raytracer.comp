@@ -53,10 +53,11 @@ struct Sphere {
     // The use case are:
     //      * 1. Parameter for material type:
     //      *  - MaterialType.DIFFUSE: no use case.
+    //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
     //      *  - MaterialType.MIRROR: no use case.
     //      *  - MaterialType.METAL:
     //      *    - x: Fuzz.
-    //      *    - Rest: Padding.
+    //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
     //      *  - MaterialType.Dielectric:
     //      *    - x: Index of refraction.
     //      *    - Rest: Padding.
@@ -107,9 +108,12 @@ struct Intersection {
     // The use case are:
     //      * 1. Parameter for material type:
     //      *  - MaterialType.DIFFUSE: no use case.
+    //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
+    //      *    - Rest: Padding.
     //      *  - MaterialType.MIRROR: no use case.
     //      *  - MaterialType.METAL:
     //      *    - x: Fuzz.
+    //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
     //      *    - Rest: Padding.
     //      *  - MaterialType.Dielectric:
     //      *    - x: Index of refraction.
@@ -158,9 +162,12 @@ struct TopLevelLeafNode {
     // The use case are:
     //      * 1. Parameter for material type:
     //      *  - MaterialType.DIFFUSE: no use case.
+    //      *    - w: Texture index. (cast to int)
+    //      *    - Rest: Padding.
     //      *  - MaterialType.MIRROR: no use case.
     //      *  - MaterialType.METAL:
     //      *    - x: Fuzz.
+    //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
     //      *    - Rest: Padding.
     //      *  - MaterialType.Dielectric:
     //      *    - x: Index of refraction.
@@ -1525,7 +1532,7 @@ vec3 evalTexture(Intersection its) {
             return vec3(1.0);
         }
     } else if (its.textureType == BITMAP_TEXTURE) {
-        return texture(textures[its.meshIdx], its.uv).xyz;
+        return texture(textures[int(its.genericProperty.w)], its.uv).xyz;
     } else {
         // default: UNDEFINED_TEXTURE
         return its.albedo;
