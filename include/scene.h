@@ -68,7 +68,7 @@ struct StaticSceneData {
     std::vector<LinearBVHNode> bottomLevelBVH;
     std::vector<uint32_t> triangleIndices;
     std::vector<uint32_t> objMeshIndices;
-    std::unordered_map<MeshId, TopLevelLeafNode> meshIdToTopLevelLeafNode;
+    std::unordered_map<GraphicsObjectId, TopLevelLeafNode> graphicsObjectIdToTopLevelLeafNode;
     std::vector<EmitterData> emitterData;
 };
 
@@ -95,6 +95,7 @@ public:
     MaterialId addMaterial(const Material &material);
 
     GraphicsObjectId addGraphicsObject(GraphicsObject object);
+    GraphicsObject& getGraphicsObject(GraphicsObjectId id);
 
     void addTargetAnimator(std::unique_ptr<TargetAnimatorBase> targetAnimator);
 
@@ -141,6 +142,9 @@ private:
 
     std::vector<std::unique_ptr<TargetAnimatorBase>> targetAnimators;
 
+    void fillGraphicsObjectPointers();
+    void buildTopLevelBvh();
+
     /**
      * @brief Updates this->staticSceneData.triangleIndices with the provided indices. Does not check
      * whether provided indices already contained in this->staticSceneData.triangleIndices (i.e.
@@ -181,7 +185,7 @@ private:
      * nodes. See also Scene::updateBottomLevelBVHNodes().
      * @param nodesConsumed nodes that are already updated
      * @param model model matrix of the Mesh
-     * @param meshId id of the mesh
+     * @param graphicsObjectId id of the graphics object
      * @param materialType material type of the mesh
      * @param genericProperty generic property of the mesh
      * @param albedo albedo of the mesh
@@ -189,7 +193,8 @@ private:
      * @param hasTexCoord positive if it has texture coordinates
      */
     void updateTopLevelLeafNodes(const int nodesConsumed,
-                                 const glm::mat4 &model, const MeshId meshId,
+                                 const glm::mat4 &model,
+                                 const GraphicsObjectId graphicsObjectId,
                                  const MaterialType materialType,
                                  const glm::vec4 &genericProperty,
                                  const glm::vec3 &albedo,

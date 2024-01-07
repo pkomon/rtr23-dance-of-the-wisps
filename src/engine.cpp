@@ -233,7 +233,7 @@ void Engine::makeFrameResources() {
                 staticSceneData.bottomLevelBVH.size() * sizeof(LinearBVHNode),
                 staticSceneData.topLevelBVH.size() * sizeof(LinearBVHNode),
                 staticSceneData.objMeshIndices.size() * sizeof(uint32_t),
-                staticSceneData.meshIdToTopLevelLeafNode.size() * sizeof(TopLevelLeafNode),
+                staticSceneData.graphicsObjectIdToTopLevelLeafNode.size() * sizeof(TopLevelLeafNode),
                 staticSceneData.emitterData.size() * sizeof(EmitterData));
         frame.typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0] =
             vkInit::allocateDescriptorSet(
@@ -354,7 +354,7 @@ void Engine::prepareFrame(uint32_t imageIdx) {
 
         // copy top level leaf nodes
         std::vector<TopLevelLeafNode> topLevelLeafNodes;
-        for (auto pair : staticSceneData.meshIdToTopLevelLeafNode) {
+        for (auto pair : staticSceneData.graphicsObjectIdToTopLevelLeafNode) {
             topLevelLeafNodes.push_back(pair.second);
         }
         frame.topLevelLeafNodesBuffer.copyMemory(
