@@ -21,13 +21,13 @@ class Mesh : public AbstractMesh {
 public:
     using Vertex = glm::vec3;
     using Normal = glm::vec3;
-    using Uv = glm::vec2;
+    using TexCoord = glm::vec2;
     using Index = std::size_t;
 
     Mesh() = default; // when using default constructor, need to explicitly call calculate* methods
     Mesh(const Mesh&) = default;
 
-    Mesh(const std::vector<Vertex> &vertices, const std::vector<Normal> &normals, const std::vector<Uv> &uvs,
+    Mesh(const std::vector<Vertex> &vertices, const std::vector<Normal> &normals, const std::vector<TexCoord> &uvs,
          const std::vector<Index> &indices);
 
     BoundingBox getBoundingBox() const override;
@@ -43,7 +43,7 @@ public:
 private:
     std::vector<Vertex> vertices;
     std::vector<Normal> normals;
-    std::vector<Uv> uvs;
+    std::vector<TexCoord> texCoords;
     std::vector<Index> indices;
 
     BoundingBox aabb;

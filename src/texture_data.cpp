@@ -22,10 +22,18 @@ FileTextureData::FileTextureData(std::filesystem::path path) : path(std::move(pa
 
 void FileTextureData::load() {
     int numChannels;
-    stbi_uc *imageData = stbi_load(path.string().c_str(), &width, &height, &numChannels, STBI_rgb_alpha);
+    stbi_uc *imageData = stbi_load_wrapper(path.string().c_str(), &width, &height, &numChannels);
     if (!imageData) {
         std::cerr << "Failed to load: " << path << std::endl;
     }
     data.assign(imageData, imageData + (width * height * 4)); //copy into vector
     stbi_image_free(imageData);
+}
+
+unsigned char *stbi_load_wrapper(const char *filename, int *x, int *y, int *channels_in_file) {
+    return stbi_load(filename, x, y, channels_in_file, STBI_rgb_alpha);
+}
+
+unsigned char *stbi_load_from_memory_wrapper(const unsigned char *buffer, int len, int *x, int *y, int *channels_in_file) {
+    return stbi_load_from_memory(buffer, len, x, y, channels_in_file, STBI_rgb_alpha);
 }

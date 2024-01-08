@@ -25,5 +25,9 @@ private:
     static std::shared_ptr<AbstractMesh> createMeshFromGltfMesh(const tinygltf::Mesh &mesh,
                                                                 const tinygltf::Model &model);
 
-    static Material getMaterialFromGltfMaterial(const tinygltf::Material &gltfMaterial);
+    static Material getMaterialFromGltfMaterial(const tinygltf::Material &gltfMaterial,
+                                                const std::map<size_t, TextureId> &gltfTextureIndexToSceneTextureIndex);
+
+    std::unique_ptr<TextureData> getTextureDataFromGltfTexture(const tinygltf::Texture &texture,
+                                                               const tinygltf::Model &model);
 };
