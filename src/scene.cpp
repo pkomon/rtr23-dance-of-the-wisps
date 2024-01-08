@@ -290,8 +290,9 @@ void Scene::update() {
     for (GraphicsObjectId id = 0; id < objects.size(); id++) {
         const auto& graphicsObject = objects[id];
         auto& topLevelLeafNode = staticSceneData.graphicsObjectIdToTopLevelLeafNode[id];
-        topLevelLeafNode.model = glm::mat4(1.0f);
-        topLevelLeafNode.inverseModel = glm::inverse(graphicsObject.transform.getMatrix());
+        auto transformMatrix = graphicsObject.transform.getMatrix();
+        topLevelLeafNode.model = transformMatrix;
+        topLevelLeafNode.inverseModel = glm::inverse(transformMatrix);
     }
     buildTopLevelBvh();
 }
