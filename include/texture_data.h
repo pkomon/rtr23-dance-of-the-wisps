@@ -4,6 +4,19 @@
 #include <filesystem>
 
 /**
+ * Wrapper for stbi_load, see stb_image.h for documentation
+ * This wrapper always uses STBI_rgb_alpha for desired_channels, forcing the output image to have 4 components.
+ */
+unsigned char *stbi_load_wrapper(char const *filename, int *x, int *y, int *channels_in_file);
+
+/**
+ * Wrapper for stbi_load, see stb_image.h for documentation
+ * This wrapper always uses STBI_rgb_alpha for desired_channels, forcing the output image to have 4 components.
+ */
+unsigned char *stbi_load_from_memory_wrapper(unsigned char const *buffer, int len, int *x, int *y, int *channels_in_file);
+
+
+/**
  * Holds image size (width, height) and pixel data in a std::vector (RGBA components, 1 byte per component).
  * The default implementation can be used for preloaded textures (i.e. for gltf loading).
  */

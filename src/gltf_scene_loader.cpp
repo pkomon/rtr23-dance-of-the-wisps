@@ -59,10 +59,18 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
         gltfMeshIndexToSceneMeshIndex[gltfMeshIndex] = sceneMeshIndex;
     }
 
+    std::map<size_t, TextureId> gltfTextureIndexToSceneTextureIndex;
+    for (std::size_t gltfTextureIndex = 0; gltfTextureIndex < gltfModel.textures.size(); ++gltfTextureIndex) {
+        const auto &gltfTexture = gltfModel.textures[gltfTextureIndex];
+        auto textureData = getTextureDataFromGltfTexture(gltfTexture, gltfModel);
+        const auto sceneTextureIndex = scene->addTexture(std::move(textureData));
+        gltfTextureIndexToSceneTextureIndex[gltfTextureIndex] = sceneTextureIndex;
+    }
+
     std::map<size_t, size_t> gltfMaterialIndexToSceneMaterialIndex;
     for (size_t gltfMaterialIndex = 0; gltfMaterialIndex < gltfModel.materials.size(); ++gltfMaterialIndex) {
         const auto &gltfMaterial = gltfModel.materials[gltfMaterialIndex];
-        const auto material = getMaterialFromGltfMaterial(gltfMaterial);
+        const auto material = getMaterialFromGltfMaterial(gltfMaterial, gltfTextureIndexToSceneTextureIndex);
         const auto sceneMaterialIndex = scene->addMaterial(material);
         gltfMaterialIndexToSceneMaterialIndex[gltfMaterialIndex] = sceneMaterialIndex;
     }
@@ -118,7 +126,7 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
 
     scene->startTime = std::chrono::high_resolution_clock::now();
 
-    DynamicSceneData& dynamicSceneData = scene->getDynamicSceneData();
+    DynamicSceneData &dynamicSceneData = scene->getDynamicSceneData();
     dynamicSceneData.time = 0.0f;
     dynamicSceneData.sqrtSpp = 2;
     dynamicSceneData.maxRayBounces = 3;
@@ -240,6 +248,7 @@ GltfSceneLoader::createMeshFromGltfMesh(const tinygltf::Mesh &mesh, const tinygl
         std::cout << "warning: mesh did not contain normals" << std::endl;
     }
 
+    // these accessors are expected to be present for ALL meshes
     const auto &indicesAccessor = model.accessors[primitive.indices];
     const auto &positionsAccessor = model.accessors[primitive.attributes.at("POSITION")];
     const auto &normalsAccessor = model.accessors[primitive.attributes.at("NORMAL")];
@@ -249,12 +258,19 @@ GltfSceneLoader::createMeshFromGltfMesh(const tinygltf::Mesh &mesh, const tinygl
     ensureAccessorTypes(positionsAccessor, TINYGLTF_TYPE_VEC3, TINYGLTF_COMPONENT_TYPE_FLOAT);
     ensureAccessorTypes(normalsAccessor, TINYGLTF_TYPE_VEC3, TINYGLTF_COMPONENT_TYPE_FLOAT);
 
-    std::vector<std::size_t> indices = accessorToVector<std::size_t, unsigned short>(indicesAccessor, model);
-    std::vector<glm::vec3> positions = accessorToVector<glm::vec3>(positionsAccessor, model);
-    std::vector<glm::vec3> normals = accessorToVector<glm::vec3>(normalsAccessor, model);
-    auto uvs = std::vector<Mesh::Uv>();
+    std::vector<Mesh::Index> indices = accessorToVector<std::size_t, unsigned short>(indicesAccessor, model);
+    std::vector<Mesh::Vertex> positions = accessorToVector<glm::vec3>(positionsAccessor, model);
+    std::vector<Mesh::Normal> normals = accessorToVector<glm::vec3>(normalsAccessor, model);
+    std::vector<Mesh::TexCoord> texCoords;
 
-    return std::make_shared<Mesh>(positions, normals, uvs, indices);
+    // texture coordinates might only be present for SOME meshes
+    if (primitive.attributes.contains("TEXCOORD_0")) {
+        const auto &texCoordAccessor = model.accessors[primitive.attributes.at("TEXCOORD_0")];
+        ensureAccessorTypes(texCoordAccessor, TINYGLTF_TYPE_VEC2, TINYGLTF_COMPONENT_TYPE_FLOAT);
+        texCoords = accessorToVector<glm::vec2>(texCoordAccessor, model);
+    }
+
+    return std::make_shared<Mesh>(positions, normals, texCoords, indices);
 }
 
 void GltfSceneLoader::logModelStats(const tinygltf::Model &model) {
@@ -267,13 +283,21 @@ void GltfSceneLoader::logModelStats(const tinygltf::Model &model) {
     //TODO maybe include other things as well, mainly used for debugging for now
 }
 
-Material GltfSceneLoader::getMaterialFromGltfMaterial(const tinygltf::Material &gltfMaterial) {
+Material GltfSceneLoader::getMaterialFromGltfMaterial(const tinygltf::Material &gltfMaterial,
+                                                      const std::map<size_t, TextureId> &gltfTextureIndexToSceneTextureIndex) {
     Material material = {};
 
-    std::cout << "Loading material " << gltfMaterial.name << std::endl;
+    std::cout << "Loading material \"" << gltfMaterial.name << "\"" << std::endl;
 
-    for (size_t i = 0; i < 3; ++i) {
-        material.albedo[i] = gltfMaterial.pbrMetallicRoughness.baseColorFactor[i];
+    for (int i = 0; i < 3; ++i) {
+        material.albedo[i] = static_cast<float>(gltfMaterial.pbrMetallicRoughness.baseColorFactor[i]);
+    }
+
+    int gltfTextureIndex = gltfMaterial.pbrMetallicRoughness.baseColorTexture.index;
+    if (gltfTextureIndex != -1) {
+        material.textureType = TextureType::BITMAP;
+        auto sceneTextureIndex = gltfTextureIndexToSceneTextureIndex.at(gltfTextureIndex);
+        material.genericProperty.w = static_cast<float>(sceneTextureIndex);
     }
 
     if (!gltfMaterial.extras.Has("type")) {
@@ -323,4 +347,57 @@ Material GltfSceneLoader::getMaterialFromGltfMaterial(const tinygltf::Material &
               << material.genericProperty.z << ", " << material.genericProperty.w << std::endl;
 
     return material;
+}
+
+template<typename TypeT>
+std::vector<TypeT> bufferViewToVector(const tinygltf::BufferView &bufferView, const tinygltf::Model &model) {
+    const auto &gltfBuffer = model.buffers[bufferView.buffer];
+    const unsigned char *dataStart = gltfBuffer.data.data();
+
+}
+
+std::unique_ptr<TextureData> GltfSceneLoader::getTextureDataFromGltfTexture(const tinygltf::Texture &texture,
+                                                                            const tinygltf::Model &model) {
+    std::cout << "Loading texture \"" << texture.name << "\"" << std::endl;
+
+    const auto &gltfImage = model.images.at(texture.source);
+
+    // validate gltf objects
+    if (!gltfImage.uri.empty()) {
+        //TODO external texture loading
+        std::cout << "\tWarning: Texture refers to external file, currently loading not supported" << std::endl;
+    }
+
+    auto bufferViewIndex = gltfImage.bufferView;
+    if (bufferViewIndex == -1) {
+        std::cout << "\tWarning: Texture did not contain reference to buffer view, "
+                     "which is currently the only way of texture loading" << std::endl;
+        throw std::runtime_error("Failed loading texture: no bufferView reference");
+    }
+
+    const auto &bufferView = model.bufferViews.at(bufferViewIndex);
+    if (bufferView.byteStride != 0) {
+        std::cout << "\tWarning: Buffer view for texture had non-zero byteStride, "
+                     "not meaningful in this context" << std::endl;
+    }
+
+    // load image data from buffer
+    const auto &buffer = model.buffers[bufferView.buffer];
+    const unsigned char *dataStart = buffer.data.data() + bufferView.byteOffset;
+    int channels;
+    int imageWidth;
+    int imageHeight;
+    unsigned char *imageData = stbi_load_from_memory_wrapper(dataStart,
+                                                             static_cast<int>(bufferView.byteLength),
+                                                             &imageWidth, &imageHeight,
+                                                             &channels);
+    if (!imageData) {
+        std::cout << "Warning: Failed loading pixel data from gltf file with stb_image" << std::endl;
+    }
+
+    //copy into vector, assume 4 components
+    std::vector<unsigned char> imageDataVector;
+    imageDataVector.assign(imageData, imageData + (imageWidth * imageHeight * 4));
+
+    return std::make_unique<TextureData>(imageWidth, imageHeight, imageDataVector);
 }
