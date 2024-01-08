@@ -627,7 +627,7 @@ vec3 LiMIS(Ray r) {
         if (!bRec.isValidSample) {
             break;
         }
-        throughput *= bRec.f * absCosTheta;
+        throughput *= bRec.f;
         if (isNearZero(throughput, 1e-4)) {
             break;
         }
@@ -891,7 +891,7 @@ vec3 LiNEE(Ray r) {
             break;
         }
 
-        throughput *= bRec.f * absCosTheta;
+        throughput *= bRec.f;
         if (isNearZero(throughput, 1e-4)) {
             break;
         }
@@ -1274,7 +1274,7 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
             return;
         }
         bRec.wo = squareToCosineHemisphere(sample2D);
-        bRec.f = INV_PI * evalTexture(its);
+        bRec.f = INV_PI * evalTexture(its) * abs(cosTheta);
     }  else if (its.materialType == SMOOTH_CONDUCTOR_TYPE) {
         bRec.isSpecular = true;
         if (cosTheta <= 0.0) {
@@ -1312,6 +1312,7 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
         if (randFloat < probReflectance / (probReflectance + probTranmission)) {
             // sample perfect specular dielectric BRDF
             bRec.wo = vec3(-bRec.wi.x, -bRec.wi.y, bRec.wi.z);
+            bRec.f = vec3(fresnelReflectance / abs(cosTheta));
         } else {
             // sample perfect specular dielectric BTDF
             const vec3 normal = vec3(0.0, 0.0, 1.0);
@@ -1320,8 +1321,11 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
                 // should not happen, but due to numerical errors might happen
                 // we decide that it's internal reflection
                 bRec.wo = vec3(-bRec.wi.x, -bRec.wi.y, bRec.wi.z);
+                bRec.f = vec3(fresnelReflectance / abs(cosTheta));
             } else {
                 // refraction computed successfully for bRec.wo
+                bRec.f = vec3(fresnelTransmittance / abs(cosTheta));
+                bRec.f /= (bRec.eta * bRec.eta);
                 return;
             }
         }
@@ -1335,7 +1339,7 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
         bRec.isSpecular = true;
         bRec.wo = vec3(-bRec.wi.x, -bRec.wi.y, bRec.wi.z);
         bRec.eta = 1.0;
-        bRec.f = vec3(1.0);
+        bRec.f = vec3(1.0) * abs(cosTheta);
     } else {
         // Default: DIFFUSE
         if (cosTheta <= 0.0) {
@@ -1343,7 +1347,7 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
             return;
         }
         bRec.wo = squareToCosineHemisphere(randomVec2f());
-        bRec.f = INV_PI * evalTexture(its);
+        bRec.f = INV_PI * evalTexture(its) * abs(cosTheta);
     }
 }
 
