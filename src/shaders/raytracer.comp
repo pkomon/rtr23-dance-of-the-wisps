@@ -1506,9 +1506,9 @@ void sampleEmitter(inout EmitterRecord eRec) {
     int meshStartIdx = int(randEmitter.properties.x);
     int meshEndIdx = int(randEmitter.properties.y);
     int randTriangleIdx = randomInt(meshStartIdx, meshEndIdx);
-    
-    sampleTriangleSurface(randTriangleIdx, eRec);
+
     eRec.meshIdx = uint(randEmitter.properties.w);
+    sampleTriangleSurface(randTriangleIdx, eRec);
     eRec.area = randEmitter.properties.z;
     eRec.wo = normalize(eRec.p - eRec.pRef);
 }
@@ -1522,7 +1522,10 @@ void sampleTriangleSurface(int randTriangleIdx, inout EmitterRecord eRec) {
     eRec.n = triSample.x * triangleData.triangles[randTriangleIdx].normalA
            + triSample.y * triangleData.triangles[randTriangleIdx].normalB
            + triSample.z * triangleData.triangles[randTriangleIdx].normalC;
-    eRec.n = normalize(eRec.n);
+
+    TopLevelLeafNode topLevelLeafNode = topLevelLeafData.topLevelLeafNodes[eRec.meshIdx];
+    eRec.p = (topLevelLeafNode.model * vec4(eRec.p, 1.0f)).xyz;
+    eRec.n = normalize((transpose(topLevelLeafNode.inverseModel) * vec4(eRec.n, 0.0f)).xyz);
 }
 
 float computeLightPdf(EmitterRecord eRec) {
