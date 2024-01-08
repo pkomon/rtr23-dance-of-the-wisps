@@ -28,6 +28,14 @@ private:
     static Material getMaterialFromGltfMaterial(const tinygltf::Material &gltfMaterial,
                                                 const std::map<size_t, TextureId> &gltfTextureIndexToSceneTextureIndex);
 
-    std::unique_ptr<TextureData> getTextureDataFromGltfTexture(const tinygltf::Texture &texture,
-                                                               const tinygltf::Model &model);
+    static std::unique_ptr<TextureData> getTextureDataFromGltfTexture(const tinygltf::Texture &texture,
+                                                                      const tinygltf::Model &model);
+
+    static std::unique_ptr<TargetAnimatorBase>
+    getTargetAnimatorFromGltfAnimation(const tinygltf::Animation &gltfAnimation,
+                                       const tinygltf::AnimationChannel &gltfAnimationChannel,
+                                       const tinygltf::Model &model,
+                                       const std::map<std::size_t, GraphicsObjectId> &gltfNodeIndexToGraphicsObjectId,
+                                       Scene* scene,
+                                       size_t gltfCameraNodeIndex);
 };
