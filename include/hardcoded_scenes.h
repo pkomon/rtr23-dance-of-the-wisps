@@ -4,4 +4,6 @@
 
 std::unique_ptr<Scene> createCornellBoxScene(int width, int height);
 
-std::unique_ptr<Scene> createCornellBoxSceneWithAnimation(int width, int height);
+void addCameraAnimation(Scene &scene);
+
+void addObjectAnimationForHardcodedScene(Scene &scene);

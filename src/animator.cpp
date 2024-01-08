@@ -22,6 +22,12 @@ void Animator<glm::quat>::printInterpolationPoints() {
     std::cout << std::endl;
 }
 
+template<>
+glm::quat lerp<glm::quat>(const glm::quat &x, const glm::quat &y, float t) {
+    return glm::mix(x, y, t);
+}
+
+
 /**
  * Debugging utility function (should probably write actual unit tests but :shrug:)
  */

@@ -53,12 +53,13 @@ struct Sphere {
     // The use case are:
     //      * 1. Parameter for material type:
     //      *  - MaterialType.DIFFUSE: no use case.
+    //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
     //      *  - MaterialType.MIRROR: no use case.
     //      *  - MaterialType.SMOOTH_CONDUCTOR_TYPE:
     //      *    - x: Red component of imaginary index of refraction.
     //      *    - y: Green component of imaginary index of refraction.
     //      *    - z: Blue component of imaginary index of refraction.
-    //      *    - Rest: Padding.
+    //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
     //      *  - MaterialType.Dielectric:
     //      *    - x: Index of refraction.
     //      *    - Rest: Padding.
@@ -109,11 +110,14 @@ struct Intersection {
     // The use case are:
     //      * 1. Parameter for material type:
     //      *  - MaterialType.DIFFUSE: no use case.
+    //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
+    //      *    - Rest: Padding.
     //      *  - MaterialType.MIRROR: no use case.
     //      *  - MaterialType.SMOOTH_CONDUCTOR_TYPE:
     //      *    - x: Red component of imaginary index of refraction.
     //      *    - y: Green component of imaginary index of refraction.
     //      *    - z: Blue component of imaginary index of refraction.
+    //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
     //      *    - Rest: Padding.
     //      *  - MaterialType.Dielectric:
     //      *    - x: Index of refraction.
@@ -164,11 +168,14 @@ struct TopLevelLeafNode {
     // The use case are:
     //      * 1. Parameter for material type:
     //      *  - MaterialType.DIFFUSE: no use case.
+    //      *    - w: Texture index. (cast to int)
+    //      *    - Rest: Padding.
     //      *  - MaterialType.MIRROR: no use case.
     //      *  - MaterialType.SMOOTH_CONDUCTOR_TYPE:
     //      *    - x: Red component of imaginary index of refraction.
     //      *    - y: Green component of imaginary index of refraction.
     //      *    - z: Blue component of imaginary index of refraction.
+    //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
     //      *    - Rest: Padding.
     //      *  - MaterialType.Dielectric:
     //      *    - x: Index of refraction.
@@ -1503,9 +1510,9 @@ void sampleEmitter(inout EmitterRecord eRec) {
     int meshStartIdx = int(randEmitter.properties.x);
     int meshEndIdx = int(randEmitter.properties.y);
     int randTriangleIdx = randomInt(meshStartIdx, meshEndIdx);
-    
-    sampleTriangleSurface(randTriangleIdx, eRec);
+
     eRec.meshIdx = uint(randEmitter.properties.w);
+    sampleTriangleSurface(randTriangleIdx, eRec);
     eRec.area = randEmitter.properties.z;
     eRec.wo = normalize(eRec.p - eRec.pRef);
 }
@@ -1519,7 +1526,10 @@ void sampleTriangleSurface(int randTriangleIdx, inout EmitterRecord eRec) {
     eRec.n = triSample.x * triangleData.triangles[randTriangleIdx].normalA
            + triSample.y * triangleData.triangles[randTriangleIdx].normalB
            + triSample.z * triangleData.triangles[randTriangleIdx].normalC;
-    eRec.n = normalize(eRec.n);
+
+    TopLevelLeafNode topLevelLeafNode = topLevelLeafData.topLevelLeafNodes[eRec.meshIdx];
+    eRec.p = (topLevelLeafNode.model * vec4(eRec.p, 1.0f)).xyz;
+    eRec.n = normalize((transpose(topLevelLeafNode.inverseModel) * vec4(eRec.n, 0.0f)).xyz);
 }
 
 float computeLightPdf(EmitterRecord eRec) {
@@ -1558,7 +1568,7 @@ vec3 evalTexture(Intersection its) {
             return vec3(1.0);
         }
     } else if (its.textureType == BITMAP_TEXTURE) {
-        return texture(textures[its.meshIdx], its.uv).xyz;
+        return texture(textures[int(its.genericProperty.w)], its.uv).xyz;
     } else {
         // default: UNDEFINED_TEXTURE
         return its.albedo;

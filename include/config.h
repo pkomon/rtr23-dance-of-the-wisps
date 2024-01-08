@@ -56,12 +56,14 @@ struct TopLevelLeafNode {
     glm::vec<4, int> mainProperties;
     // The use case are:
     //      * 1. Parameter for material type:
-    //      *  - MaterialType.DIFFUSE: no use case.
+    //      *  - MaterialType.DIFFUSE:
+    //      *    - w: Texture index. (cast to int)
     //      *  - MaterialType.MIRROR: no use case.
     //      *  - MaterialType.SMOOTH_CONDUCTOR_TYPE:
     //      *    - x: Red component of imaginary index of refraction.
     //      *    - y: Green component of imaginary index of refraction.
     //      *    - z: Blue component of imaginary index of refraction.
+    //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
     //      *    - Rest: Padding.
     //      *  - MaterialType.Dielectric:
     //      *    - x: Index of refraction.

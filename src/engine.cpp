@@ -233,7 +233,7 @@ void Engine::makeFrameResources() {
                 staticSceneData.bottomLevelBVH.size() * sizeof(LinearBVHNode),
                 staticSceneData.topLevelBVH.size() * sizeof(LinearBVHNode),
                 staticSceneData.objMeshIndices.size() * sizeof(uint32_t),
-                staticSceneData.meshIdToTopLevelLeafNode.size() * sizeof(TopLevelLeafNode),
+                staticSceneData.graphicsObjectIdToTopLevelLeafNode.size() * sizeof(TopLevelLeafNode),
                 staticSceneData.emitterData.size() * sizeof(EmitterData));
         frame.typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0] =
             vkInit::allocateDescriptorSet(
@@ -267,13 +267,13 @@ void Engine::makeAssets() {
 }
 
 void Engine::prepareTextures() {
-    if (scene->meshIdToImagePath.size() != MAX_TEXTURES) {
+    if (scene->getTextures().size() != MAX_TEXTURES) {
         scene->addDefaultTextures();
     }
 
     // make a descriptor pool
     vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = scene->meshIdToImagePath.size();
+    bindings.count = MAX_TEXTURES;
     bindings.types.reserve(MAX_TEXTURES);
     for (int i = 0; i < MAX_TEXTURES; ++i) {
         bindings.types.push_back(vk::DescriptorType::eCombinedImageSampler);
@@ -294,11 +294,13 @@ void Engine::prepareTextures() {
 
     std::vector<vk::DescriptorImageInfo> descImgInfos;
     descImgInfos.reserve(MAX_TEXTURES);
-    for (const auto &[meshId, textureName] : scene->meshIdToImagePath) {
-        textureInfo.fileName = textureName.c_str();
-        meshIdToTexture[meshId] = new vkImage::Texture(textureInfo);
-        descImgInfos.push_back(
-            meshIdToTexture[meshId]->makeDescriptorImageInfo());
+
+    for (const auto &textureData : scene->getTextures()) {
+        //TextureData data = textureData->load();
+        textureData->load();
+        textures.push_back(new vkImage::Texture(textureInfo, *textureData));
+        textureData->release();
+        descImgInfos.push_back(textures.back()->makeDescriptorImageInfo());
     }
 
     texturesDescSet = vkInit::allocateDescriptorSet(
@@ -310,7 +312,7 @@ void Engine::prepareTextures() {
     descWrite.dstBinding = 0;
     descWrite.dstArrayElement = 0;
     descWrite.descriptorType = vk::DescriptorType::eCombinedImageSampler;
-    descWrite.descriptorCount = meshIdToTexture.size();
+    descWrite.descriptorCount = MAX_TEXTURES;
     descWrite.pImageInfo = descImgInfos.data();
 
     device.updateDescriptorSets(descWrite, nullptr);
@@ -321,9 +323,10 @@ void Engine::prepareScene(vk::CommandBuffer commandBuffer) {}
 void Engine::prepareFrame(uint32_t imageIdx) {
     vkUtil::SwapChainFrame &frame = swapchainFrames[imageIdx];
 
+    const StaticSceneData& staticSceneData = scene->getStaticSceneData();
+
     // Trying to copy storage buffers once (not really neat but such is life)
     if (!loadedImageIndices.contains(imageIdx)) {
-        const StaticSceneData& staticSceneData = scene->getStaticSceneData();
 
         // copy triangles
         frame.triangleBuffer.copyMemory((void *)staticSceneData.triangles.data(),
@@ -340,25 +343,6 @@ void Engine::prepareFrame(uint32_t imageIdx) {
                 (void *)staticSceneData.bottomLevelBVH.data(),
                 staticSceneData.bottomLevelBVH.size() * sizeof(LinearBVHNode));
 
-        // copy top level bvh nodes
-        frame.topLevelBVHBuffer.copyMemory((void *)staticSceneData.topLevelBVH.data(),
-                                           staticSceneData.topLevelBVH.size() *
-                                           sizeof(LinearBVHNode));
-
-        // copy ObjMesh indices
-        frame.objMeshIndexBuffer.copyMemory(
-                (void *)staticSceneData.objMeshIndices.data(),
-                staticSceneData.objMeshIndices.size() * sizeof(uint32_t));
-
-        // copy top level leaf nodes
-        std::vector<TopLevelLeafNode> topLevelLeafNodes;
-        for (auto pair : staticSceneData.meshIdToTopLevelLeafNode) {
-            topLevelLeafNodes.push_back(pair.second);
-        }
-        frame.topLevelLeafNodesBuffer.copyMemory(
-            (void *)topLevelLeafNodes.data(),
-            topLevelLeafNodes.size() * sizeof(TopLevelLeafNode));
-
         // copy emitter data
         frame.emitterDataBuffer.copyMemory((void *)staticSceneData.emitterData.data(),
                                            staticSceneData.emitterData.size() *
@@ -368,14 +352,35 @@ void Engine::prepareFrame(uint32_t imageIdx) {
     }
 
     // update DynamicSceneData every frame (hmm...)
-    scene->updateSceneTime();
-    scene->updateAnimators();
+    scene->update();
+
+    // copy scene data
     frame.sceneBuffer.copyMemory((const void *)&scene->getDynamicSceneData(), sizeof(DynamicSceneData));
+
+    // copy top level bvh nodes
+    frame.topLevelBVHBuffer.copyMemory((void *)staticSceneData.topLevelBVH.data(),
+                                       staticSceneData.topLevelBVH.size() *
+                                       sizeof(LinearBVHNode));
+
+    // copy ObjMesh indices
+    frame.objMeshIndexBuffer.copyMemory(
+            (void *)staticSceneData.objMeshIndices.data(),
+            staticSceneData.objMeshIndices.size() * sizeof(uint32_t));
+
+    // copy top level leaf nodes
+    std::vector<TopLevelLeafNode> topLevelLeafNodes;
+    for (auto pair : staticSceneData.graphicsObjectIdToTopLevelLeafNode) {
+        topLevelLeafNodes.push_back(pair.second);
+    }
+    frame.topLevelLeafNodesBuffer.copyMemory(
+            (void *)topLevelLeafNodes.data(),
+            topLevelLeafNodes.size() * sizeof(TopLevelLeafNode));
+
 
     frame.writeDescriptorSet();
 }
 
-void Engine::prepareRaytrace(vk::CommandBuffer commandBufer, vk::Image img) {
+void Engine::prepareRaytrace(vk::CommandBuffer commandBuffer, vk::Image img) {
     vk::ImageSubresourceRange imgSubresourceRange;
     imgSubresourceRange.aspectMask = vk::ImageAspectFlagBits::eColor;
     imgSubresourceRange.baseMipLevel = 0;
@@ -398,14 +403,14 @@ void Engine::prepareRaytrace(vk::CommandBuffer commandBufer, vk::Image img) {
     barrier.dstAccessMask = vk::AccessFlagBits::eMemoryWrite;
     dstStage = vk::PipelineStageFlagBits::eComputeShader;
 
-    commandBufer.pipelineBarrier(srcStage, dstStage, vk::DependencyFlags(),
-                                 nullptr, nullptr, barrier);
+    commandBuffer.pipelineBarrier(srcStage, dstStage, vk::DependencyFlags(),
+                                  nullptr, nullptr, barrier);
 }
 
-void Engine::dispatchRaytrace(vk::CommandBuffer commandBufer, uint32_t imgIdx) {
-    commandBufer.bindPipeline(vk::PipelineBindPoint::eCompute,
-                              typeToPipeline[PipelineTypes::RAYTRACE]);
-    commandBufer.bindDescriptorSets(
+void Engine::dispatchRaytrace(vk::CommandBuffer commandBuffer, uint32_t imgIdx) {
+    commandBuffer.bindPipeline(vk::PipelineBindPoint::eCompute,
+                               typeToPipeline[PipelineTypes::RAYTRACE]);
+    commandBuffer.bindDescriptorSets(
         vk::PipelineBindPoint::eCompute,
         typeToPipelineLayout[PipelineTypes::RAYTRACE], 0,
         swapchainFrames[imgIdx]
@@ -413,13 +418,13 @@ void Engine::dispatchRaytrace(vk::CommandBuffer commandBufer, uint32_t imgIdx) {
         nullptr);
 
     // bind textures
-    commandBufer.bindDescriptorSets(
+    commandBuffer.bindDescriptorSets(
         vk::PipelineBindPoint::eCompute,
         typeToPipelineLayout[PipelineTypes::RAYTRACE], 1, texturesDescSet,
         nullptr);
 
-    commandBufer.dispatch(static_cast<uint32_t>(swapchainExtent.width / 8),
-                          static_cast<uint32_t>(swapchainExtent.height / 8), 1);
+    commandBuffer.dispatch(static_cast<uint32_t>(swapchainExtent.width / 8),
+                           static_cast<uint32_t>(swapchainExtent.height / 8), 1);
 }
 
 void Engine::preparePresent(vk::CommandBuffer commandBuffer, vk::Image img) {
@@ -589,7 +594,7 @@ Engine::~Engine() {
 
     cleanSwapchain();
 
-    for (const auto &[meshId, texture] : meshIdToTexture) {
+    for (const auto &texture : textures) {
         delete texture;
     }
 

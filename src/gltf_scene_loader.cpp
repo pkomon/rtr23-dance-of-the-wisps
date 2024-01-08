@@ -59,19 +59,29 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
         gltfMeshIndexToSceneMeshIndex[gltfMeshIndex] = sceneMeshIndex;
     }
 
+    std::map<size_t, TextureId> gltfTextureIndexToSceneTextureIndex;
+    for (std::size_t gltfTextureIndex = 0; gltfTextureIndex < gltfModel.textures.size(); ++gltfTextureIndex) {
+        const auto &gltfTexture = gltfModel.textures[gltfTextureIndex];
+        auto textureData = getTextureDataFromGltfTexture(gltfTexture, gltfModel);
+        const auto sceneTextureIndex = scene->addTexture(std::move(textureData));
+        gltfTextureIndexToSceneTextureIndex[gltfTextureIndex] = sceneTextureIndex;
+    }
+
     std::map<size_t, size_t> gltfMaterialIndexToSceneMaterialIndex;
     for (size_t gltfMaterialIndex = 0; gltfMaterialIndex < gltfModel.materials.size(); ++gltfMaterialIndex) {
         const auto &gltfMaterial = gltfModel.materials[gltfMaterialIndex];
-        const auto material = getMaterialFromGltfMaterial(gltfMaterial);
+        const auto material = getMaterialFromGltfMaterial(gltfMaterial, gltfTextureIndexToSceneTextureIndex);
         const auto sceneMaterialIndex = scene->addMaterial(material);
         gltfMaterialIndexToSceneMaterialIndex[gltfMaterialIndex] = sceneMaterialIndex;
     }
 
     bool foundCamera = false;
     Camera camera;
+    int gltfCameraNodeIndex = -1;
+    std::map<size_t, GraphicsObjectId> gltfNodeIndexToGraphicsObjectId;
     for (auto gltfNodeIndex: gltfScene.nodes) {
         const auto &node = gltfModel.nodes[gltfNodeIndex];
-        std::cout << "Loading node " << node.name << std::endl;
+        std::cout << "Loading node \"" << node.name << "\"" << std::endl;
 
         if (node.camera != -1) {
             if (foundCamera) {
@@ -84,6 +94,7 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
             camera.height = height;
             std::cout << "\tFound camera in gltf scene." << std::endl;
             foundCamera = true;
+            gltfCameraNodeIndex = gltfNodeIndex;
             continue;
         } else if (node.mesh == -1) {
             std::cout << "\tWarning: Found node without mesh. Skipping." << std::endl;
@@ -98,17 +109,37 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
         }
 
         int sceneMeshIndex = gltfMeshIndexToSceneMeshIndex[node.mesh];
-        auto transform = getTransformFromGltfNodeAsMat4(node);
+        auto transform = getTransformFromGltfNodeAsTransform(node);
 
         // we apply materials per node, so use material of first mesh primitive of this node's mesh
         int gltfMaterialIndex = gltfModel.meshes[sceneMeshIndex].primitives[0].material;
         auto sceneMaterialIndex = gltfMaterialIndexToSceneMaterialIndex[gltfMaterialIndex];
 
-        scene->addGraphicsObject(GraphicsObject(sceneMeshIndex, sceneMaterialIndex, transform));
+        const GraphicsObjectId graphicsObjectId = scene->addGraphicsObject(
+                GraphicsObject(sceneMeshIndex, sceneMaterialIndex, transform));
+        gltfNodeIndexToGraphicsObjectId[gltfNodeIndex] = graphicsObjectId;
     }
 
     if (!foundCamera) {
         throw std::runtime_error("Scene did not have camera node");
+    }
+
+    scene->setCamera(camera);
+
+    for (int gltfAnimationIndex = 0; gltfAnimationIndex < gltfModel.animations.size(); ++gltfAnimationIndex) {
+        const auto &gltfAnimation = gltfModel.animations[gltfAnimationIndex];
+        std::cout << "Loading animation \"" << gltfAnimation.name << "\"" << std::endl;
+
+        for (const auto &gltfAnimationChannel : gltfAnimation.channels) {
+            std::unique_ptr<TargetAnimatorBase> targetAnimator = getTargetAnimatorFromGltfAnimation(
+                    gltfAnimation,
+                    gltfAnimationChannel,
+                    gltfModel,
+                    gltfNodeIndexToGraphicsObjectId,
+                    scene.get(),
+                    gltfCameraNodeIndex);
+            scene->addTargetAnimator(std::move(targetAnimator));
+        }
     }
 
     //TODO right now there is a bug when EmitterData in scene is empty (bc then we try to allocate a buffer of size 0)
@@ -118,14 +149,12 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
 
     scene->startTime = std::chrono::high_resolution_clock::now();
 
-    DynamicSceneData& dynamicSceneData = scene->getDynamicSceneData();
+    DynamicSceneData &dynamicSceneData = scene->getDynamicSceneData();
     dynamicSceneData.time = 0.0f;
     dynamicSceneData.sqrtSpp = 2;
     dynamicSceneData.maxRayBounces = 3;
     dynamicSceneData.triangleCount = scene->getStaticSceneData().triangles.size();
     dynamicSceneData.filterType = static_cast<std::underlying_type_t<FilterType>>(FilterType::GAUSSIAN);
-
-    scene->setCamera(camera);
 
     return scene;
 }
@@ -154,10 +183,31 @@ tinygltf::Model GltfSceneLoader::loadGltfModel(const std::filesystem::path &path
     return model;
 }
 
-glm::mat4 GltfSceneLoader::getTransformFromGltfNodeAsMat4(const tinygltf::Node &node) {
-    auto transform = glm::mat4(1.0f);
+Transform GltfSceneLoader::getTransformFromGltfNodeAsTransform(const tinygltf::Node &node) {
+    Transform transform;
 
     if (!node.translation.empty()) {
+        transform.translation = glm::vec3(node.translation[0], node.translation[1], node.translation[2]);
+    }
+
+    if (!node.rotation.empty()) {
+        transform.rotation = glm::quat(static_cast<float>(node.rotation[3]),
+                                       static_cast<float>(node.rotation[0]),
+                                       static_cast<float>(node.rotation[1]),
+                                       static_cast<float>(node.rotation[2]));
+    }
+
+    if (!node.scale.empty()) {
+        transform.scale = glm::vec3(node.scale[0], node.scale[1], node.scale[2]);
+    }
+
+    return transform;
+}
+
+glm::mat4 GltfSceneLoader::getTransformFromGltfNodeAsMat4(const tinygltf::Node &node) {
+    return getTransformFromGltfNodeAsTransform(node).getMatrix();
+
+    /*if (!node.translation.empty()) {
         transform = glm::translate(transform, glm::vec3(node.translation[0], node.translation[1], node.translation[2]));
     }
 
@@ -173,7 +223,7 @@ glm::mat4 GltfSceneLoader::getTransformFromGltfNodeAsMat4(const tinygltf::Node &
         transform = glm::scale(transform, glm::vec3(node.scale[0], node.scale[1], node.scale[2]));
     }
 
-    return transform;
+    return transform;*/
 }
 
 Camera GltfSceneLoader::getCameraFromGltfNode(const tinygltf::Node &node, const tinygltf::Camera &gltfCamera) {
@@ -182,9 +232,8 @@ Camera GltfSceneLoader::getCameraFromGltfNode(const tinygltf::Node &node, const 
     }
 
     auto camera = Camera();
-    auto transform = getTransformFromGltfNodeAsMat4(node);
-    camera.transform.translation = glm::vec3(transform * glm::vec4(0, 0, 0, 1));
-    camera.transform.lookAt(transform * glm::vec4(0, 0, -100, 1));
+    auto transform = getTransformFromGltfNodeAsTransform(node);
+    camera.transform = transform;
     camera.verticalFov = glm::degrees(static_cast<float>(gltfCamera.perspective.yfov));
 
     const glm::vec3 cameraPosition = camera.transform.translation;
@@ -220,6 +269,7 @@ GltfSceneLoader::createMeshFromGltfMesh(const tinygltf::Mesh &mesh, const tinygl
         std::cout << "warning: mesh did not contain normals" << std::endl;
     }
 
+    // these accessors are expected to be present for ALL meshes
     const auto &indicesAccessor = model.accessors[primitive.indices];
     const auto &positionsAccessor = model.accessors[primitive.attributes.at("POSITION")];
     const auto &normalsAccessor = model.accessors[primitive.attributes.at("NORMAL")];
@@ -229,12 +279,19 @@ GltfSceneLoader::createMeshFromGltfMesh(const tinygltf::Mesh &mesh, const tinygl
     ensureAccessorTypes(positionsAccessor, TINYGLTF_TYPE_VEC3, TINYGLTF_COMPONENT_TYPE_FLOAT);
     ensureAccessorTypes(normalsAccessor, TINYGLTF_TYPE_VEC3, TINYGLTF_COMPONENT_TYPE_FLOAT);
 
-    std::vector<std::size_t> indices = accessorToVector<std::size_t, unsigned short>(indicesAccessor, model);
-    std::vector<glm::vec3> positions = accessorToVector<glm::vec3>(positionsAccessor, model);
-    std::vector<glm::vec3> normals = accessorToVector<glm::vec3>(normalsAccessor, model);
-    auto uvs = std::vector<Mesh::Uv>();
+    std::vector<Mesh::Index> indices = accessorToVector<std::size_t, unsigned short>(indicesAccessor, model);
+    std::vector<Mesh::Vertex> positions = accessorToVector<glm::vec3>(positionsAccessor, model);
+    std::vector<Mesh::Normal> normals = accessorToVector<glm::vec3>(normalsAccessor, model);
+    std::vector<Mesh::TexCoord> texCoords;
 
-    return std::make_shared<Mesh>(positions, normals, uvs, indices);
+    // texture coordinates might only be present for SOME meshes
+    if (primitive.attributes.contains("TEXCOORD_0")) {
+        const auto &texCoordAccessor = model.accessors[primitive.attributes.at("TEXCOORD_0")];
+        ensureAccessorTypes(texCoordAccessor, TINYGLTF_TYPE_VEC2, TINYGLTF_COMPONENT_TYPE_FLOAT);
+        texCoords = accessorToVector<glm::vec2>(texCoordAccessor, model);
+    }
+
+    return std::make_shared<Mesh>(positions, normals, texCoords, indices);
 }
 
 void GltfSceneLoader::logModelStats(const tinygltf::Model &model) {
@@ -247,13 +304,21 @@ void GltfSceneLoader::logModelStats(const tinygltf::Model &model) {
     //TODO maybe include other things as well, mainly used for debugging for now
 }
 
-Material GltfSceneLoader::getMaterialFromGltfMaterial(const tinygltf::Material &gltfMaterial) {
+Material GltfSceneLoader::getMaterialFromGltfMaterial(const tinygltf::Material &gltfMaterial,
+                                                      const std::map<size_t, TextureId> &gltfTextureIndexToSceneTextureIndex) {
     Material material = {};
 
-    std::cout << "Loading material " << gltfMaterial.name << std::endl;
+    std::cout << "Loading material \"" << gltfMaterial.name << "\"" << std::endl;
 
-    for (size_t i = 0; i < 3; ++i) {
-        material.albedo[i] = gltfMaterial.pbrMetallicRoughness.baseColorFactor[i];
+    for (int i = 0; i < 3; ++i) {
+        material.albedo[i] = static_cast<float>(gltfMaterial.pbrMetallicRoughness.baseColorFactor[i]);
+    }
+
+    int gltfTextureIndex = gltfMaterial.pbrMetallicRoughness.baseColorTexture.index;
+    if (gltfTextureIndex != -1) {
+        material.textureType = TextureType::BITMAP;
+        auto sceneTextureIndex = gltfTextureIndexToSceneTextureIndex.at(gltfTextureIndex);
+        material.genericProperty.w = static_cast<float>(sceneTextureIndex);
     }
 
     if (!gltfMaterial.extras.Has("type")) {
@@ -303,4 +368,127 @@ Material GltfSceneLoader::getMaterialFromGltfMaterial(const tinygltf::Material &
               << material.genericProperty.z << ", " << material.genericProperty.w << std::endl;
 
     return material;
+}
+
+template<typename TypeT>
+std::vector<TypeT> bufferViewToVector(const tinygltf::BufferView &bufferView, const tinygltf::Model &model) {
+    const auto &gltfBuffer = model.buffers[bufferView.buffer];
+    const unsigned char *dataStart = gltfBuffer.data.data();
+
+}
+
+std::unique_ptr<TextureData> GltfSceneLoader::getTextureDataFromGltfTexture(const tinygltf::Texture &texture,
+                                                                            const tinygltf::Model &model) {
+    std::cout << "Loading texture \"" << texture.name << "\"" << std::endl;
+
+    const auto &gltfImage = model.images.at(texture.source);
+
+    // validate gltf objects
+    if (!gltfImage.uri.empty()) {
+        //TODO external texture loading
+        std::cout << "\tWarning: Texture refers to external file, currently loading not supported" << std::endl;
+    }
+
+    auto bufferViewIndex = gltfImage.bufferView;
+    if (bufferViewIndex == -1) {
+        std::cout << "\tWarning: Texture did not contain reference to buffer view, "
+                     "which is currently the only way of texture loading" << std::endl;
+        throw std::runtime_error("Failed loading texture: no bufferView reference");
+    }
+
+    const auto &bufferView = model.bufferViews.at(bufferViewIndex);
+    if (bufferView.byteStride != 0) {
+        std::cout << "\tWarning: Buffer view for texture had non-zero byteStride, "
+                     "not meaningful in this context" << std::endl;
+    }
+
+    // load image data from buffer
+    const auto &buffer = model.buffers[bufferView.buffer];
+    const unsigned char *dataStart = buffer.data.data() + bufferView.byteOffset;
+    int channels;
+    int imageWidth;
+    int imageHeight;
+    unsigned char *imageData = stbi_load_from_memory_wrapper(dataStart,
+                                                             static_cast<int>(bufferView.byteLength),
+                                                             &imageWidth, &imageHeight,
+                                                             &channels);
+    if (!imageData) {
+        std::cout << "Warning: Failed loading pixel data from gltf file with stb_image" << std::endl;
+    }
+
+    //copy into vector, assume 4 components
+    std::vector<unsigned char> imageDataVector;
+    imageDataVector.assign(imageData, imageData + (imageWidth * imageHeight * 4));
+
+    return std::make_unique<TextureData>(imageWidth, imageHeight, imageDataVector);
+}
+
+std::unique_ptr<TargetAnimatorBase>
+GltfSceneLoader::getTargetAnimatorFromGltfAnimation(const tinygltf::Animation &animation,
+                                                    const tinygltf::AnimationChannel &animationChannel,
+                                                    const tinygltf::Model &gltfModel,
+                                                    const std::map<std::size_t, GraphicsObjectId> &gltfNodeIndexToGraphicsObjectId,
+                                                    Scene* scene,
+                                                    const size_t gltfCameraNodeIndex) {
+
+    const auto &gltfAnimationSampler = animation.samplers[animationChannel.sampler];
+
+    const auto gltfTargetNodeIndex = animationChannel.target_node;
+    Transform& targetTransform = gltfTargetNodeIndex == gltfCameraNodeIndex
+                                 ? scene->getCamera().transform
+                                 : scene->getGraphicsObject(gltfNodeIndexToGraphicsObjectId.at(gltfTargetNodeIndex)).transform;
+
+    const auto &inputAccessor = gltfModel.accessors[gltfAnimationSampler.input];
+    const auto &outputAccessor = gltfModel.accessors[gltfAnimationSampler.output];
+
+    // input accessor should have time steps as single float
+    ensureAccessorTypes(inputAccessor, TINYGLTF_TYPE_SCALAR, TINYGLTF_COMPONENT_TYPE_FLOAT);
+    std::vector<float> keyframeTimes = accessorToVector<float>(inputAccessor, gltfModel);
+
+    // for doc on animation accessor types see GLTF spec
+    // https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html#animations
+    if (animationChannel.target_path == "translation") {
+        // if translation is to be animated, output accessor should be of type VEC3 with float components
+        ensureAccessorTypes(outputAccessor, TINYGLTF_TYPE_VEC3, TINYGLTF_COMPONENT_TYPE_FLOAT);
+        std::vector<glm::vec3> keyframeValues = accessorToVector<glm::vec3>(outputAccessor, gltfModel);
+
+        Animator<glm::vec3> animator;
+        for (int i = 0; i < keyframeTimes.size(); ++i) {
+            animator.setKeyframe(keyframeTimes[i], keyframeValues[i]);
+        }
+        animator.interpolationType = InterpolationType::LINEAR;
+        animator.calculateInterpolationPoints();
+        return std::make_unique<TargetAnimator<glm::vec3>>(targetTransform.translation, animator);
+
+    } else if (animationChannel.target_path == "rotation") {
+        // if rotation is to be animated, output accessor should be of type VEC4 with float components
+        ensureAccessorTypes(outputAccessor, TINYGLTF_TYPE_VEC4, TINYGLTF_COMPONENT_TYPE_FLOAT);
+        std::vector<glm::vec4> keyframeValues = accessorToVector<glm::vec4>(outputAccessor, gltfModel);
+
+        Animator<glm::quat> animator;
+        for (int i = 0; i < keyframeTimes.size(); ++i) {
+            glm::vec4 value = keyframeValues[i];
+            animator.setKeyframe(keyframeTimes[i], glm::quat(value[3], value[0], value[1], value[2]));
+        }
+        animator.interpolationType = InterpolationType::LINEAR;
+        animator.calculateInterpolationPoints();
+        return std::make_unique<TargetAnimator<glm::quat>>(targetTransform.rotation, animator);
+
+    } else if (animationChannel.target_path == "scale") {
+        // if scale is to be animated, output accessor should be of type VEC3 with float components
+        ensureAccessorTypes(outputAccessor, TINYGLTF_TYPE_VEC3, TINYGLTF_COMPONENT_TYPE_FLOAT);
+        std::vector<glm::vec3> keyframeValues = accessorToVector<glm::vec3>(outputAccessor, gltfModel);
+
+        Animator<glm::vec3> animator;
+        for (int i = 0; i < keyframeTimes.size(); ++i) {
+            animator.setKeyframe(keyframeTimes[i], keyframeValues[i]);
+        }
+        animator.interpolationType = InterpolationType::LINEAR;
+        animator.calculateInterpolationPoints();
+        return std::make_unique<TargetAnimator<glm::vec3>>(targetTransform.scale, animator);
+
+    }
+
+    throw std::runtime_error("Failed loading animation: Unsupported animation target path \""
+                             + animationChannel.target_path + "\"");
 }

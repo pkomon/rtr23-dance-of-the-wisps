@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include "config.h"
 #include "input_handler.h"
 #include "mesh.h"
@@ -7,6 +8,7 @@
 #include "triangle.h"
 #include "camera.h"
 #include "animator.h"
+#include "texture_data.h"
 
 struct DynamicSceneData {
     glm::vec3 camPixel00Location;
@@ -44,14 +46,15 @@ struct Material {
 using MeshId = std::size_t;
 using MaterialId = std::size_t;
 using GraphicsObjectId = std::size_t;
+using TextureId = std::size_t;
 
 struct GraphicsObject {
     MeshId meshId;
     MaterialId materialId;
-    glm::mat4 transform;
+    Transform transform;
 
     GraphicsObject() = default;
-    GraphicsObject(MeshId meshId, MaterialId materialId, glm::mat4 transform);
+    GraphicsObject(MeshId meshId, MaterialId materialId, const Transform &transform);
 
     // TODO avoid using both, pointers and indices
     AbstractMesh *mesh = nullptr;
@@ -66,7 +69,7 @@ struct StaticSceneData {
     std::vector<LinearBVHNode> bottomLevelBVH;
     std::vector<uint32_t> triangleIndices;
     std::vector<uint32_t> objMeshIndices;
-    std::unordered_map<MeshId, TopLevelLeafNode> meshIdToTopLevelLeafNode;
+    std::map<GraphicsObjectId, TopLevelLeafNode> graphicsObjectIdToTopLevelLeafNode;
     std::vector<EmitterData> emitterData;
 };
 
@@ -76,21 +79,6 @@ public:
 
     int width, height;
     std::chrono::high_resolution_clock::time_point startTime;
-
-    //TODO refactor
-    // - make private
-    // - add possibility to load textures from other sources than single image file
-    //   (e.g. already in memory or load from some binary file format e.g. gltf/glb)
-    //
-    // the only reason for storing the file names here is for deferring file-loading
-    // because GPU upload happens later and we dont want to store all the texture in RAM until then
-    // we could instead provide a general way of retrieving pixel contents from some source generically
-    // example:
-    //  base class TextureLoader with method std::vector<unsigned char> load()
-    //  impl PngTextureLoader(string path)
-    //  impl GlbTextureLoader(string gltfPath, int textureId)
-    // also I think we should map to material id rather than to mesh id or even just to GraphicsObject id
-    std::unordered_map<MeshId, std::string> meshIdToImagePath;
 
     void setCamera(const Camera &camera);
 
@@ -103,9 +91,14 @@ public:
 
     MeshId addMesh(const std::shared_ptr<AbstractMesh> &mesh);
 
+    TextureId addTexture(std::unique_ptr<TextureData> textureData);
+
     MaterialId addMaterial(const Material &material);
 
     GraphicsObjectId addGraphicsObject(GraphicsObject object);
+    GraphicsObject& getGraphicsObject(GraphicsObjectId id);
+    //TODO ugly, think about how exactly we want to use GraphicsObject/TopLevelLeafNode
+    TopLevelLeafNode& getTopLevelLeafNode(GraphicsObjectId id);
 
     void addTargetAnimator(std::unique_ptr<TargetAnimatorBase> targetAnimator);
 
@@ -125,10 +118,9 @@ public:
      */
     void validateScene();
 
-    void updateSceneTime();
+    void update();
 
-    void updateAnimators();
-
+    std::vector<std::unique_ptr<TextureData>> &getTextures();
 
 private:
     /**
@@ -146,9 +138,14 @@ private:
     std::vector<std::shared_ptr<AbstractMesh>> meshes;
     std::vector<BVH> bottomLevelBVHs;
     std::vector<Material> materials;
+    std::vector<std::unique_ptr<TextureData>> textures;
     std::vector<GraphicsObject> objects;
 
     std::vector<std::unique_ptr<TargetAnimatorBase>> targetAnimators;
+
+    void fillGraphicsObjectPointers();
+    void buildTopLevelBvh();
+    void updateSceneTime();
 
     /**
      * @brief Updates this->staticSceneData.triangleIndices with the provided indices. Does not check
@@ -190,7 +187,7 @@ private:
      * nodes. See also Scene::updateBottomLevelBVHNodes().
      * @param nodesConsumed nodes that are already updated
      * @param model model matrix of the Mesh
-     * @param meshId id of the mesh
+     * @param graphicsObjectId id of the graphics object
      * @param materialType material type of the mesh
      * @param genericProperty generic property of the mesh
      * @param albedo albedo of the mesh
@@ -198,7 +195,8 @@ private:
      * @param hasTexCoord positive if it has texture coordinates
      */
     void updateTopLevelLeafNodes(const int nodesConsumed,
-                                 const glm::mat4 &model, const MeshId meshId,
+                                 const glm::mat4 &model,
+                                 const GraphicsObjectId graphicsObjectId,
                                  const MaterialType materialType,
                                  const glm::vec4 &genericProperty,
                                  const glm::vec3 &albedo,

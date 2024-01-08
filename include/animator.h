@@ -8,6 +8,15 @@
 
 #include "glm/vec3.hpp"
 #include "glm/gtc/quaternion.hpp"
+#include "glm/gtx/compatibility.hpp"
+
+template<typename T>
+T lerp(const T &x, const T &y, float t) {
+    return glm::lerp(x, y, t);
+}
+
+template<>
+glm::quat lerp<glm::quat>(const glm::quat &x, const glm::quat &y, float t);
 
 /**
  * Cubic is actually a Catmull-Rom spline.
@@ -39,7 +48,7 @@ public:
         const auto valueBefore = regularlySampledValues.at(currentIndex);
         const auto valueAfter = regularlySampledValues.at(currentIndex + 1);
         const float u = (time - interpolationInterval * currentIndex) / interpolationInterval;
-        return (1 - u) * valueBefore + u * valueAfter;
+        return lerp<ValueT>(valueBefore, valueAfter, u);
     }
 
     void setKeyframe(float time, ValueT value) {
@@ -137,7 +146,7 @@ private:
 
             for (int i = 1; i < numSubdivisions; i++) {
                 const float u = ((float) i) / ((float) numSubdivisions);
-                const auto intermediateValue = lastValue + u * deltaValue;
+                const auto intermediateValue = lerp<ValueT>(lastValue, thisValue, u);
                 regularlySampledValues.push_back(intermediateValue);
             }
             regularlySampledValues.push_back(thisValue);

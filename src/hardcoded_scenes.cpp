@@ -19,9 +19,7 @@ std::unique_ptr<Scene> createCornellBoxScene(int width, int height) {
     return scene;
 }
 
-std::unique_ptr<Scene> createCornellBoxSceneWithAnimation(int width,
-                                                          int height) {
-    auto scene = createCornellBoxScene(width, height);
+void addCameraAnimation(Scene &scene) {
 
     auto animator = Animator<glm::vec3>();
     animator.interpolationType = InterpolationType::LINEAR;
@@ -34,8 +32,8 @@ std::unique_ptr<Scene> createCornellBoxSceneWithAnimation(int width,
 
     std::unique_ptr<TargetAnimatorBase> cameraPositionAnimator =
         std::make_unique<TargetAnimator<glm::vec3>>(
-            scene->getCamera().transform.translation, animator);
-    scene->addTargetAnimator(std::move(cameraPositionAnimator));
+            scene.getCamera().transform.translation, animator);
+    scene.addTargetAnimator(std::move(cameraPositionAnimator));
 
     auto animatorRotation = Animator<glm::quat>();
     animatorRotation.interpolationType = InterpolationType::LINEAR;
@@ -50,10 +48,45 @@ std::unique_ptr<Scene> createCornellBoxSceneWithAnimation(int width,
 
     std::unique_ptr<TargetAnimatorBase> cameraRotationAnimator =
         std::make_unique<TargetAnimator<glm::quat>>(
-            scene->getCamera().transform.rotation, animatorRotation);
-    scene->addTargetAnimator(std::move(cameraRotationAnimator));
+            scene.getCamera().transform.rotation, animatorRotation);
+    scene.addTargetAnimator(std::move(cameraRotationAnimator));
+}
 
-    return scene;
+void addObjectAnimationForHardcodedScene(Scene &scene) {
+
+    GraphicsObjectId graphicsObjectId = 7; // which one is this? maybe the box itself?
+    auto& graphicsObject = scene.getGraphicsObject(graphicsObjectId);
+
+    auto positionAnimator = Animator<glm::vec3>();
+    positionAnimator.interpolationType = InterpolationType::LINEAR;
+    positionAnimator.setKeyframe(0.0f, graphicsObject.transform.translation);
+    //positionAnimator.setKeyframe(5.0f, graphicsObject.transform.translation + glm::vec3(25.0f, 0.0f, 0.0f));
+    positionAnimator.setKeyframe(10.0f, graphicsObject.transform.translation + glm::vec3(0.0f, -40.0f, 0.0f));
+    //positionAnimator.setKeyframe(15.0f, graphicsObject.transform.translation - glm::vec3(25.0f, 0.0f, 0.0f));
+    //positionAnimator.setKeyframe(20.0f, graphicsObject.transform.translation);
+    positionAnimator.calculateInterpolationPoints();
+
+    std::unique_ptr<TargetAnimatorBase> positionTargetAnimator =
+            std::make_unique<TargetAnimator<glm::vec3>>(
+                    graphicsObject.transform.translation, positionAnimator);
+    scene.addTargetAnimator(std::move(positionTargetAnimator));
+
+
+    GraphicsObjectId graphicsObjectId2 = 5; // which one is this? maybe the box itself?
+    auto& graphicsObject2 = scene.getGraphicsObject(graphicsObjectId2);
+
+    auto rotationAnimator = Animator<glm::quat>();
+    rotationAnimator.interpolationType = InterpolationType::LINEAR;
+    rotationAnimator.setKeyframe(0.0f, graphicsObject2.transform.rotation);
+    rotationAnimator.setKeyframe(10.0f,
+         glm::normalize(glm::angleAxis(glm::radians(90.0f), glm::vec3(0,1,0))) * graphicsObject2.transform.rotation);
+    rotationAnimator.calculateInterpolationPoints();
+
+    std::unique_ptr<TargetAnimatorBase> rotationTargetAnimator =
+            std::make_unique<TargetAnimator<glm::quat>>(
+                    graphicsObject2.transform.rotation, rotationAnimator);
+    scene.addTargetAnimator(std::move(rotationTargetAnimator));
+
 }
 
 void initCornellBoxMeshData(Scene &scene) {
@@ -98,15 +131,21 @@ void initCornellBoxMeshData(Scene &scene) {
 
     checkFilesExist(filePaths);
 
+    // create textures
+    TextureId bricksTextureId = scene.addTexture(std::make_unique<FileTextureData>(bricksJpgPath));
+    TextureId algTextureId = scene.addTexture(std::make_unique<FileTextureData>(greenAlgPngPath));
+
     // create materials
     int diffuseMaterialId = scene.addMaterial(
         {MaterialType::DIFFUSE, glm::vec3(0.5f), glm::vec4(0.0f)});
     int diffuseMaterialWithTextureId =
         scene.addMaterial({MaterialType::DIFFUSE, glm::vec3(1.0f, 0.0f, 0.0f),
-                           glm::vec4(0.0f), TextureType::BITMAP});
+                           glm::vec4(0.0f, 0.0f, 0.0f, static_cast<float>(bricksTextureId)),
+                           TextureType::BITMAP});
     int diffuseMaterialWithTexture2Id =
         scene.addMaterial({MaterialType::DIFFUSE, glm::vec3(0.0f, 1.0f, 0.0f),
-                           glm::vec4(0.0f), TextureType::BITMAP});
+                           glm::vec4(0.0f, 0.0f, 0.0f, static_cast<float>(algTextureId)),
+                           TextureType::BITMAP});
     int emitterMaterialId = scene.addMaterial(
         {MaterialType::EMITTER, glm::vec3(40.0f), glm::vec4(0.0f)});
     int dielectricMaterialId =
@@ -131,12 +170,10 @@ void initCornellBoxMeshData(Scene &scene) {
     auto cBoxRedMesh = std::make_shared<vkMesh::ObjMesh>();
     cBoxRedMesh->load(cBoxRedPath);
     auto cBoxRedMeshIndex = scene.addMesh(cBoxRedMesh);
-    scene.meshIdToImagePath[cBoxRedMeshIndex] = bricksJpgPath;
 
     auto cBoxGreenMesh = std::make_shared<vkMesh::ObjMesh>();
     cBoxGreenMesh->load(cBoxGreenPath);
     auto cBoxGreenMeshIndex = scene.addMesh(cBoxGreenMesh);
-    scene.meshIdToImagePath[cBoxGreenMeshIndex] = greenAlgPngPath;
 
     auto smallBox = std::make_shared<vkMesh::ObjMesh>();
     smallBox->load(smallBoxPath);
@@ -160,28 +197,29 @@ void initCornellBoxMeshData(Scene &scene) {
 
     // create graphics objects, can reuse materials and meshes arbitrarily
     scene.addGraphicsObject(
-        GraphicsObject(cBoxBaseMeshIndex, diffuseMaterialId, glm::mat4(1.0f)));
+        GraphicsObject(cBoxBaseMeshIndex, diffuseMaterialId, Transform()));
     scene.addGraphicsObject(GraphicsObject(
-        cBoxRedMeshIndex, diffuseMaterialWithTextureId, glm::mat4(1.0f)));
+        cBoxRedMeshIndex, diffuseMaterialWithTextureId, Transform()));
     scene.addGraphicsObject(GraphicsObject(
-        cBoxGreenMeshIndex, diffuseMaterialWithTexture2Id, glm::mat4(1.0f)));
+        cBoxGreenMeshIndex, diffuseMaterialWithTexture2Id, Transform()));
     scene.addGraphicsObject(
-        GraphicsObject(smallBoxMeshIndex, diffuseMaterialId, glm::mat4(1.0f)));
+        GraphicsObject(smallBoxMeshIndex, diffuseMaterialId, Transform()));
 
-    auto smallBox2Transform = glm::scale(
-        glm::translate(glm::mat4(1.0f), glm::vec3(-10.0f, 0.0f, 0.0f)),
-        glm::vec3(0.5f));
+    Transform smallBox2Transform;
+    smallBox2Transform.translation = glm::vec3(-10.0f, 0.0f, 0.0f);
+    smallBox2Transform.scale = glm::vec3(0.5f);
+
     scene.addGraphicsObject(GraphicsObject(smallBoxMeshIndex, diffuseMaterialId,
                                            smallBox2Transform));
 
     scene.addGraphicsObject(
-        GraphicsObject(bunnyMeshIndex, smoothConductorId, glm::mat4(1.0f)));
+        GraphicsObject(bunnyMeshIndex, smoothConductorId, Transform()));
     scene.addGraphicsObject(
-        GraphicsObject(largeBoxMeshIndex, diffuseMaterialId, glm::mat4(1.0f)));
+        GraphicsObject(largeBoxMeshIndex, diffuseMaterialId, Transform()));
     scene.addGraphicsObject(
-        GraphicsObject(emitterMeshIndex, emitterMaterialId, glm::mat4(1.0f)));
+        GraphicsObject(emitterMeshIndex, emitterMaterialId, Transform()));
     scene.addGraphicsObject(
-        GraphicsObject(dragonMeshIndex, dielectricMaterialId, glm::mat4(1.0f)));
+        GraphicsObject(dragonMeshIndex, dielectricMaterialId, Transform()));
 
     scene.initBVHsAndTriangleData();
 }
