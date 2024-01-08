@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include "config.h"
 #include "input_handler.h"
 #include "mesh.h"
@@ -68,7 +69,7 @@ struct StaticSceneData {
     std::vector<LinearBVHNode> bottomLevelBVH;
     std::vector<uint32_t> triangleIndices;
     std::vector<uint32_t> objMeshIndices;
-    std::unordered_map<GraphicsObjectId, TopLevelLeafNode> graphicsObjectIdToTopLevelLeafNode;
+    std::map<GraphicsObjectId, TopLevelLeafNode> graphicsObjectIdToTopLevelLeafNode;
     std::vector<EmitterData> emitterData;
 };
 

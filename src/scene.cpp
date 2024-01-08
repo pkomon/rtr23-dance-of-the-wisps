@@ -184,7 +184,6 @@ void Scene::initBVHsAndTriangleData() {
     }
 
     buildTopLevelBvh();
-    return;
 }
 
 MeshId Scene::addMesh(const std::shared_ptr<AbstractMesh> &mesh) {

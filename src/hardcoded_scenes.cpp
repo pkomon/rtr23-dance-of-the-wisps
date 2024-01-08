@@ -19,9 +19,7 @@ std::unique_ptr<Scene> createCornellBoxScene(int width, int height) {
     return scene;
 }
 
-std::unique_ptr<Scene> createCornellBoxSceneWithCameraAnimation(int width,
-                                                                int height) {
-    auto scene = createCornellBoxScene(width, height);
+void addCameraAnimation(Scene &scene) {
 
     auto animator = Animator<glm::vec3>();
     animator.interpolationType = InterpolationType::LINEAR;
@@ -34,8 +32,8 @@ std::unique_ptr<Scene> createCornellBoxSceneWithCameraAnimation(int width,
 
     std::unique_ptr<TargetAnimatorBase> cameraPositionAnimator =
         std::make_unique<TargetAnimator<glm::vec3>>(
-            scene->getCamera().transform.translation, animator);
-    scene->addTargetAnimator(std::move(cameraPositionAnimator));
+            scene.getCamera().transform.translation, animator);
+    scene.addTargetAnimator(std::move(cameraPositionAnimator));
 
     auto animatorRotation = Animator<glm::quat>();
     animatorRotation.interpolationType = InterpolationType::LINEAR;
@@ -50,49 +48,45 @@ std::unique_ptr<Scene> createCornellBoxSceneWithCameraAnimation(int width,
 
     std::unique_ptr<TargetAnimatorBase> cameraRotationAnimator =
         std::make_unique<TargetAnimator<glm::quat>>(
-            scene->getCamera().transform.rotation, animatorRotation);
-    scene->addTargetAnimator(std::move(cameraRotationAnimator));
-
-    return scene;
+            scene.getCamera().transform.rotation, animatorRotation);
+    scene.addTargetAnimator(std::move(cameraRotationAnimator));
 }
 
-std::unique_ptr<Scene> createCornellBoxSceneWithObjectAnimation(int width, int height) {
-    auto scene = createCornellBoxScene(width, height);
-    GraphicsObjectId graphicsObjectId = 4; // which one is this? maybe the box itself?
-    auto& graphicsObject = scene->getGraphicsObject(graphicsObjectId);
+void addObjectAnimationForHardcodedScene(Scene &scene) {
+
+    GraphicsObjectId graphicsObjectId = 7; // which one is this? maybe the box itself?
+    auto& graphicsObject = scene.getGraphicsObject(graphicsObjectId);
 
     auto positionAnimator = Animator<glm::vec3>();
     positionAnimator.interpolationType = InterpolationType::LINEAR;
     positionAnimator.setKeyframe(0.0f, graphicsObject.transform.translation);
-    positionAnimator.setKeyframe(5.0f, graphicsObject.transform.translation + glm::vec3(25.0f, 0.0f, 0.0f));
-    positionAnimator.setKeyframe(10.0f, graphicsObject.transform.translation);
-    positionAnimator.setKeyframe(15.0f, graphicsObject.transform.translation - glm::vec3(25.0f, 0.0f, 0.0f));
-    positionAnimator.setKeyframe(20.0f, graphicsObject.transform.translation);
+    //positionAnimator.setKeyframe(5.0f, graphicsObject.transform.translation + glm::vec3(25.0f, 0.0f, 0.0f));
+    positionAnimator.setKeyframe(10.0f, graphicsObject.transform.translation + glm::vec3(0.0f, -40.0f, 0.0f));
+    //positionAnimator.setKeyframe(15.0f, graphicsObject.transform.translation - glm::vec3(25.0f, 0.0f, 0.0f));
+    //positionAnimator.setKeyframe(20.0f, graphicsObject.transform.translation);
     positionAnimator.calculateInterpolationPoints();
 
     std::unique_ptr<TargetAnimatorBase> positionTargetAnimator =
             std::make_unique<TargetAnimator<glm::vec3>>(
                     graphicsObject.transform.translation, positionAnimator);
-    scene->addTargetAnimator(std::move(positionTargetAnimator));
+    scene.addTargetAnimator(std::move(positionTargetAnimator));
 
 
     GraphicsObjectId graphicsObjectId2 = 5; // which one is this? maybe the box itself?
-    auto& graphicsObject2 = scene->getGraphicsObject(graphicsObjectId2);
+    auto& graphicsObject2 = scene.getGraphicsObject(graphicsObjectId2);
 
     auto rotationAnimator = Animator<glm::quat>();
     rotationAnimator.interpolationType = InterpolationType::LINEAR;
-    rotationAnimator.setKeyframe(0.0f, graphicsObject.transform.rotation);
+    rotationAnimator.setKeyframe(0.0f, graphicsObject2.transform.rotation);
     rotationAnimator.setKeyframe(10.0f,
-         glm::normalize(glm::angleAxis(glm::radians(180.0f), glm::vec3(0,1,0)) * graphicsObject.transform.rotation));
+         glm::normalize(glm::angleAxis(glm::radians(90.0f), glm::vec3(0,1,0))) * graphicsObject2.transform.rotation);
     rotationAnimator.calculateInterpolationPoints();
 
     std::unique_ptr<TargetAnimatorBase> rotationTargetAnimator =
             std::make_unique<TargetAnimator<glm::quat>>(
                     graphicsObject2.transform.rotation, rotationAnimator);
-    scene->addTargetAnimator(std::move(rotationTargetAnimator));
+    scene.addTargetAnimator(std::move(rotationTargetAnimator));
 
-
-    return scene;
 }
 
 void initCornellBoxMeshData(Scene &scene) {
