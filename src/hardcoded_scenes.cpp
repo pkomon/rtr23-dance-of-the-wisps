@@ -121,6 +121,8 @@ void initCornellBoxMeshData(Scene &scene) {
     filePaths.push_back(bunnyPath);
     std::string dragonPath = cornellBoxDirPath + "\\dragon_low_poly.obj";
     filePaths.push_back(dragonPath);
+    std::string smallSpherePath = cornellBoxDirPath + "\\small_sphere.obj";
+    filePaths.push_back(smallSpherePath);
 
     // textures paths
     std::string bricksJpgPath = texturesPathStr + "\\bricks.jpg";
@@ -138,14 +140,14 @@ void initCornellBoxMeshData(Scene &scene) {
     // create materials
     int diffuseMaterialId = scene.addMaterial(
         {MaterialType::DIFFUSE, glm::vec3(0.5f), glm::vec4(0.0f)});
-    int diffuseMaterialWithTextureId =
-        scene.addMaterial({MaterialType::DIFFUSE, glm::vec3(1.0f, 0.0f, 0.0f),
-                           glm::vec4(0.0f, 0.0f, 0.0f, static_cast<float>(bricksTextureId)),
-                           TextureType::BITMAP});
-    int diffuseMaterialWithTexture2Id =
-        scene.addMaterial({MaterialType::DIFFUSE, glm::vec3(0.0f, 1.0f, 0.0f),
-                           glm::vec4(0.0f, 0.0f, 0.0f, static_cast<float>(algTextureId)),
-                           TextureType::BITMAP});
+    int diffuseMaterialWithTextureId = scene.addMaterial(
+        {MaterialType::DIFFUSE, glm::vec3(1.0f, 0.0f, 0.0f),
+         glm::vec4(0.0f, 0.0f, 0.0f, static_cast<float>(bricksTextureId)),
+         glm::vec4(0.0f), TextureType::BITMAP});
+    int diffuseMaterialWithTexture2Id = scene.addMaterial(
+        {MaterialType::DIFFUSE, glm::vec3(0.0f, 1.0f, 0.0f),
+         glm::vec4(0.0f, 0.0f, 0.0f, static_cast<float>(algTextureId)),
+         glm::vec4(0.0f), TextureType::BITMAP});
     int emitterMaterialId = scene.addMaterial(
         {MaterialType::EMITTER, glm::vec3(40.0f), glm::vec4(0.0f)});
     int dielectricMaterialId =
@@ -155,12 +157,21 @@ void initCornellBoxMeshData(Scene &scene) {
         {MaterialType::MIRROR, glm::vec3(0.0f), glm::vec4(0.0f)});
 
     // Gold value, taken from:
-    // https://chris.hindefjord.se/resources/rgb-ior-metals/ IOR (real part)
-    // albedo: 0.18299	0.42108	1.37340 IOR (imaginary part)
-    // albedo: 3.4242	2.34590	1.77040
+    // https://chris.hindefjord.se/resources/rgb-ior-metals/
+    // IOR (real part), albedo: 0.18299 0.42108 1.37340
+    // IOR (imaginary part), albedo: 3.4242 2.34590 1.77040
     int smoothConductorId = scene.addMaterial(
         {MaterialType::SMOOTH_CONDUCTOR, glm::vec3(0.18299, 0.42108, 1.37340),
          glm::vec4(3.4242, 2.34590, 1.77040, 0.0)});
+
+    // Copper value, taken from:
+    // https://chris.hindefjord.se/resources/rgb-ior-metals/
+    // IOR (real part), albedo: 0.27105 0.67693 1.31640
+    // IOR (imaginary part), albedo: 3.60920 2.62480 2.29210
+    int roughConductorMaterialId = scene.addMaterial(
+        {MaterialType::ROUGH_CONDUCTOR, glm::vec3(0.27105, 0.67693, 1.31640),
+         glm::vec4(3.60920, 2.62480, 2.29210, 0.0),
+         glm::vec4(0.3, 0.3, 0.0, 0.0)});
 
     // load meshes
     auto cBoxBaseMesh = std::make_shared<vkMesh::ObjMesh>();
@@ -195,6 +206,10 @@ void initCornellBoxMeshData(Scene &scene) {
     lightPanelMesh->load(lightPanelPath);
     auto emitterMeshIndex = scene.addMesh(lightPanelMesh);
 
+    auto smallSphereMesh = std::make_shared<vkMesh::ObjMesh>();
+    smallSphereMesh->load(smallSpherePath);
+    auto smallSphereMeshIndex = scene.addMesh(smallSphereMesh);
+
     // create graphics objects, can reuse materials and meshes arbitrarily
     scene.addGraphicsObject(
         GraphicsObject(cBoxBaseMeshIndex, diffuseMaterialId, Transform()));
@@ -220,6 +235,8 @@ void initCornellBoxMeshData(Scene &scene) {
         GraphicsObject(emitterMeshIndex, emitterMaterialId, Transform()));
     scene.addGraphicsObject(
         GraphicsObject(dragonMeshIndex, dielectricMaterialId, Transform()));
+    scene.addGraphicsObject(GraphicsObject(
+        smallSphereMeshIndex, roughConductorMaterialId, Transform()));
 
     scene.initBVHsAndTriangleData();
 }
