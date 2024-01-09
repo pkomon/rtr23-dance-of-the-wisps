@@ -60,7 +60,7 @@ Config readConfigFromFile(const std::filesystem::path& path) {
 
 void printConfig(const Config &config) {
     std::cout << "Config:"
-            << "n\twidth: " << config.width
+            << "\n\twidth: " << config.width
             << "\n\theight: " << config.height
             << "\n\tsamples per pixel: " << config.samplesPerPixel
             << "\n\tmax ray bounces: " << config.maxRayBounces
