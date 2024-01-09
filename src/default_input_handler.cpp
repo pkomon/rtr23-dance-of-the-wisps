@@ -24,7 +24,22 @@ void DefaultInputHandler::keyCallback(int key, int scancode, int action, int mod
         isShiftPressed = action != GLFW_RELEASE;
     } else if (key == GLFW_KEY_LEFT_CONTROL) {
         isCtrlPressed = action != GLFW_RELEASE;
-    } else if (key == GLFW_KEY_SPACE) {
+    } else if (key == GLFW_KEY_SPACE && action == GLFW_RELEASE) {
+        isPaused = !isPaused;
+        std::cout << "paused: " << isPaused << std::endl;
+
+        if (isPaused) {
+            scene->setUpdateEnabled(false);
+
+            auto now = std::chrono::steady_clock::now();
+            timeSinceAnimationStart = now - scene->startTime;
+        } else {
+            scene->setUpdateEnabled(true);
+
+            auto now = std::chrono::steady_clock::now();
+            scene->startTime = now - timeSinceAnimationStart;
+        }
+    } else if (key == GLFW_KEY_R && action == GLFW_RELEASE) {
         scene->startTime = std::chrono::high_resolution_clock::now();
     }
 }

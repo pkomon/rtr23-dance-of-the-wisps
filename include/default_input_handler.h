@@ -11,11 +11,14 @@ class LogInputHandler : public InputHandler {
 // TODO find better name
 class DefaultInputHandler : public InputHandler {
 public:
-    DefaultInputHandler(Scene* scene);
+    DefaultInputHandler(Scene *scene);
 
     void keyCallback(int key, int scancode, int action, int mods) override;
+
     void cursorPosCallback(double xPos, double yPos) override;
+
     void mouseButtonCallback(int button, int action, int mods) override;
+
     void scrollCallback(double xOffset, double yOffset) override;
 
 private:
@@ -26,11 +29,14 @@ private:
 
     void updateCamera();
 
-    Scene* scene;
+    Scene *scene;
     bool isLeftMousePressed = false;
     bool isShiftPressed = false;
     bool isCtrlPressed = false;
     double xPosLast;
     double yPosLast;
     glm::vec3 rotationCenter = glm::vec3(0.0f);
+
+    bool isPaused = false;
+    std::chrono::steady_clock::duration timeSinceAnimationStart;
 };

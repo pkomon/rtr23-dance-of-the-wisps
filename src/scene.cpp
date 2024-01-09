@@ -279,6 +279,10 @@ const StaticSceneData &Scene::getStaticSceneData() const {
 }
 
 void Scene::update() {
+    if (!updateEnabled) {
+        return;
+    }
+
     updateSceneTime();
 
     for (const auto& targetAnimatorPtr : targetAnimators) {
@@ -301,4 +305,8 @@ std::vector<std::unique_ptr<TextureData>> &Scene::getTextures() {
 
 GraphicsObject &Scene::getGraphicsObject(GraphicsObjectId id) {
     return objects.at(id);
+}
+
+void Scene::setUpdateEnabled(bool enabled) {
+    this->updateEnabled = enabled;
 }

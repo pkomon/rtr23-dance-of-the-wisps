@@ -123,6 +123,8 @@ public:
 
     std::vector<std::unique_ptr<TextureData>> &getTextures();
 
+    void setUpdateEnabled(bool enabled);
+
 private:
     /**
      * Used by shader for rendering. Transferred (member-wise) to GPU only once.
@@ -143,6 +145,8 @@ private:
     std::vector<GraphicsObject> objects;
 
     std::vector<std::unique_ptr<TargetAnimatorBase>> targetAnimators;
+
+    bool updateEnabled = true;
 
     void fillGraphicsObjectPointers();
     void buildTopLevelBvh();
