@@ -1,0 +1,8 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "samplesPerPixel": 2,
+  "maxRayBounces": 3,
+  "sceneFilePath": "models/cornell_box/cornell_box_scene_animated.glb",
+  "filterType": "Gaussian"
+}
