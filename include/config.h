@@ -48,18 +48,18 @@ struct LinearBVHNode {
 struct TopLevelLeafNode {
     glm::mat4 model;
     glm::mat4 inverseModel;
-    // The use case are:
+    // (**mainProperties**) The use case are:
     //      *  - x: bottomLevelRootIndex
     //      *  - y: materialType of the bottom level.
     //      *  - z: textureType of the bottom level.
     //      *  - w: positive integer if it has texture coordinates.
     glm::vec<4, int> mainProperties;
-    // The use case are:
+    // (**genericProperty**) The use case are:
     //      * 1. Parameter for material type:
     //      *  - MaterialType.DIFFUSE:
     //      *    - w: Texture index. (cast to int)
     //      *  - MaterialType.MIRROR: no use case.
-    //      *  - MaterialType.SMOOTH_CONDUCTOR_TYPE:
+    //      *  - MaterialType.SMOOTH_CONDUCTOR:
     //      *    - x: Red component of imaginary index of refraction.
     //      *    - y: Green component of imaginary index of refraction.
     //      *    - z: Blue component of imaginary index of refraction.
@@ -69,6 +69,14 @@ struct TopLevelLeafNode {
     //      *    - x: Index of refraction.
     //      *    - Rest: Padding.
     glm::vec4 genericProperty;
+    // (**genericProperty2**) The use case are:
+    //      * 1. Parameter for material type:
+    //      *  - MaterialType.ROUGH_CONDUCTOR:
+    //      *    - x: roughness term for x
+    //      *    - y: roughness term for y
+    //      *    - Rest: Padding.
+    //      *  - Rest: None:
+    glm::vec4 genericProperty2;
     glm::vec4 albedo;
 };
 
@@ -92,6 +100,13 @@ enum class MaterialType {
     DIELECTRIC = 2,
     EMITTER = 3,
     MIRROR = 4,
+    // The counter part of Smooth Conductor BRDF. We again very closely follow
+    // the PBRT implementation. We employ Trowbridge-Reitz 75 (a.k.a GGX Walter
+    // et al. 07) distribtution to obtain a microfacet normal distribution. PBRT
+    // names rough conductors also the Torrance-Sparrow BRDF. Beware that, as
+    // in Mitsuba (Jakob et al.), we divide conductors into two different
+    // types: rough and smooth conductors.
+    ROUGH_CONDUCTOR = 5,
 };
 
 enum class FilterType {

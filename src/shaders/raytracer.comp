@@ -30,6 +30,7 @@ const int SMOOTH_CONDUCTOR_TYPE = 1;
 const int DIELECTRIC_TYPE = 2;
 const int EMITTER_TYPE = 3;
 const int MIRROR_TYPE = 4;
+const int ROUGH_CONDUCTOR_TYPE = 5;
 
 // Texture Types
 const int UNDEFINED_TEXTURE = 0;
@@ -106,14 +107,12 @@ struct Frame {
 struct Intersection {
     vec3 p;
     float t;
-    vec4 genericProperty;
-    // The use case are:
+    // (**genericProperty**) The use case are:
     //      * 1. Parameter for material type:
-    //      *  - MaterialType.DIFFUSE: no use case.
-    //      *    - w: Texture index. (cast to int, only used if textureType is BITMAP)
-    //      *    - Rest: Padding.
+    //      *  - MaterialType.DIFFUSE:
+    //      *    - w: Texture index. (cast to int)
     //      *  - MaterialType.MIRROR: no use case.
-    //      *  - MaterialType.SMOOTH_CONDUCTOR_TYPE:
+    //      *  - MaterialType.SMOOTH_CONDUCTOR:
     //      *    - x: Red component of imaginary index of refraction.
     //      *    - y: Green component of imaginary index of refraction.
     //      *    - z: Blue component of imaginary index of refraction.
@@ -122,6 +121,15 @@ struct Intersection {
     //      *  - MaterialType.Dielectric:
     //      *    - x: Index of refraction.
     //      *    - Rest: Padding.
+    vec4 genericProperty;
+    // (**genericProperty2**) The use case are:
+    //      * 1. Parameter for material type:
+    //      *  - MaterialType.ROUGH_CONDUCTOR:
+    //      *    - x: roughness term for x
+    //      *    - y: roughness term for y
+    //      *    - Rest: Padding.
+    //      *  - Rest: None:
+    vec4 genericProperty2;
     vec3 albedo;
     int materialType;
     Frame shadingFrame;   // based on the shading normal
@@ -158,20 +166,18 @@ struct BVHNode {
 struct TopLevelLeafNode {
     mat4 model;
     mat4 inverseModel;
-    ivec4 mainProperties;
-    // The use case are:
+    // (**mainProperties**) The use case are:
     //      *  - x: bottomLevelRootIndex
     //      *  - y: materialType of the bottom level.
     //      *  - z: textureType of the bottom level.
     //      *  - w: positive integer if it has texture coordinates.
-    vec4 genericProperty;
-    // The use case are:
+    ivec4 mainProperties;
+    // (**genericProperty**) The use case are:
     //      * 1. Parameter for material type:
-    //      *  - MaterialType.DIFFUSE: no use case.
+    //      *  - MaterialType.DIFFUSE:
     //      *    - w: Texture index. (cast to int)
-    //      *    - Rest: Padding.
     //      *  - MaterialType.MIRROR: no use case.
-    //      *  - MaterialType.SMOOTH_CONDUCTOR_TYPE:
+    //      *  - MaterialType.SMOOTH_CONDUCTOR:
     //      *    - x: Red component of imaginary index of refraction.
     //      *    - y: Green component of imaginary index of refraction.
     //      *    - z: Blue component of imaginary index of refraction.
@@ -180,6 +186,15 @@ struct TopLevelLeafNode {
     //      *  - MaterialType.Dielectric:
     //      *    - x: Index of refraction.
     //      *    - Rest: Padding.
+    vec4 genericProperty;
+    // (**genericProperty2**) The use case are:
+    //      * 1. Parameter for material type:
+    //      *  - MaterialType.ROUGH_CONDUCTOR:
+    //      *    - x: roughness term for x
+    //      *    - y: roughness term for y
+    //      *    - Rest: Padding.
+    //      *  - Rest: None:
+    vec4 genericProperty2;
     vec4 albedo;
 };
 
@@ -204,6 +219,15 @@ struct EmitterRecord {
 struct Complex {
     float real; // real number
     float im; // imaginary number
+};
+
+/**
+* Represents a microfacet distribution.
+* Also known as GGX by Walter et al. 2007.
+* See also PBRT, Pharr et al., 4th Ed., Ch. 9.6
+*/
+struct TrowbridgeReitzDistribution {
+    vec2 alpha;
 };
 
 // thread operations (hmm... there might be better numbers here. e.g. different
@@ -272,16 +296,29 @@ float computeLightPdf(EmitterRecord eRec);
 
 // BSDF related
 void sampleBSDF(inout BSDFRecord bRec, Intersection its);
-vec3 evalBSDF(Intersection its);
-float evalBSDFPdf(int materialType, BSDFRecord bRec);
+vec3 evalBSDF(Intersection its, BSDFRecord bRec);
+float evalBSDFPdf(Intersection its, BSDFRecord bRec);
 vec3 evalTexture(Intersection its);
 bool computeRefraction(inout BSDFRecord bRec, vec3 normal);
 float fresnelDielectric(float cosThetaIncident, float eta);
-bool isSpecular(int materialType);
+bool isPerfectlySpecular(int materialType);
 vec3 fresnelConductorVec(float cosThetaIncident, vec3 eta, vec3 k);
 float fresnelConductorComplex(float cosThetaIncident, Complex eta);
 float balanceHeuristic(float nf, float fPdf, float ng, float gPdf);
 float powerHeuristic(float nf, float fPdf, float ng, float gPdf);
+float evalTrowbridgeReitzDistribution(TrowbridgeReitzDistribution distr,
+                                      vec3 microfacetNormal);
+float evalTrowbridgeReitzMasking(TrowbridgeReitzDistribution distr, vec3 omega);
+float evalTrowbridgeReitzAuxiliary(TrowbridgeReitzDistribution distr,
+                                   vec3 omega);
+float evalTrowbridgeReitzMaskingShadowing(TrowbridgeReitzDistribution distr,
+                                          vec3 omegaIncident,
+                                          vec3 omegaOutgoing);
+float evalTrowbridgeReitzPDF(TrowbridgeReitzDistribution distr,
+                             vec3 omega, vec3 microfacetNormal);
+vec3 sampleTrowbridgeReitzMicrofacetNormals(TrowbridgeReitzDistribution distr,
+                                            vec3 omega);
+
 
 // Intersection tests
 bool isBoundingBoxHit(Ray ray, BVHNode node, vec3 invDir);
@@ -311,6 +348,7 @@ vec3 frameToWorld(Frame frame, vec3 v);
 float cosThetaInLocalFrame(vec3 v);
 float sinThetaInLocalFrame(vec3 v);
 float tanThetaInLocalFrame(vec3 v);
+float tan2ThetaInLocalFrame(vec3 v);
 float sinTheta2InLocalFrame(vec3 v);
 float sinPhiInLocalFrame(vec3 v);
 float cosPhiInLocalFrame(vec3 v);
@@ -592,7 +630,7 @@ vec3 LiMIS(Ray r) {
         bRec.wi = normalize(frameToLocal(its.shadingFrame, -ray.direction));
         const float cosTheta = cosThetaInLocalFrame(bRec.wi);
         const float absCosTheta = abs(cosTheta);
-        if (!isSpecular(its.materialType)) {
+        if (!isPerfectlySpecular(its.materialType)) {
             if (cosTheta < 1e-4) {
                 break;
             }
@@ -619,11 +657,11 @@ vec3 LiMIS(Ray r) {
                 const float lightPdf = 1.0 / computeLightPdf(eRec);
 
                 sampleBSDF(bRec, its);
-                const float bsdfPdf = evalBSDFPdf(its.materialType, bRec);
+                const float bsdfPdf = evalBSDFPdf(its, bRec);
                 const float misWeight = powerHeuristic(1.0, lightPdf, 1.0,
                                                         bsdfPdf);
 
-                L += throughput * evalBSDF(its) * evalEmitter(shadowIts)
+                L += throughput * evalBSDF(its, bRec) * evalEmitter(shadowIts)
                    * absCosTheta * misWeight;
             }
         }
@@ -634,11 +672,11 @@ vec3 LiMIS(Ray r) {
         if (!bRec.isValidSample) {
             break;
         }
-        throughput *= bRec.f * absCosTheta;
+        throughput *= bRec.f;
         if (isNearZero(throughput, 1e-4)) {
             break;
         }
-        const float bsdfPdf = evalBSDFPdf(its.materialType, bRec);
+        const float bsdfPdf = evalBSDFPdf(its, bRec);
 
         // initialize new ray
         ray.origin = its.p;
@@ -743,7 +781,7 @@ vec3 LiDirectBSDFSampling(Ray ray) {
     BSDFRecord bRec;
     bRec.wi = localWi;
     sampleBSDF(bRec, its);
-    float pdf = evalBSDFPdf(its.materialType, bRec);
+    float pdf = evalBSDFPdf(its, bRec);
     if (pdf < 1e-4f) {
         return vec3(0.0);
     }
@@ -762,7 +800,7 @@ vec3 LiDirectBSDFSampling(Ray ray) {
         return vec3(0.0);
     }
 
-    vec3 f = evalBSDF(its) * evalEmitter(shadowIts) * absCosTheta;
+    vec3 f = evalBSDF(its, bRec) * evalEmitter(shadowIts) * absCosTheta;
     return f / pdf;
 }
 
@@ -811,7 +849,10 @@ vec3 LiDirectLightSampling(Ray ray) {
         return vec3(0.0);
     }
 
-    vec3 f = evalBSDF(its) * evalEmitter(shadowIts) * absCosTheta;
+    BSDFRecord bRec;
+    bRec.wi = localWi;
+    sampleBSDF(bRec, its);
+    vec3 f = evalBSDF(its, bRec) * evalEmitter(shadowIts) * absCosTheta;
     return f / lightPdf;
 }
 
@@ -854,7 +895,7 @@ vec3 LiNEE(Ray r) {
         const float cosTheta = cosThetaInLocalFrame(bRec.wi);
         const float absCosTheta = abs(cosTheta);
         if (depth > 0 && !bRec.isSpecular) {
-            if (!isSpecular(its.materialType) && cosTheta < 1e-4) {
+            if (!isPerfectlySpecular(its.materialType) && cosTheta < 1e-4) {
                 break;
             }
 
@@ -898,12 +939,12 @@ vec3 LiNEE(Ray r) {
             break;
         }
 
-        throughput *= bRec.f * absCosTheta;
+        throughput *= bRec.f;
         if (isNearZero(throughput, 1e-4)) {
             break;
         }
 
-        const float bsdfPdf = evalBSDFPdf(its.materialType, bRec);
+        const float bsdfPdf = evalBSDFPdf(its, bRec);
         if (bsdfPdf > 1e-4) {
             throughput /= bsdfPdf;
         }
@@ -975,11 +1016,11 @@ vec3 LiBSDFSampling(Ray r) {
 
         sampleBSDF(bRec, its);
 
-        float pdf = evalBSDFPdf(its.materialType, bRec);
+        float pdf = evalBSDFPdf(its, bRec);
         if (pdf < 1e-4f) {
             break;
         }
-        throughput *= evalBSDF(its) * absCosTheta / pdf;
+        throughput *= evalBSDF(its, bRec) * absCosTheta / pdf;
 
         ray.origin = its.p;
         if (its.materialType == DIFFUSE_TYPE) {
@@ -1110,6 +1151,7 @@ bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
         its.textureType = leafNode.mainProperties.z;
         its.albedo = leafNode.albedo.xyz;
         its.genericProperty = leafNode.genericProperty;
+        its.genericProperty2 = leafNode.genericProperty2;
 
         // Find the barycentric coordinates
         const float uvSum = u + v;
@@ -1281,7 +1323,7 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
             return;
         }
         bRec.wo = squareToCosineHemisphere(sample2D);
-        bRec.f = INV_PI * evalTexture(its);
+        bRec.f = INV_PI * evalTexture(its) * abs(cosTheta);
     }  else if (its.materialType == SMOOTH_CONDUCTOR_TYPE) {
         bRec.isSpecular = true;
         if (cosTheta <= 0.0) {
@@ -1319,6 +1361,7 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
         if (randFloat < probReflectance / (probReflectance + probTranmission)) {
             // sample perfect specular dielectric BRDF
             bRec.wo = vec3(-bRec.wi.x, -bRec.wi.y, bRec.wi.z);
+            bRec.f = vec3(fresnelReflectance / abs(cosTheta));
         } else {
             // sample perfect specular dielectric BTDF
             const vec3 normal = vec3(0.0, 0.0, 1.0);
@@ -1327,9 +1370,11 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
                 // should not happen, but due to numerical errors might happen
                 // we decide that it's internal reflection
                 bRec.wo = vec3(-bRec.wi.x, -bRec.wi.y, bRec.wi.z);
+                bRec.f = vec3(fresnelReflectance / abs(cosTheta));
             } else {
                 // refraction computed successfully for bRec.wo
-                return;
+                bRec.f = vec3(fresnelTransmittance / abs(cosTheta));
+                bRec.f /= (bRec.eta * bRec.eta);
             }
         }
     } else if (its.materialType == MIRROR_TYPE) {
@@ -1342,7 +1387,47 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
         bRec.isSpecular = true;
         bRec.wo = vec3(-bRec.wi.x, -bRec.wi.y, bRec.wi.z);
         bRec.eta = 1.0;
-        bRec.f = vec3(1.0);
+        bRec.f = vec3(1.0) * abs(cosTheta);
+    } else if (its.materialType == ROUGH_CONDUCTOR_TYPE) {
+        if (cosTheta == 0.0) {
+            bRec.isValidSample = false;
+            return;
+        }
+
+        TrowbridgeReitzDistribution distr;
+        distr.alpha = its.genericProperty2.xy;
+        const vec3 microfacetNormal = sampleTrowbridgeReitzMicrofacetNormals(
+            distr, bRec.wi);
+
+        // strange: reflect(., .) isn't working
+        // bRec.wo = reflect(bRec.wi, microfacetNormal);
+        // hence: we use our own `reflect`
+        bRec.wo = -bRec.wi + 2 * dot(bRec.wi, microfacetNormal)
+                * microfacetNormal;
+        if (bRec.wi.z * bRec.wo.z <= 0.0) {
+            // incident and outgoing directions are not in the same hemisphere
+            bRec.isValidSample = false;
+            return;
+        }
+
+        const float cosThetaOut = abs(cosThetaInLocalFrame(bRec.wo));
+        const float cosThetaIn = abs(cosTheta);
+        if (cosThetaIn == 0 || cosThetaOut == 0) {
+            bRec.isValidSample = false;
+            return; 
+        }
+
+        // evaluate fresnel factor
+        const vec3 eta = its.albedo; // imaginary part of IOR
+        const vec3 k = its.genericProperty.xyz; // imaginary part of IOR
+        const float absCosTheta = abs(dot(bRec.wi, microfacetNormal));
+        const vec3 F = fresnelConductorVec(absCosTheta, eta, k);
+
+        const float D = evalTrowbridgeReitzDistribution(distr,
+                                                        microfacetNormal);
+        const float G = evalTrowbridgeReitzMaskingShadowing(distr, bRec.wi,
+                                                            bRec.wo);
+        bRec.f = D * F * G / (4.0 * cosThetaIn * cosThetaOut);
     } else {
         // Default: DIFFUSE
         if (cosTheta <= 0.0) {
@@ -1350,17 +1435,49 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
             return;
         }
         bRec.wo = squareToCosineHemisphere(randomVec2f());
-        bRec.f = INV_PI * evalTexture(its);
+        bRec.f = INV_PI * evalTexture(its) * abs(cosTheta);
     }
 }
 
-vec3 evalBSDF(Intersection its) {
+vec3 evalBSDF(Intersection its, BSDFRecord bRec) {
     if (its.materialType == DIFFUSE_TYPE) {
         return INV_PI * evalTexture(its);
-    } else if (isSpecular(its.materialType)) {
+    } else if (isPerfectlySpecular(its.materialType)) {
         return vec3(0.0);
     } else if (its.materialType == EMITTER_TYPE) {
         return vec3(0.0);
+    } else if (its.materialType == ROUGH_CONDUCTOR_TYPE) {
+        if (bRec.wi.z * bRec.wo.z <= 0.0) {
+            // incident and outgoing directions are not in the same hemisphere
+            return vec3(0.0);
+        }
+
+        // compute cosine and microfacet normal
+        const float cosThetaIn = abs(cosThetaInLocalFrame(bRec.wi));
+        const float cosThetaOut = abs(cosThetaInLocalFrame(bRec.wo));
+        if (cosThetaIn == 0 || cosThetaOut == 0) {
+            return vec3(0.0);
+        }
+
+        vec3 microfacetNormal = bRec.wi + bRec.wo;
+        if (lengthSquared(microfacetNormal) == 0) {
+            return vec3(0.0);
+        }
+        microfacetNormal = normalize(microfacetNormal);
+
+        // evaluate fresnel factor
+        const vec3 eta = its.albedo; // imaginary part of IOR
+        const vec3 k = its.genericProperty.xyz; // imaginary part of IOR
+        const float absCosTheta = abs(dot(bRec.wi, microfacetNormal));
+        const vec3 F = fresnelConductorVec(absCosTheta, eta, k);
+
+        TrowbridgeReitzDistribution distr;
+        distr.alpha = its.genericProperty2.xy;
+        const float D = evalTrowbridgeReitzDistribution(distr,
+                                                        microfacetNormal);
+        const float G = evalTrowbridgeReitzMaskingShadowing(distr, bRec.wi,
+                                                            bRec.wo);
+        return D * F * G / (4.0 * cosThetaIn * cosThetaOut);
     } else {
         // Default: DIFFUSE
         return INV_PI * evalTexture(its);
@@ -1434,27 +1551,28 @@ float cosThetaInLocalFrame(vec3 v) {
 // returns the sine of the angle between the normal and v, assuming given
 // vector is in the local coordinate system
 float sinThetaInLocalFrame(vec3 v) {
-    float tmp = sinTheta2InLocalFrame(v);
-    if (tmp <= 0.0) {
-        return 0.0;
-    }
-    return sqrt(tmp);
+    return sqrt(sinTheta2InLocalFrame(v));
 }
 
 // returns the tangent of the angle between the normal and v, assuming given
 // vector is in the local coordinate system
 float tanThetaInLocalFrame(vec3 v) {
-    float tmp = 1.0 - v.z * v.z;
-    if (tmp <= 0.0) {
-        return 0.0;
-    }
-    return sqrt(tmp) / v.z;
+    float sin2Theta = max(0.0, 1.0 - v.z * v.z);
+    return sqrt(sin2Theta) / v.z;
+}
+
+// returns the tangent of the angle between the normal and v, assuming given
+// vector is in the local coordinate system
+float tan2ThetaInLocalFrame(vec3 v) {
+    float cos2Theta = v.z * v.z; 
+    float sin2Theta = max(0.0, 1.0 - cos2Theta);
+    return sin2Theta / cos2Theta;
 }
 
 // returns the squared sine of the angle between the normal and v, assuming
 // given vector is in the local coordinate system
 float sinTheta2InLocalFrame(vec3 v) {
-    return 1.0 - v.z * v.z;
+    return max(0.0, 1.0 - v.z * v.z);
 }
 
 // returns the sine of the phi parameter in spherical coordinates, assuming
@@ -1462,7 +1580,7 @@ float sinTheta2InLocalFrame(vec3 v) {
 float sinPhiInLocalFrame(vec3 v) {
     float sin_theta = sinThetaInLocalFrame(v);
     if (sin_theta == 0.0) {
-        return 1.0;
+        return 0.0;
     }
     return clamp(v.y / sin_theta, -1.0, 1.0);
 }
@@ -1489,11 +1607,31 @@ float cosPhi2InLocalFrame(vec3 v) {
     return clamp(v.x * v.x / sinTheta2InLocalFrame(v), 0.0, 1.0);
 }
 
-float evalBSDFPdf(int materialType, BSDFRecord bRec) {
-    if (materialType == DIFFUSE_TYPE) {
+float evalBSDFPdf(Intersection its, BSDFRecord bRec) {
+    if (its.materialType == DIFFUSE_TYPE) {
         return squareToCosineHemispherePdf(cosThetaInLocalFrame(bRec.wo));
-    } else if (isSpecular(materialType)) {
+    } else if (isPerfectlySpecular(its.materialType)) {
         return 0.0;
+    } else if (its.materialType == ROUGH_CONDUCTOR_TYPE) {
+        if (bRec.wi.z * bRec.wo.z <= 0.0) {
+            // incident and outgoing directions are not in the same hemisphere
+            return 0.0;
+        }
+
+        vec3 microfacetNormal = bRec.wi + bRec.wo;
+        if (lengthSquared(microfacetNormal) == 0) {
+            return 0.0;
+        }
+
+        microfacetNormal = normalize(microfacetNormal);
+        if (dot(microfacetNormal, vec3(0.0, 0.0, 1.0)) < 0.0) {
+            microfacetNormal = -microfacetNormal;
+        }
+
+        TrowbridgeReitzDistribution distr;
+        distr.alpha = its.genericProperty2.xy;
+        return evalTrowbridgeReitzPDF(distr, bRec.wi, microfacetNormal) /
+               (4.0 * abs(dot(bRec.wi, microfacetNormal)));
     } else {
         return 0.0;
     }
@@ -1844,8 +1982,9 @@ float fresnelDielectric(float cosThetaIncident, float eta) {
     }
 }
 
-bool isSpecular(int materialType) {
-    if (materialType == DIELECTRIC_TYPE || materialType == MIRROR_TYPE || materialType == SMOOTH_CONDUCTOR_TYPE) {
+bool isPerfectlySpecular(int materialType) {
+    if (materialType == DIELECTRIC_TYPE || materialType == MIRROR_TYPE 
+        || materialType == SMOOTH_CONDUCTOR_TYPE) {
         return true;
     } else {
         return false;
@@ -1964,4 +2103,102 @@ float absComplex(Complex z) {
 
 float copysign(float magnitude, float signF) {
     return abs(magnitude) * sign(signF);
+}
+
+float evalTrowbridgeReitzDistribution(TrowbridgeReitzDistribution distr,
+                                      vec3 microfacetNormal) {
+    const float tan2Theta = tan2ThetaInLocalFrame(microfacetNormal);
+    if (isinf(tan2Theta)) {
+        return 0.0;
+    }
+
+    const float cosTheta = cosThetaInLocalFrame(microfacetNormal);
+    const float cos4Theta = cosTheta * cosTheta * cosTheta * cosTheta;
+    if (cos4Theta < 1e-16) {
+        return 0.0;
+    }
+
+    const float cosPhi = cosPhiInLocalFrame(microfacetNormal);
+    const float sinPhi = sinPhiInLocalFrame(microfacetNormal);
+    const float cosPhiDivAlphaX = cosPhi / distr.alpha.x;
+    const float sinPhiDivAlphaY = sinPhi / distr.alpha.y;
+    const float e = tan2Theta * ((cosPhiDivAlphaX * cosPhiDivAlphaX)
+                  + (sinPhiDivAlphaY * sinPhiDivAlphaY));
+    const float onePlusE = 1 + e;
+    return 1.0 / (PI * distr.alpha.x * distr.alpha.y * cos4Theta 
+                  * (onePlusE * onePlusE));
+}
+
+// returns the fraction of microfacets that are visible from direction omega
+float evalTrowbridgeReitzMasking(TrowbridgeReitzDistribution distr,
+                                 vec3 omega) {
+    return 1.0 / (1.0 + evalTrowbridgeReitzAuxiliary(distr, omega));
+}
+
+float evalTrowbridgeReitzAuxiliary(TrowbridgeReitzDistribution distr,
+                                   vec3 omega) {
+    const float tan2Theta = tan2ThetaInLocalFrame(omega);
+    if (isinf(tan2Theta)) {
+        return 0.0;
+    }
+
+    const float cosPhiTimesAlphaX = cosPhiInLocalFrame(omega) * distr.alpha.x;
+    const float sinPhiTimesAlphaY = sinPhiInLocalFrame(omega) * distr.alpha.y;
+    const float alpha2 = (cosPhiTimesAlphaX * cosPhiTimesAlphaX)
+                       + (sinPhiTimesAlphaY * sinPhiTimesAlphaY);
+    return (sqrt(1.0 + alpha2 * tan2Theta) - 1.0) / 2.0;
+}
+
+
+/**
+ * returns the fraction of microfacets in a differential area that are
+ * simultaneously visible from both direction omegaIncident and omegaOutgoing
+ */
+float evalTrowbridgeReitzMaskingShadowing(TrowbridgeReitzDistribution distr,
+                                          vec3 omegaIncident,
+                                          vec3 omegaOutgoing) {
+    return 1.0 / (1.0 + evalTrowbridgeReitzAuxiliary(distr, omegaOutgoing)
+                      + evalTrowbridgeReitzAuxiliary(distr, omegaIncident));
+}
+
+// returns evaluated density value for visible normals distribution
+float evalTrowbridgeReitzPDF(TrowbridgeReitzDistribution distr,
+                             vec3 omega, vec3 microfacetNormal) {
+    return evalTrowbridgeReitzMasking(distr, omega) 
+           / abs(cosThetaInLocalFrame(omega)) *
+             evalTrowbridgeReitzDistribution(distr, microfacetNormal) *
+             abs(dot(omega, microfacetNormal)); 
+}
+
+
+vec3 sampleTrowbridgeReitzMicrofacetNormals(TrowbridgeReitzDistribution distr,
+                                            vec3 omega) {
+    // transform omega to hemispherical configuration
+    vec3 omegaHem = normalize(vec3(distr.alpha.x * omega.x,
+                                   distr.alpha.y * omega.y, omega.z));
+    if (omegaHem.z < 0) {
+        // by convention, microfacet normals point into the upper hemisphere
+        // potentially flip the incident direction for consitency on both dirs.
+        omegaHem = -omegaHem;
+    }
+
+    // find orthonormal basis for visible normal sampling
+    vec3 T1 = vec3(1.0, 0.0, 0.0);
+    if (omega.z < 0.99999) {
+        T1 = normalize(cross(vec3(0.0, 0.0, 1.0), omegaHem));
+    }
+    const vec3 T2 = cross(omegaHem, T1);
+
+    // warp hemispherical projection for visible normal sampling
+    vec2 p = squareToUniformDisk(randomVec2f());
+    const float h = sqrt(1.0 - (p.x * p.x));
+    p.y = mix(h, p.y, (1.0 + omegaHem.z) / 2.0);
+
+    // reproject to hemisphere
+    const float pz = sqrt(max(0.0, 1.0 - (p.x * p.x + p.y * p.y)));
+
+    // transform normal to ellipsoid configuration
+    const vec3 nHem = p.x * T1 + p.y * T2 + pz * omegaHem;
+    return normalize(vec3(distr.alpha.x * nHem.x, distr.alpha.y * nHem.y,
+                          max(1e-6, nHem.z)));
 }

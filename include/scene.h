@@ -40,6 +40,7 @@ struct Material {
     MaterialType type;
     glm::vec3 albedo;
     glm::vec4 genericProperty;
+    glm::vec4 genericProperty2;
     TextureType textureType = TextureType::UNDEFINED;
 };
 
@@ -190,15 +191,20 @@ private:
      * @param graphicsObjectId id of the graphics object
      * @param materialType material type of the mesh
      * @param genericProperty generic property of the mesh
+     * @param genericProperty2 second generic property of the mesh
      * @param albedo albedo of the mesh
      * @param textureType texture type of the mesh
      * @param hasTexCoord positive if it has texture coordinates
+     * 
+     * @note What a legendary method. They should teach this type of
+    *  software dev. at universities for years to come. (-Can)
      */
     void updateTopLevelLeafNodes(const int nodesConsumed,
                                  const glm::mat4 &model,
                                  const GraphicsObjectId graphicsObjectId,
                                  const MaterialType materialType,
                                  const glm::vec4 &genericProperty,
+                                 const glm::vec4 &genericProperty2,
                                  const glm::vec3 &albedo,
                                  const TextureType textureType,
                                  const int hasTexCoord);
