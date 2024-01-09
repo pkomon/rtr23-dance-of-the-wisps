@@ -39,11 +39,20 @@ public:
     InterpolationType interpolationType = InterpolationType::LAST_KEYFRAME;
 
     ValueT getValue(float time) {
+        if (time <= 0) {
+            return regularlySampledValues.front();
+        }
         const int currentIndex = std::floor(time / interpolationInterval);
 
-        if (currentIndex >= regularlySampledValues.size() - 1) {
-            return regularlySampledValues.back();
-        }
+        //TODO make option for what to do after animation end
+
+        // clamp to back
+        //if (currentIndex >= regularlySampledValues.size() - 1) {
+        //    return regularlySampledValues.back();
+        //}
+
+        // loop
+        return regularlySampledValues.at(currentIndex % regularlySampledValues.size());
 
         const auto valueBefore = regularlySampledValues.at(currentIndex);
         const auto valueAfter = regularlySampledValues.at(currentIndex + 1);
@@ -89,9 +98,9 @@ private:
             throw std::runtime_error("animation must have at least 2 keyframes");
         }
 
-        if (keyframes.front().time != 0.0f) {
-            throw std::runtime_error("animation must contain keyframe at time 0");
-        }
+        //if (keyframes.front().time != 0.0f) {
+        //    throw std::runtime_error("animation must contain keyframe at time 0");
+        //}
 
         for (std::size_t i = 0; i < keyframes.size() - 1; i++) {
             if (keyframes[i].time == keyframes[i + 1].time) {
