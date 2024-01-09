@@ -130,7 +130,7 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
         const auto &gltfAnimation = gltfModel.animations[gltfAnimationIndex];
         std::cout << "Loading animation \"" << gltfAnimation.name << "\"" << std::endl;
 
-        for (const auto &gltfAnimationChannel : gltfAnimation.channels) {
+        for (const auto &gltfAnimationChannel: gltfAnimation.channels) {
             std::unique_ptr<TargetAnimatorBase> targetAnimator = getTargetAnimatorFromGltfAnimation(
                     gltfAnimation,
                     gltfAnimationChannel,
@@ -338,6 +338,32 @@ Material GltfSceneLoader::getMaterialFromGltfMaterial(const tinygltf::Material &
         material.genericProperty.x = 3.4242;
         material.genericProperty.y = 2.34590;
         material.genericProperty.z = 1.77040;
+
+        if (!gltfMaterial.extras.Has("roughnessFactor")) {
+            std::cout << "\tWarning: Material of type " << static_cast<int>(MaterialType::SMOOTH_CONDUCTOR)
+                      << "(Smooth Conductor) is missing value for roughness (roughnessFactor). Assume 1."
+                      << std::endl;
+            material.genericProperty.w = 1;
+        } else {
+            auto roughnessFactor = gltfMaterial.extras.Get("roughnessFactor").GetNumberAsDouble();
+            material.genericProperty.w = static_cast<float>(roughnessFactor);
+        }
+
+        if (!gltfMaterial.extras.Has("k") || !gltfMaterial.extras.Get("k").IsArray()
+                || gltfMaterial.extras.Get("k").ArrayLen() != 3) {
+            std::cout << "\tWarning: Material of type " << static_cast<int>(MaterialType::SMOOTH_CONDUCTOR)
+                      << "(Smooth Conductor) is missing value for k (k) or wrong type. Assume [1.0, 1.0, 1.0]."
+                      << std::endl;
+        } else {
+            const auto& array = gltfMaterial.extras.Get("k");
+            double kx = array.Get(0).GetNumberAsDouble();
+            double ky = array.Get(1).GetNumberAsDouble();
+            double kz = array.Get(2).GetNumberAsDouble();
+            material.genericProperty.x = static_cast<float>(kx);
+            material.genericProperty.y = static_cast<float>(ky);
+            material.genericProperty.z = static_cast<float>(kz);
+        }
+
     } else if (material.type == MaterialType::DIELECTRIC) {
         if (!gltfMaterial.extras.Has("indexOfRefraction")) {
             std::cout << "\tWarning: Material of type " << static_cast<int>(MaterialType::DIELECTRIC)
@@ -428,13 +454,13 @@ GltfSceneLoader::getTargetAnimatorFromGltfAnimation(const tinygltf::Animation &a
                                                     const tinygltf::AnimationChannel &animationChannel,
                                                     const tinygltf::Model &gltfModel,
                                                     const std::map<std::size_t, GraphicsObjectId> &gltfNodeIndexToGraphicsObjectId,
-                                                    Scene* scene,
+                                                    Scene *scene,
                                                     const size_t gltfCameraNodeIndex) {
 
     const auto &gltfAnimationSampler = animation.samplers[animationChannel.sampler];
 
     const auto gltfTargetNodeIndex = animationChannel.target_node;
-    Transform& targetTransform = gltfTargetNodeIndex == gltfCameraNodeIndex
+    Transform &targetTransform = gltfTargetNodeIndex == gltfCameraNodeIndex
                                  ? scene->getCamera().transform
                                  : scene->getGraphicsObject(gltfNodeIndexToGraphicsObjectId.at(gltfTargetNodeIndex)).transform;
 

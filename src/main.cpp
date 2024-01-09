@@ -14,10 +14,7 @@ int main() {
         GltfSceneLoader loader;
         loader.width = imageWidth;
         loader.height = imageHeight;
-        //std::unique_ptr<Scene> scene = loader.loadFromFile("models/cornell_box/cornell_box_scene.glb");
-        //std::unique_ptr<Scene> scene = loader.loadFromFile("models/cornell_box/cornell_box_scene_no_transforms.glb");
-        std::unique_ptr<Scene> scene = loader.loadFromFile("models/cornell_box/cornell_box_scene_no_transforms_animated.glb");
-
+        std::unique_ptr<Scene> scene = loader.loadFromFile("models/cornell_box/cornell_box_scene.glb");
 
         //std::unique_ptr<Scene> scene = createCornellBoxScene(imageWidth, imageHeight);
         //addCameraAnimation(*scene);
