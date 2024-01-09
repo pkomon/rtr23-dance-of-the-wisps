@@ -78,7 +78,7 @@ void applyConfigToScene(const Config& config, Scene& scene) {
     camera.height = config.height;
     camera.updateDynamicSceneData();
 
-    DynamicSceneData dynamicSceneData = scene.getDynamicSceneData();
+    DynamicSceneData& dynamicSceneData = scene.getDynamicSceneData();
     dynamicSceneData.maxRayBounces = config.maxRayBounces;
     dynamicSceneData.sqrtSpp = config.samplesPerPixel;
     dynamicSceneData.filterType = static_cast<std::underlying_type_t<FilterType>>(config.filterType);
