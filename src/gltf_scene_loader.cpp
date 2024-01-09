@@ -255,6 +255,8 @@ Camera GltfSceneLoader::getCameraFromGltfNode(const tinygltf::Node &node, const 
 
 std::shared_ptr<AbstractMesh>
 GltfSceneLoader::createMeshFromGltfMesh(const tinygltf::Mesh &mesh, const tinygltf::Model &model) {
+    std::cout << "Loading mesh \"" << mesh.name << "\"" << std::endl;
+
     if (mesh.primitives.size() > 1) {
         std::cout << "warning: primitive had more than one element" << std::endl;
     }
@@ -470,6 +472,8 @@ GltfSceneLoader::getTargetAnimatorFromGltfAnimation(const tinygltf::Animation &a
                                                     const std::map<std::size_t, GraphicsObjectId> &gltfNodeIndexToGraphicsObjectId,
                                                     Scene *scene,
                                                     const size_t gltfCameraNodeIndex) {
+
+    std::cout << "\tLoad animation channel for target " << animationChannel.target_path << std::endl;
 
     const auto &gltfAnimationSampler = animation.samplers[animationChannel.sampler];
 
