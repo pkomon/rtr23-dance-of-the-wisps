@@ -49,7 +49,7 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
     // only use first scene for now
     const auto &gltfScene = gltfModel.scenes[0];
 
-    auto scene = std::make_unique<Scene>(width, height); //TODO width, height
+    auto scene = std::make_unique<Scene>(-1, -1); //TODO width, height
 
     std::map<size_t, size_t> gltfMeshIndexToSceneMeshIndex;
     for (size_t gltfMeshIndex = 0; gltfMeshIndex < gltfModel.meshes.size(); ++gltfMeshIndex) {
@@ -90,8 +90,8 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
             }
             // this node is a camera
             camera = getCameraFromGltfNode(node, gltfModel.cameras[node.camera]);
-            camera.width = width;
-            camera.height = height;
+            camera.width = -1;
+            camera.height = -1;
             std::cout << "\tFound camera in gltf scene." << std::endl;
             foundCamera = true;
             gltfCameraNodeIndex = gltfNodeIndex;

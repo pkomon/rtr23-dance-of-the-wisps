@@ -106,6 +106,7 @@ add_executable(
 	src/animator.cpp
 	src/transform.cpp
 	src/texture_data.cpp
+	src/run_config.cpp
 )
 
 include_directories(ext/stb)
