@@ -70,14 +70,12 @@ void Scene::updateBottomLevelBVHNodes(std::vector<LinearBVHNode> &nodes,
     triangleIndexConsumed += trianglesSize;
 }
 
-void Scene::updateTopLevelLeafNodes(const int bottomLevelBvhRootIndex,
-                                    const glm::mat4 &model,
-                                    const GraphicsObjectId graphicsObjectId,
-                                    const MaterialType materialType,
-                                    const glm::vec4 &genericProperty,
-                                    const glm::vec3 &albedo,
-                                    const TextureType textureType,
-                                    const int hasTexCoord) {
+void Scene::updateTopLevelLeafNodes(
+    const int bottomLevelBvhRootIndex, const glm::mat4 &model,
+    const GraphicsObjectId graphicsObjectId, const MaterialType materialType,
+    const glm::vec4 &genericProperty, const glm::vec4 &genericProperty2,
+    const glm::vec3 &albedo, const TextureType textureType,
+    const int hasTexCoord) {
     TopLevelLeafNode topLevelLeafNode;
     topLevelLeafNode.model = model;
     topLevelLeafNode.inverseModel = glm::inverse(model);
@@ -87,6 +85,7 @@ void Scene::updateTopLevelLeafNodes(const int bottomLevelBvhRootIndex,
         static_cast<std::underlying_type_t<TextureType>>(textureType),
         hasTexCoord);
     topLevelLeafNode.genericProperty = genericProperty;
+    topLevelLeafNode.genericProperty2 = genericProperty2;
     topLevelLeafNode.albedo = glm::vec4(albedo.x, albedo.y, albedo.z, 0.0);
     staticSceneData.graphicsObjectIdToTopLevelLeafNode.insert(
         std::pair<MeshId, TopLevelLeafNode>(graphicsObjectId, topLevelLeafNode));
@@ -176,11 +175,10 @@ void Scene::initBVHsAndTriangleData() {
         }
 
         updateTopLevelLeafNodes(bottomLevelRootNodeIndex[object.meshId],
-                                object.transform.getMatrix(),
-                                graphicsObjectId,
+                                object.transform.getMatrix(), graphicsObjectId,
                                 material.type, material.genericProperty,
-                                material.albedo, material.textureType,
-                                hasTexCoord);
+                                material.genericProperty2, material.albedo,
+                                material.textureType, hasTexCoord);
     }
 
     buildTopLevelBvh();
