@@ -2,26 +2,36 @@
 #include "default_input_handler.h"
 #include "gltf_scene_loader.h"
 #include "hardcoded_scenes.h"
-
+#include "run_config.h"
 #include "animator.h"
-int main() {
+
+int main(int argc, char* argv[]) {
     try {
-        double aspectRatio {16.0 / 9.0};
-        int imageWidth {1920};
-        int imageHeight = static_cast<int>(imageWidth / aspectRatio);
-        imageHeight = (imageHeight < 1) ? 1 : imageHeight;
+        Config config = getDefaultConfig();
 
-        GltfSceneLoader loader;
-        loader.width = imageWidth;
-        loader.height = imageHeight;
-        //std::unique_ptr<Scene> scene = loader.loadFromFile("models/cornell_box/cornell_box_scene.glb");
-        //std::unique_ptr<Scene> scene = loader.loadFromFile("models/cornell_box/cornell_box_scene_no_transforms.glb");
-        std::unique_ptr<Scene> scene = loader.loadFromFile("models/cornell_box/cornell_box_scene_no_transforms_animated.glb");
+        if (argc == 2) {
+            // path was passed
+            std::cout << "Reading config from path \"" << argv[1] << "\"" << std::endl;
+            config = readConfigFromFile(std::filesystem::path(argv[1]));
+        } else {
+            std::cout << "No path supplied, use default config." << std::endl;
+        }
 
+        printConfig(config);
 
-        //std::unique_ptr<Scene> scene = createCornellBoxScene(imageWidth, imageHeight);
-        //addCameraAnimation(*scene);
-        //addObjectAnimationForHardcodedScene(*scene);
+        std::unique_ptr<Scene> scene;
+        if (config.sceneFilePath.empty()) {
+            std::cout << "No scene file specified in config. Using hardcoded scene." << std::endl;
+            scene = std::move(createCornellBoxScene(-1, -1));
+            //addCameraAnimation(*scene);
+            //addObjectAnimationForHardcodedScene(*scene);
+        } else {
+            std::cout << "Scene file specified in config. Loading scene file." << std::endl;
+            GltfSceneLoader loader;
+            scene = std::move(loader.loadFromFile(config.sceneFilePath));
+        }
+
+        applyConfigToScene(config, *scene);
 
         auto inputHandler = std::make_unique<DefaultInputHandler>(scene.get());
         auto app = std::make_unique<App>(std::move(scene), inputHandler.get());
