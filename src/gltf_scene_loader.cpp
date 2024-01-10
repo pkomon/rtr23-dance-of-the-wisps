@@ -331,29 +331,15 @@ Material GltfSceneLoader::getMaterialFromGltfMaterial(const tinygltf::Material &
     }
 
     if (material.type == MaterialType::SMOOTH_CONDUCTOR) {
-        // TODO: this parameter now should be 3D, which should represent
-        // imaginary part of the index of refraction
-        // Hard coded gold value taken from
-        // https://chris.hindefjord.se/resources/rgb-ior-metals/
-        material.genericProperty.x = 3.4242;
-        material.genericProperty.y = 2.34590;
-        material.genericProperty.z = 1.77040;
-
-        if (!gltfMaterial.extras.Has("roughnessFactor")) {
-            std::cout << "\tWarning: Material of type " << static_cast<int>(MaterialType::SMOOTH_CONDUCTOR)
-                      << "(Smooth Conductor) is missing value for roughness (roughnessFactor). Assume 1."
-                      << std::endl;
-            material.genericProperty.w = 1;
-        } else {
-            auto roughnessFactor = gltfMaterial.extras.Get("roughnessFactor").GetNumberAsDouble();
-            material.genericProperty.w = static_cast<float>(roughnessFactor);
-        }
-
+        // read k, or apply default
         if (!gltfMaterial.extras.Has("k") || !gltfMaterial.extras.Get("k").IsArray()
                 || gltfMaterial.extras.Get("k").ArrayLen() != 3) {
             std::cout << "\tWarning: Material of type " << static_cast<int>(MaterialType::SMOOTH_CONDUCTOR)
                       << "(Smooth Conductor) is missing value for k (k) or wrong type. Assume [1.0, 1.0, 1.0]."
                       << std::endl;
+            material.genericProperty.x = 1.0;
+            material.genericProperty.y = 1.0;
+            material.genericProperty.z = 1.0;
         } else {
             const auto& array = gltfMaterial.extras.Get("k");
             double kx = array.Get(0).GetNumberAsDouble();
@@ -387,25 +373,68 @@ Material GltfSceneLoader::getMaterialFromGltfMaterial(const tinygltf::Material &
     } else if (material.type == MaterialType::MIRROR) {
         // nothing to do
     } else if (material.type == MaterialType::ROUGH_CONDUCTOR) {
-        // TODO: this parameter now should be 3D, which should represent
-        // imaginary part of the index of refraction
-        // Hard coded gold value taken from
-        // https://chris.hindefjord.se/resources/rgb-ior-metals/
-        material.genericProperty.x = 3.4242;
-        material.genericProperty.y = 2.34590;
-        material.genericProperty.z = 1.77040;
+        // read k, or apply default
+        if (!gltfMaterial.extras.Has("k") ||
+            !gltfMaterial.extras.Get("k").IsArray() ||
+            gltfMaterial.extras.Get("k").ArrayLen() != 3) {
+            std::cout << "\tWarning: Material of type "
+                      << static_cast<int>(MaterialType::ROUGH_CONDUCTOR)
+                      << "(Rough Conductor) is missing value for k (k) or "
+                         "wrong type. Assume [1.0, 1.0, 1.0]."
+                      << std::endl;
+            material.genericProperty.x = 1.0;
+            material.genericProperty.y = 1.0;
+            material.genericProperty.z = 1.0;
+        } else {
+            const auto &array = gltfMaterial.extras.Get("k");
+            double kx = array.Get(0).GetNumberAsDouble();
+            double ky = array.Get(1).GetNumberAsDouble();
+            double kz = array.Get(2).GetNumberAsDouble();
+            material.genericProperty.x = static_cast<float>(kx);
+            material.genericProperty.y = static_cast<float>(ky);
+            material.genericProperty.z = static_cast<float>(kz);
+        }
 
-        // TODO: user should be able to input two different roughness factors
-        material.genericProperty2.x =
-            gltfMaterial.pbrMetallicRoughness.roughnessFactor;
-        material.genericProperty2.y =
-            gltfMaterial.pbrMetallicRoughness.roughnessFactor;
+        // read roughness factor x
+        if (!gltfMaterial.extras.Has("roughnessFactorX")) {
+            std::cout << "\tWarning: Material of type "
+                      << static_cast<int>(MaterialType::ROUGH_CONDUCTOR)
+                      << "(Rough Conductor) is missing value for roughness.x "
+                         "(roughnessFactorX). Assume 1."
+                      << std::endl;
+            material.genericProperty2.x = 1;
+        } else {
+            auto roughnessFactor =
+                gltfMaterial.extras.Get("roughnessFactorX").GetNumberAsDouble();
+            material.genericProperty2.x = static_cast<float>(roughnessFactor);
+        }
+
+        // read roughness factor y axis
+        if (!gltfMaterial.extras.Has("roughnessFactorY")) {
+            std::cout << "\tWarning: Material of type "
+                      << static_cast<int>(MaterialType::ROUGH_CONDUCTOR)
+                      << "(Rough Conductor) is missing value for roughness.y "
+                         "(roughnessFactorY). Assume 1."
+                      << std::endl;
+            material.genericProperty2.y = 1;
+        } else {
+            auto roughnessFactor =
+                gltfMaterial.extras.Get("roughnessFactorY").GetNumberAsDouble();
+            material.genericProperty2.y = static_cast<float>(roughnessFactor);
+        }
     }
 
     std::cout << "\ttype: " << static_cast<int>(material.type) << std::endl
-              << "\talbedo:" << material.albedo.x << ", " << material.albedo.y << ", " << material.albedo.z << std::endl
-              << "\tgeneric_property: " << material.genericProperty.x << ", " << material.genericProperty.y << ", "
-              << material.genericProperty.z << ", " << material.genericProperty.w << std::endl;
+              << "\talbedo:" << material.albedo.x << ", " << material.albedo.y
+              << ", " << material.albedo.z << std::endl
+              << "\tgeneric_property: " << material.genericProperty.x << ", "
+              << material.genericProperty.y << ", "
+              << material.genericProperty.z << ", "
+              << material.genericProperty.w << std::endl
+              << "\tgeneric_property2: " << material.genericProperty2.x << ", "
+              << material.genericProperty2.y << ", "
+              << material.genericProperty2.z << ", "
+              << material.genericProperty2.w << std::endl;
 
     return material;
 }
