@@ -567,6 +567,9 @@ void Engine::render() {
         return;
     }
 
+    // update number of renders
+    scene->getDynamicSceneData().numStillRenders++;
+
     // limiting to maxFramesInFlight
     frameNumber = (frameNumber + 1) % maxFramesInFlight;
 }

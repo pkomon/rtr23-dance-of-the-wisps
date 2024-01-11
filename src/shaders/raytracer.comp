@@ -8,7 +8,29 @@ const float INV_PI = 0.31830988618379067154;
 const float INV_TWOPI = 0.15915494309189533577;
 const float INV_FOURPI = 0.07957747154594766788;
 const int MAX_TEXTURES = 8;
-const int UPSCALE_FACTOR = 2;
+const int UPSCALE_FACTOR = 1;
+
+/** 
+ * Maximum amount of spp to render the image. Roughly used as:
+ *
+ * if numStillRenders * sceneData.spp * sceneData.spp > MAX_SPP:
+ *    // do not render
+ * else:
+ *    // render
+**/
+const int MAX_SPP = 1024;
+
+/** 
+ * Defines the amount of frames to be rendered before rendered images can be
+ * accumulated. Too much of a low value, may result in visual artifacts. See
+ * also `storePixel()`.
+ *
+ * if sceneData.numStillRenders > NUMBER_RENDERS_BEFORE:
+ *    // accumulate rendered images
+ * else:
+ *    // do not accumulate rendered images
+**/
+const int NUMBER_RENDERS_BEFORE = 4;
 
 /**
 * Currently set to 0.0, meaning reconstruction filter will be always applied.
@@ -243,7 +265,7 @@ layout(std140, binding = 1) readonly buffer TriangleData {
 
 layout(set = 0, binding = 2) uniform SceneData {
     vec3 camPixel00Location;
-    int triangleCount;
+    int numStillRenders;
     vec3 camPixelDeltaU;
     float time;
     vec3 camPixelDeltaV;
@@ -392,6 +414,7 @@ vec3 evalAdaptiveMedianFilter(ivec2 screenPos);
 float rgbToGrayscale(vec3 color);
 void upscaleAndStorePixels(const ivec2 screenPos, const vec3 pixelColor);
 void bilinearyInterpolatePixels(const ivec2 screenPos);
+void storePixel(const ivec2 iScreenPos, vec3 pixelColor);
 
 // Complex number related
 Complex addComplex(Complex a, Complex b);
@@ -415,29 +438,33 @@ void main() {
     const uvec2 screenPos = gl_GlobalInvocationID.xy;
     const ivec2 iScreenPos = ivec2(screenPos);
 
-    if (screenPos.x % UPSCALE_FACTOR == 0 && screenPos.y % UPSCALE_FACTOR == 0){
-        // Render and finally upscale and store pixel(s)
-        seed = float(baseHash(screenPos)) / float(0xffffffffU) + sceneData.time;
-
-        vec3 pixelColor = vec3(0.0);
-        // stratify the locations of the sampling positions around each pixel
-        for (int s_j = 0; s_j < sceneData.spp; ++s_j) {
-            for (int s_i = 0; s_i < sceneData.spp; ++s_i) {
-                Ray ray = makeRay(screenPos, vec2(s_i, s_j));
-                pixelColor += LiMIS(ray);
-            }
-        }
-        const float scale = inv_spp * inv_spp;
-        pixelColor *= scale;
-        pixelColor = sqrt(pixelColor);
-
-        upscaleAndStorePixels(iScreenPos, pixelColor);
-    } else {
-        // Skip rendering if the current pixel does not align with the upscale
-        // factor and just apply reconstruction filter
-        const vec3 filteredPixel = evalReconstructionFilter(iScreenPos);
-        imageStore(colorBuffer, iScreenPos, vec4(filteredPixel, 1.0));
+    const int numSppRendered = sceneData.numStillRenders * sceneData.spp
+                             * sceneData.spp;
+    if (numSppRendered > MAX_SPP){
+        // reached defined maximum amount of spp, we don't need to render
+        return;
     }
+
+    // compute seed
+    seed = float(baseHash(screenPos)) / float(0xffffffffU) + sceneData.time;
+
+    // stratify the locations of the sampling positions around each pixel
+    // and evaluate the light transport equation
+    vec3 pixelColor = vec3(0.0);
+    for (int s_j = 0; s_j < sceneData.spp; ++s_j) {
+        for (int s_i = 0; s_i < sceneData.spp; ++s_i) {
+            Ray ray = makeRay(screenPos, vec2(s_i, s_j));
+            pixelColor += LiMIS(ray);
+        }
+    }
+
+    // apply gamma correction
+    const float scale = inv_spp * inv_spp;
+    pixelColor *= scale;
+    pixelColor = sqrt(pixelColor);
+
+    // apply reconstruction filter, upscale, and store pixel(s)
+    storePixel(iScreenPos, pixelColor);
 }
 
 vec3 rayAt(Ray ray, float t) {
@@ -1736,7 +1763,7 @@ float[9] evalFilterWeights() {
 
 float evalGaussianFilter(float x) {
     const float radius = 2.0; 
-    const float sigma = 2.0;
+    const float sigma = 0.3;
     const float alpha = -1.0 / (2.0 * sigma * sigma);
     return max(0.0, exp(alpha * x * x) - exp(alpha * radius * radius));
 }
@@ -2201,4 +2228,19 @@ vec3 sampleTrowbridgeReitzMicrofacetNormals(TrowbridgeReitzDistribution distr,
     const vec3 nHem = p.x * T1 + p.y * T2 + pz * omegaHem;
     return normalize(vec3(distr.alpha.x * nHem.x, distr.alpha.y * nHem.y,
                           max(1e-6, nHem.z)));
+}
+
+void storePixel(const ivec2 iScreenPos, vec3 pixelColor) {
+    const vec3 filteredPixel = evalReconstructionFilter(iScreenPos);
+    imageStore(colorBuffer, iScreenPos, vec4(filteredPixel, 1.0));
+
+    if (sceneData.numStillRenders > NUMBER_RENDERS_BEFORE) {
+        // blend previous frames
+        const vec3 prevColor = imageLoad(colorBuffer, iScreenPos).xyz;
+        const vec3 numerator = prevColor * sceneData.numStillRenders
+                             + pixelColor;
+        pixelColor = numerator / (sceneData.numStillRenders + 1.0);
+    }
+
+    upscaleAndStorePixels(iScreenPos, pixelColor);
 }

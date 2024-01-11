@@ -12,7 +12,8 @@
 
 struct DynamicSceneData {
     glm::vec3 camPixel00Location;
-    int triangleCount; //TODO this isn't really dynamic
+    // number of renders, where everything (e.g. camera, mesh) is static
+    int numStillRenders;
     glm::vec3 pixelDeltaU;
     float time;
     glm::vec3 pixelDeltaV;

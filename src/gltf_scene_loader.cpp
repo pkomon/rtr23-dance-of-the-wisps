@@ -153,7 +153,7 @@ std::unique_ptr<Scene> GltfSceneLoader::loadFromFile(const std::filesystem::path
     dynamicSceneData.time = 0.0f;
     dynamicSceneData.sqrtSpp = 2;
     dynamicSceneData.maxRayBounces = 3;
-    dynamicSceneData.triangleCount = scene->getStaticSceneData().triangles.size();
+    dynamicSceneData.numStillRenders = 0;
     dynamicSceneData.filterType = static_cast<std::underlying_type_t<FilterType>>(FilterType::GAUSSIAN);
 
     return scene;
