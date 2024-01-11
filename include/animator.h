@@ -174,7 +174,7 @@ class TargetAnimatorBase {
 public:
     virtual ~TargetAnimatorBase() = default;
 
-    virtual void apply(float time) = 0;
+    virtual bool apply(float time) = 0;
 };
 
 /**
@@ -190,8 +190,14 @@ public:
 
     ~TargetAnimator() override = default;
 
-    void apply(float time) override {
-        *target = animator.getValue(time);
+    /**
+     * @return true if the animation has been applied to the target, else false
+     */
+    bool apply(float time) override {
+        T oldValue = *target;
+        T newValue = animator.getValue(time);
+        *target = newValue;
+        return oldValue != newValue;
     }
 
 

@@ -281,9 +281,17 @@ const StaticSceneData &Scene::getStaticSceneData() const {
 void Scene::update() {
     updateSceneTime();
 
+    bool anyAnimationApplied = false;
     for (const auto& targetAnimatorPtr : targetAnimators) {
-        targetAnimatorPtr->apply(dynamicSceneData.time / 1000.0f);
+        anyAnimationApplied |=
+            targetAnimatorPtr->apply(dynamicSceneData.time / 1000.0f);
     }
+
+    if (anyAnimationApplied) {
+        // if the objects move, we cannot accumulate previous renders
+        dynamicSceneData.numStillRenders = 0;
+    }
+
     camera.updateDynamicSceneData();
     for (GraphicsObjectId id = 0; id < objects.size(); id++) {
         const auto& graphicsObject = objects[id];
