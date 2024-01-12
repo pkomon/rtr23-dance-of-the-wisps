@@ -643,7 +643,10 @@ vec3 LiMIS(Ray r) {
     if (its.materialType == EMITTER_TYPE) {
         // returning is not exactly correct, but it's effect
         // (indirect light on an emitter) is quite minimal
-        return evalEmitter(its);
+        if (its.textureType == BITMAP_TEXTURE) {
+            return evalTexture(its);
+        }
+        return its.albedo;
     }
     
     // initialize BSDFRecord
@@ -1524,8 +1527,11 @@ bool isNearZero(vec3 v, float relativeTolerance) {
 }
 
 vec3 evalEmitter(Intersection its) {
-    // TODO: not nice, maybe rename albedo to something else?
-    return its.albedo;
+    vec3 result = its.albedo;
+    if (its.textureType == BITMAP_TEXTURE) {
+        result *= evalTexture(its);
+    }
+    return result;
 }
 
 bool isBoundingBoxHit(Ray ray, BVHNode node, vec3 invDir) {
