@@ -15,12 +15,13 @@ private:
     int numFrames;
     float frameTime;
 
-    void buildGlfwWindow(int width, int height);
+    void buildGlfwWindow(int width, int height, const bool isFullScreen);
     void calculateFrameRate();
     void initTimer();
 
 public:
-    App(std::unique_ptr<Scene> scene, InputHandler* handler);
+    App(std::unique_ptr<Scene> scene, InputHandler *handler,
+        const bool isFullScreen);
     ~App();
     void run();
 };

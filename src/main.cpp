@@ -34,7 +34,8 @@ int main(int argc, char* argv[]) {
         applyConfigToScene(config, *scene);
 
         auto inputHandler = std::make_unique<DefaultInputHandler>(scene.get());
-        auto app = std::make_unique<App>(std::move(scene), inputHandler.get());
+        auto app = std::make_unique<App>(std::move(scene), inputHandler.get(),
+                                         config.isFullScreen);
         app->run();
     } catch (const std::exception &e) {
         std::cerr << e.what() << '\n';
