@@ -1137,14 +1137,14 @@ bool isTriangleHit(Ray ray, Triangle triangle, float tMin, float tMax,
     vec3 n = normalize(cross(edgeAB, edgeAC));
 
     float rayDotTri = dot(-ray.direction, n);
-    if (abs(rayDotTri) < 1e-4f) {
+    if (abs(rayDotTri) < 1e-6) {
         // ray.dir tangent to dir of triangle: early exit
         return false;
     }
 
     mat3 systemMatrix = mat3(ray.direction, -edgeAB, -edgeAC);
     float denominator = determinant(systemMatrix);
-    if (abs(denominator) < 1e-4f) {
+    if (abs(denominator) < 1e-6) {
         return false;
     }
 
