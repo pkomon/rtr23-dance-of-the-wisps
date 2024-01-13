@@ -24,7 +24,7 @@ public:
     int height;
 
     // updates base vectors and DynamicSceneData according to fields
-    void updateDynamicSceneData();
+    void updateDynamicSceneData(bool isCameraUpdated = false);
 
     DynamicSceneData *dynamicSceneData = nullptr;
 

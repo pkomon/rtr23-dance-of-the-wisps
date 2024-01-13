@@ -208,7 +208,7 @@ public:
             return areQuatsFar(newValue, oldValue);
         } else if constexpr (std::is_same<T, glm::vec3>::value) {
             auto difference = glm::abs(newValue - oldValue);
-            if (glm::length(difference) > 0.0001f) {
+            if (glm::length(difference) > 0.001f) {
                 return true;
             }
             return false;
@@ -225,7 +225,7 @@ public:
      * otherwise false 
      */
     bool areQuatsFar(const glm::quat &newQuat, const glm::quat &oldQuat,
-                             float threshold = 0.0001f) {
+                     float threshold = 0.001f) {
         float dotProduct = glm::dot(newQuat, oldQuat);
         dotProduct = glm::clamp(dotProduct, -1.0f, 1.0f);
 
