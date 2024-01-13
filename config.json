@@ -4,5 +4,6 @@
   "samplesPerPixel": 1,
   "maxRayBounces": 3,
   "sceneFilePath": "models/cornell_box/cornell_box_scene.glb",
-  "filterType": "Gaussian"
+  "filterType": "Gaussian",
+  "isFullScreen": false
 }

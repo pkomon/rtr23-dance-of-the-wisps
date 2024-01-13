@@ -108,9 +108,6 @@ void DefaultInputHandler::scrollCallback(double xOffset, double yOffset) {
 
 void DefaultInputHandler::updateCamera() {
     auto& camera = scene->getCamera();
-
-    // if the camera moves, we cannot accumulate previous renders
-    camera.dynamicSceneData->numStillRenders = 0;
-
-    camera.updateDynamicSceneData();
+    const bool isCameraUpdated = true;
+    camera.updateDynamicSceneData(isCameraUpdated);
 }

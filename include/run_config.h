@@ -14,6 +14,8 @@ struct Config {
     int maxRayBounces;
     std::string sceneFilePath;
     FilterType filterType;
+    /** Default set to true, due to Submission 4 */
+    bool isFullScreen = true;
 };
 
 /**

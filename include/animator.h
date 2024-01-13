@@ -1,10 +1,11 @@
 #pragma once
 
 #include <algorithm>
-#include <vector>
-#include <stdexcept>
 #include <cmath>
 #include <iostream>
+#include <stdexcept>
+#include <type_traits>
+#include <vector>
 
 #include "glm/vec3.hpp"
 #include "glm/gtc/quaternion.hpp"
@@ -197,9 +198,43 @@ public:
         T oldValue = *target;
         T newValue = animator.getValue(time);
         *target = newValue;
-        return oldValue != newValue;
+
+        return isSignificantChange(newValue, oldValue);
     }
 
+    template <typename T>
+    bool isSignificantChange(const T &newValue, const T &oldValue) {
+        if constexpr (std::is_same<T, glm::quat>::value) {
+            return areQuatsFar(newValue, oldValue);
+        } else if constexpr (std::is_same<T, glm::vec3>::value) {
+            auto difference = glm::abs(newValue - oldValue);
+            if (glm::length(difference) > 0.001f) {
+                return true;
+            }
+            return false;
+        } else {
+            return oldValue != newValue;
+        }
+    }
+
+    /**
+     * @param newQuat new quaternion value
+     * @param oldQuat old quaternion value
+     * @param threshold threshold that definess the quats closeness
+     * @return true if the angle between quaternions larger than threshold,
+     * otherwise false 
+     */
+    bool areQuatsFar(const glm::quat &newQuat, const glm::quat &oldQuat,
+                     float threshold = 0.001f) {
+        float dotProduct = glm::dot(newQuat, oldQuat);
+        dotProduct = glm::clamp(dotProduct, -1.0f, 1.0f);
+
+        // Calculate the angle between the quaternions in radians
+        float angle = 2.0f * acos(dotProduct);
+
+        // Check if the angle is greater than the threshold
+        return angle > threshold;
+    }
 
 private:
     T *target;

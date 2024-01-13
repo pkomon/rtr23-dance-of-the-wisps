@@ -1,22 +1,29 @@
 #include "app.h"
 
-App::App(std::unique_ptr<Scene> scene, InputHandler *handler) {
-    buildGlfwWindow(scene->width, scene->height);
+App::App(std::unique_ptr<Scene> scene, InputHandler *handler,
+         const bool isFullScreen) {
+    buildGlfwWindow(scene->width, scene->height, isFullScreen);
     initTimer();
     graphicsEngine = std::make_unique<Engine>(window, std::move(scene));
     inputAdapter = GlfwInputAdapter(*window, *handler);
     inputAdapter.setup();
 }
 
-void App::buildGlfwWindow(int width, int height) {
+void App::buildGlfwWindow(int width, int height, const bool isFullScreen) {
     // initialize glfw
     glfwInit();
 
     // no default rendering client, we'll hook vulkan up to the window later
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-    glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
+    glfwWindowHint(GLFW_RESIZABLE, GLFW_FALSE);
 
-    window = glfwCreateWindow(width, height, "Title", nullptr, nullptr);
+    GLFWmonitor *glfwMonitor = nullptr;
+    if (isFullScreen) {
+        // Get the primary monitor
+        glfwMonitor = glfwGetPrimaryMonitor();
+    }
+
+    window = glfwCreateWindow(width, height, "Title", glfwMonitor, nullptr);
     if (!window) {
         throw std::runtime_error("GLFW window creation failed!\n");
     }

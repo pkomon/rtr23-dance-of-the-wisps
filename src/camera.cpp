@@ -4,7 +4,7 @@
 
 Camera::Camera(DynamicSceneData &dynamicSceneData) : dynamicSceneData(&dynamicSceneData) {}
 
-void Camera::updateDynamicSceneData() {
+void Camera::updateDynamicSceneData(bool isCameraUpdated) {
     if (dynamicSceneData == nullptr) {
         throw std::runtime_error("cannot update camera: no scene data assigned");
     }
@@ -46,4 +46,9 @@ void Camera::updateDynamicSceneData() {
     dynamicSceneData->defocusAngle = defocusAngle;
     dynamicSceneData->camDefocusDiskHorizontal = camDefocusDiskHorizontal;
     dynamicSceneData->camDefocusDiskVertical = camDefocusDiskVertical;
+
+    if (isCameraUpdated) {
+        // if the camera moves, we cannot accumulate previous renders
+        dynamicSceneData->numStillRenders = 0;
+    }
 }

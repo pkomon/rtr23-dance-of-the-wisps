@@ -24,6 +24,7 @@ void from_json(const json &j, Config &config) {
     j.at("samplesPerPixel").get_to(config.samplesPerPixel);
     j.at("maxRayBounces").get_to(config.maxRayBounces);
     j.at("sceneFilePath").get_to(config.sceneFilePath);
+    j.at("isFullScreen").get_to(config.isFullScreen);
 
     std::string filterTypeString;
     j.at("filterType").get_to(filterTypeString);
@@ -66,6 +67,7 @@ void printConfig(const Config &config) {
             << "\n\tmax ray bounces: " << config.maxRayBounces
             << "\n\tfilter type: " << static_cast<int>(config.filterType)
             << "\n\tscene file path: " << config.sceneFilePath
+            << "\n\tfull screen: " << config.isFullScreen
             << std::endl;
 }
 

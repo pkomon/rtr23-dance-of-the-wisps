@@ -10,10 +10,8 @@
 #include "sync.h"
 #include <vulkan/vk_enum_string_helper.h>
 
-Engine::Engine(GLFWwindow *window, std::unique_ptr<Scene> scene):
-    window(window),
-    scene(std::move(scene))
-{
+Engine::Engine(GLFWwindow *window, std::unique_ptr<Scene> scene)
+    : window(window), scene(std::move(scene)) {
     this->scene->validateScene();
 
     makeInstance();
@@ -68,7 +66,8 @@ void Engine::makeSwapchain() {
 
 void Engine::recreateSwapchain() {
     // stall the windowing library until we have valid width
-    //TODO move this to class App eventually, engine should not depend on the window library used
+    // TODO move this to class App eventually, engine should not depend on the
+    // window library used
     width = 0, height = 0;
     while (width == 0 || height == 0) {
         glfwGetFramebufferSize(window, &width, &height);
@@ -226,15 +225,17 @@ void Engine::makeFrameResources() {
         frame.renderFinished = vkInit::makeSemaphore(device);
         frame.inFlight = vkInit::makeFence(device);
 
-        const StaticSceneData& staticSceneData = scene->getStaticSceneData();
+        const StaticSceneData &staticSceneData = scene->getStaticSceneData();
         frame.makeDescriptorResources(
-                device, physicalDevice, staticSceneData.triangles.size() * sizeof(Triangle),
-                staticSceneData.triangleIndices.size() * sizeof(uint32_t),
-                staticSceneData.bottomLevelBVH.size() * sizeof(LinearBVHNode),
-                staticSceneData.topLevelBVH.size() * sizeof(LinearBVHNode),
-                staticSceneData.objMeshIndices.size() * sizeof(uint32_t),
-                staticSceneData.graphicsObjectIdToTopLevelLeafNode.size() * sizeof(TopLevelLeafNode),
-                staticSceneData.emitterData.size() * sizeof(EmitterData));
+            device, physicalDevice,
+            staticSceneData.triangles.size() * sizeof(Triangle),
+            staticSceneData.triangleIndices.size() * sizeof(uint32_t),
+            staticSceneData.bottomLevelBVH.size() * sizeof(LinearBVHNode),
+            staticSceneData.topLevelBVH.size() * sizeof(LinearBVHNode),
+            staticSceneData.objMeshIndices.size() * sizeof(uint32_t),
+            staticSceneData.graphicsObjectIdToTopLevelLeafNode.size() *
+                sizeof(TopLevelLeafNode),
+            staticSceneData.emitterData.size() * sizeof(EmitterData));
         frame.typeToDescriptorSet[DescriptorSetTypes::RAYTRACE_SET_0] =
             vkInit::allocateDescriptorSet(
                 device,
@@ -242,6 +243,22 @@ void Engine::makeFrameResources() {
                 typeToFrameSetLayout[DescriptorSetTypes::RAYTRACE_SET_0]);
         frame.recordWriteOperations();
     }
+
+    // prepare texture resources
+    if (scene->getTextures().size() != MAX_TEXTURES) {
+        scene->addDefaultTextures();
+    }
+
+    // make a descriptor pool for textures
+    vkInit::DescriptorSetLayoutData textureBindings;
+    textureBindings.count = MAX_TEXTURES;
+    textureBindings.types.reserve(MAX_TEXTURES);
+    for (int i = 0; i < MAX_TEXTURES; ++i) {
+        textureBindings.types.push_back(
+            vk::DescriptorType::eCombinedImageSampler);
+    }
+    typeToFrameDescriptorPool[DescriptorSetTypes::RAYTRACE_SET_1] =
+        vkInit::makeDescriptorPool(device, MAX_TEXTURES, textureBindings);
 }
 
 void Engine::finalizeSetup() {
@@ -267,21 +284,11 @@ void Engine::makeAssets() {
 }
 
 void Engine::prepareTextures() {
-    if (scene->getTextures().size() != MAX_TEXTURES) {
-        scene->addDefaultTextures();
+    if (!textures.empty()) {
+        // then the textures are already prepared
+        return;
     }
 
-    // make a descriptor pool
-    vkInit::DescriptorSetLayoutData bindings;
-    bindings.count = MAX_TEXTURES;
-    bindings.types.reserve(MAX_TEXTURES);
-    for (int i = 0; i < MAX_TEXTURES; ++i) {
-        bindings.types.push_back(vk::DescriptorType::eCombinedImageSampler);
-    }
-    typeToFrameDescriptorPool[DescriptorSetTypes::RAYTRACE_SET_1] =
-        vkInit::makeDescriptorPool(device, MAX_TEXTURES, bindings);
-
-    // prepare textures
     vkImage::TextureInputBundle textureInfo;
     textureInfo.commandBuffer = mainCommandBuffer;
     textureInfo.queue = graphicsQueue;
@@ -296,10 +303,8 @@ void Engine::prepareTextures() {
     descImgInfos.reserve(MAX_TEXTURES);
 
     for (const auto &textureData : scene->getTextures()) {
-        //TextureData data = textureData->load();
         textureData->load();
         textures.push_back(new vkImage::Texture(textureInfo, *textureData));
-        textureData->release();
         descImgInfos.push_back(textures.back()->makeDescriptorImageInfo());
     }
 
@@ -323,30 +328,30 @@ void Engine::prepareScene(vk::CommandBuffer commandBuffer) {}
 void Engine::prepareFrame(uint32_t imageIdx) {
     vkUtil::SwapChainFrame &frame = swapchainFrames[imageIdx];
 
-    const StaticSceneData& staticSceneData = scene->getStaticSceneData();
+    const StaticSceneData &staticSceneData = scene->getStaticSceneData();
 
     // Trying to copy storage buffers once (not really neat but such is life)
     if (!loadedImageIndices.contains(imageIdx)) {
 
         // copy triangles
-        frame.triangleBuffer.copyMemory((void *)staticSceneData.triangles.data(),
-                                        staticSceneData.triangles.size() *
-                                        sizeof(Triangle));
+        frame.triangleBuffer.copyMemory(
+            (void *)staticSceneData.triangles.data(),
+            staticSceneData.triangles.size() * sizeof(Triangle));
 
         // copy triangle indices
         frame.triangleIndexBuffer.copyMemory(
-                (void *)staticSceneData.triangleIndices.data(),
-                staticSceneData.triangleIndices.size() * sizeof(uint32_t));
+            (void *)staticSceneData.triangleIndices.data(),
+            staticSceneData.triangleIndices.size() * sizeof(uint32_t));
 
         // copy bottom level bvh nodes
         frame.bottomLevelBVHBuffer.copyMemory(
-                (void *)staticSceneData.bottomLevelBVH.data(),
-                staticSceneData.bottomLevelBVH.size() * sizeof(LinearBVHNode));
+            (void *)staticSceneData.bottomLevelBVH.data(),
+            staticSceneData.bottomLevelBVH.size() * sizeof(LinearBVHNode));
 
         // copy emitter data
-        frame.emitterDataBuffer.copyMemory((void *)staticSceneData.emitterData.data(),
-                                           staticSceneData.emitterData.size() *
-                                           sizeof(EmitterData));
+        frame.emitterDataBuffer.copyMemory(
+            (void *)staticSceneData.emitterData.data(),
+            staticSceneData.emitterData.size() * sizeof(EmitterData));
 
         loadedImageIndices.insert(imageIdx);
     }
@@ -355,27 +360,27 @@ void Engine::prepareFrame(uint32_t imageIdx) {
     scene->update();
 
     // copy scene data
-    frame.sceneBuffer.copyMemory((const void *)&scene->getDynamicSceneData(), sizeof(DynamicSceneData));
+    frame.sceneBuffer.copyMemory((const void *)&scene->getDynamicSceneData(),
+                                 sizeof(DynamicSceneData));
 
     // copy top level bvh nodes
-    frame.topLevelBVHBuffer.copyMemory((void *)staticSceneData.topLevelBVH.data(),
-                                       staticSceneData.topLevelBVH.size() *
-                                       sizeof(LinearBVHNode));
+    frame.topLevelBVHBuffer.copyMemory(
+        (void *)staticSceneData.topLevelBVH.data(),
+        staticSceneData.topLevelBVH.size() * sizeof(LinearBVHNode));
 
     // copy ObjMesh indices
     frame.objMeshIndexBuffer.copyMemory(
-            (void *)staticSceneData.objMeshIndices.data(),
-            staticSceneData.objMeshIndices.size() * sizeof(uint32_t));
+        (void *)staticSceneData.objMeshIndices.data(),
+        staticSceneData.objMeshIndices.size() * sizeof(uint32_t));
 
     // copy top level leaf nodes
     std::vector<TopLevelLeafNode> topLevelLeafNodes;
     for (auto pair : staticSceneData.graphicsObjectIdToTopLevelLeafNode) {
         topLevelLeafNodes.push_back(pair.second);
     }
-    frame.topLevelLeafNodesBuffer.copyMemory(
-            (void *)topLevelLeafNodes.data(),
-            topLevelLeafNodes.size() * sizeof(TopLevelLeafNode));
-
+    frame.topLevelLeafNodesBuffer.copyMemory((void *)topLevelLeafNodes.data(),
+                                             topLevelLeafNodes.size() *
+                                                 sizeof(TopLevelLeafNode));
 
     frame.writeDescriptorSet();
 }
@@ -407,7 +412,8 @@ void Engine::prepareRaytrace(vk::CommandBuffer commandBuffer, vk::Image img) {
                                   nullptr, nullptr, barrier);
 }
 
-void Engine::dispatchRaytrace(vk::CommandBuffer commandBuffer, uint32_t imgIdx) {
+void Engine::dispatchRaytrace(vk::CommandBuffer commandBuffer,
+                              uint32_t imgIdx) {
     commandBuffer.bindPipeline(vk::PipelineBindPoint::eCompute,
                                typeToPipeline[PipelineTypes::RAYTRACE]);
     commandBuffer.bindDescriptorSets(
@@ -424,7 +430,8 @@ void Engine::dispatchRaytrace(vk::CommandBuffer commandBuffer, uint32_t imgIdx) 
         nullptr);
 
     commandBuffer.dispatch(static_cast<uint32_t>(swapchainExtent.width / 8),
-                           static_cast<uint32_t>(swapchainExtent.height / 8), 1);
+                           static_cast<uint32_t>(swapchainExtent.height / 8),
+                           1);
 }
 
 void Engine::preparePresent(vk::CommandBuffer commandBuffer, vk::Image img) {
@@ -498,6 +505,7 @@ void Engine::render() {
         std::cout << "Failed to acquire swapchain image!" << std::endl;
     }
 
+    prepareTextures();
     prepareFrame(imageIdx);
 
     // compute raytrace
@@ -583,6 +591,13 @@ void Engine::cleanSwapchain() {
     for (DescriptorSetTypes type : descriptorSetTypes) {
         device.destroyDescriptorPool(typeToFrameDescriptorPool[type]);
     }
+
+    scene->getDynamicSceneData().numStillRenders = 0;
+    loadedImageIndices.clear();
+    for (const auto &texture : textures) {
+        delete texture;
+    }
+    textures.clear();
 }
 
 Engine::~Engine() {
@@ -596,10 +611,6 @@ Engine::~Engine() {
     }
 
     cleanSwapchain();
-
-    for (const auto &texture : textures) {
-        delete texture;
-    }
 
     for (DescriptorSetTypes type : descriptorSetTypes) {
         device.destroyDescriptorSetLayout(typeToFrameSetLayout[type]);
