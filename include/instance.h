@@ -9,10 +9,10 @@ namespace vkInit {
         std::vector<vk::ExtensionProperties> supportedExtensions =
             vk::enumerateInstanceExtensionProperties();
 
-        std::cout << "Device can support the following extensions:\n";
-        for (vk::ExtensionProperties supportedExtension : supportedExtensions) {
-            std::cout << "\t" << supportedExtension.extensionName << "\n";
-        }
+        // std::cout << "Device can support the following extensions:\n";
+        // for (vk::ExtensionProperties supportedExtension : supportedExtensions) {
+        //     std::cout << "\t" << supportedExtension.extensionName << "\n";
+        // }
 
         bool isFound;
         for (const char *extension : extensions) {
@@ -36,10 +36,10 @@ namespace vkInit {
         // check layers
         std::vector<vk::LayerProperties> supportedLayers =
             vk::enumerateInstanceLayerProperties();
-        std::cout << "Device can support the following layers:\n";
-        for (vk::LayerProperties supportedLayer : supportedLayers) {
-            std::cout << "\t" << supportedLayer.layerName << "\n";
-        }
+        // std::cout << "Device can support the following layers:\n";
+        // for (vk::LayerProperties supportedLayer : supportedLayers) {
+        //     std::cout << "\t" << supportedLayer.layerName << "\n";
+        // }
 
         for (const char *layer : layers) {
             isFound = false;

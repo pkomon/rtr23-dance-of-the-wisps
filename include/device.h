@@ -16,10 +16,10 @@ namespace vkInit {
         std::set<std::string> requiredExtensions(requestedExtensions.begin(),
                                                  requestedExtensions.end());
 
-        std::cout << "Device can support extensions:\n";
+        // std::cout << "Device can support extensions:\n";
         for (vk::ExtensionProperties &extensionProps :
              device.enumerateDeviceExtensionProperties()) {
-            std::cout << "\t\"" << extensionProps.extensionName << "\"\n";
+            // std::cout << "\t\"" << extensionProps.extensionName << "\"\n";
 
             // remove this from the list of required extension
             // (set checks for equality automatically)
@@ -31,8 +31,21 @@ namespace vkInit {
     }
 
     bool isSuitable(const vk::PhysicalDevice &device) {
+        // Get device properties
+        VkPhysicalDeviceProperties deviceProperties;
+        vkGetPhysicalDeviceProperties(device, &deviceProperties);
 
-        std::cout << "Checking if device is suitable\n";
+        std::cout << "Checking if device '" << deviceProperties.deviceName
+                  << "' is suitable.\n";
+
+        // Check if the device is a dedicated GPU
+        if (deviceProperties.deviceType !=
+            VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
+            std::cout << "Device '" << deviceProperties.deviceName
+                      << "' is not a dedicated GPU!\n";
+            return false;
+        }
+
         /**
          * A device is suitable if it can present to the screen, i.e. support
          * the swapchain extension
