@@ -1,0 +1,11 @@
+{
+  "width": 1920,
+  "height": 1080,
+  "samplesPerPixel": 1,
+  "maxRayBounces": 3,
+  "sceneFilePath": "models/possible_final_scene/possible_final_scene.glb",
+  "filterType": "Gaussian",
+  "isFullScreen": false,
+  "isMusicEnabled": true,
+  "musicFilePath": "models/possible_final_scene/khruangbin-binbin-secretTrack.wav"
+}

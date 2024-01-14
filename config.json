@@ -5,5 +5,7 @@
   "maxRayBounces": 3,
   "sceneFilePath": "models/cornell_box/cornell_box_scene.glb",
   "filterType": "Gaussian",
-  "isFullScreen": false
+  "isFullScreen": false,
+  "isMusicEnabled": false,
+  "musicFilePath": ""
 }
