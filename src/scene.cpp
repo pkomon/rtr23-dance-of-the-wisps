@@ -287,11 +287,6 @@ void Scene::update() {
             targetAnimatorPtr->apply(dynamicSceneData.time / 1000.0f);
     }
 
-    if (anyAnimationApplied) {
-        // if the objects move, we cannot accumulate previous renders
-        dynamicSceneData.numStillRenders = 0;
-    }
-
     camera.updateDynamicSceneData();
     for (GraphicsObjectId id = 0; id < objects.size(); id++) {
         const auto& graphicsObject = objects[id];
@@ -300,7 +295,12 @@ void Scene::update() {
         topLevelLeafNode.model = transformMatrix;
         topLevelLeafNode.inverseModel = glm::inverse(transformMatrix);
     }
-    buildTopLevelBvh();
+
+    if (anyAnimationApplied) {
+        // if the objects move, we cannot accumulate previous renders
+        dynamicSceneData.numStillRenders = 0;
+        buildTopLevelBvh();
+    }
 }
 
 std::vector<std::unique_ptr<TextureData>> &Scene::getTextures() {
