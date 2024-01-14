@@ -22,7 +22,7 @@ private:
 
     // vulkan instance related variables
     vk::Instance instance{nullptr};
-    vk::DebugUtilsMessengerEXT debugMessenger{nullptr};
+    // vk::DebugUtilsMessengerEXT debugMessenger{nullptr};
     vk::DispatchLoaderDynamic dldi;
     vk::SurfaceKHR surface;
 

@@ -619,6 +619,6 @@ Engine::~Engine() {
     device.destroy();
 
     instance.destroySurfaceKHR(surface);
-    instance.destroyDebugUtilsMessengerEXT(debugMessenger, nullptr, dldi);
+    // instance.destroyDebugUtilsMessengerEXT(debugMessenger, nullptr, dldi);
     instance.destroy();
 }

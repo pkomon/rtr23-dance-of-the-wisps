@@ -119,7 +119,7 @@ namespace vkInit {
             vk::PhysicalDeviceFeatures();
 
         std::vector<const char *> enabledLayers;
-        enabledLayers.push_back("VK_LAYER_KHRONOS_validation");
+        // enabledLayers.push_back("VK_LAYER_KHRONOS_validation");
 
         vk::DeviceCreateInfo deviceInfo = vk::DeviceCreateInfo(
             vk::DeviceCreateFlags(), queueCreateInfo.size(),
