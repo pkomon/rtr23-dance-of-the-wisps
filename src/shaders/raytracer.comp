@@ -438,6 +438,11 @@ void main() {
     const uvec2 screenPos = gl_GlobalInvocationID.xy;
     const ivec2 iScreenPos = ivec2(screenPos);
 
+    if (screenPos.x % UPSCALE_FACTOR != 0 && screenPos.y % UPSCALE_FACTOR != 0){
+        return;
+    }
+
+
     const int numSppRendered = sceneData.numStillRenders * sceneData.spp
                              * sceneData.spp;
     if (numSppRendered > MAX_SPP){
@@ -1700,8 +1705,8 @@ void sampleTriangleSurface(int randTriangleIdx, inout EmitterRecord eRec) {
 }
 
 float computeLightPdf(EmitterRecord eRec) {
-    float cosTheta = dot(eRec.n, -eRec.wo);
-    if (abs(cosTheta) < 1e-4f) {
+    float cosTheta = dot(eRec.n, eRec.wo);
+    if (abs(cosTheta) < 1e-4) {
         return 0.0;
     }
 

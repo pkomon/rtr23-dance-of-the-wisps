@@ -92,7 +92,7 @@ namespace vkInit {
         std::vector<const char *> extensions(
             glfwExtensions, glfwExtensions + glfwExtensionCount);
 
-        extensions.push_back("VK_EXT_debug_utils");
+        // extensions.push_back("VK_EXT_debug_utils");
         std::cout << "Extensions to be requested:\n";
 
         for (const char *extensionName : extensions) {
@@ -100,7 +100,7 @@ namespace vkInit {
         }
 
         std::vector<const char *> layers;
-        layers.push_back("VK_LAYER_KHRONOS_validation");
+        // layers.push_back("VK_LAYER_KHRONOS_validation");
 
         if (!isSupported(extensions, layers)) {
             return nullptr;

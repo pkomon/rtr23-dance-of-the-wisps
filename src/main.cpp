@@ -1,9 +1,15 @@
+#include "animator.h"
 #include "app.h"
 #include "default_input_handler.h"
 #include "gltf_scene_loader.h"
 #include "hardcoded_scenes.h"
 #include "run_config.h"
-#include "animator.h"
+
+// for running music on windows
+#include <windows.h>
+#pragma comment(lib, "winmm.lib")
+
+void runMusic(const Config &config);
 
 int main(int argc, char* argv[]) {
     try {
@@ -36,10 +42,29 @@ int main(int argc, char* argv[]) {
         auto inputHandler = std::make_unique<DefaultInputHandler>(scene.get());
         auto app = std::make_unique<App>(std::move(scene), inputHandler.get(),
                                          config.isFullScreen);
+        runMusic(config);
         app->run();
     } catch (const std::exception &e) {
         std::cerr << e.what() << '\n';
     }
 
+    PlaySound(NULL, 0, 0);
     return 0;
+}
+
+void runMusic(const Config &config) {
+    if (!config.isMusicEnabled) {
+        return;
+    }
+
+    if (config.musicFilePath.empty()) {
+        std::cerr
+            << "Music is enabled, but the music file path is empty. No music "
+               "will be played." << std::endl;
+        return;
+    }
+
+    checkFileExist(config.musicFilePath);
+    PlaySound(TEXT(config.musicFilePath.c_str()), NULL,
+              SND_FILENAME | SND_ASYNC);
 }

@@ -16,6 +16,8 @@ struct Config {
     FilterType filterType;
     /** Default set to true, due to Submission 4 */
     bool isFullScreen = true;
+    bool isMusicEnabled = false;
+    std::string musicFilePath;
 };
 
 /**
