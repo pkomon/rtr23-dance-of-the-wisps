@@ -5,7 +5,7 @@
   "maxRayBounces": 3,
   "sceneFilePath": "models/possible_final_scene/possible_final_scene.glb",
   "filterType": "Gaussian",
-  "isFullScreen": false,
+  "isFullScreen": true,
   "isMusicEnabled": true,
   "musicFilePath": "models/possible_final_scene/khruangbin-binbin-secretTrack.wav"
 }
