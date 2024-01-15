@@ -42,11 +42,13 @@ Config getDefaultConfig() {
     Config config;
     config.width = imageWidth;
     config.height = imageHeight;
-    config.samplesPerPixel = 2;
+    config.samplesPerPixel = 1;
     config.maxRayBounces = 3;
-    config.sceneFilePath = "";
+    config.sceneFilePath = "models/possible_final_scene/possible_final_scene.glb";
     config.filterType = FilterType::GAUSSIAN;
-    config.musicFilePath = "";
+    config.musicFilePath = "models/possible_final_scene/khruangbin-binbin-secretTrack.wav";
+    config.isFullScreen = true;
+    config.isMusicEnabled = true;
     return config;
 }
 
