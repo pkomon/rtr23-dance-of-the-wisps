@@ -235,6 +235,7 @@ struct EmitterRecord {
     vec3 pRef;
     uint meshIdx; // index of the mesh
     vec3 wo;
+    float pdf;
     vec3 n;
 };
 
@@ -674,30 +675,31 @@ vec3 LiMIS(Ray r) {
             EmitterRecord eRec;
             eRec.pRef = its.p;
             sampleEmitter(eRec);
-
-            Ray shadowRay;
-            shadowRay.origin = its.p;
-            if (its.materialType != DIELECTRIC_TYPE) {
+            if (eRec.pdf > 0.0) {
+                Ray shadowRay;
                 shadowRay.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
-            }
-            shadowRay.direction = eRec.wo;
+                shadowRay.direction = eRec.wo;
 
-            Intersection shadowIts;
-            isShadowRay = true;
-            isSceneHit = rayIntersectScene(shadowRay, isShadowRay, shadowIts);
-            bool isLightHit = isSceneHit &&
-                              shadowIts.materialType == EMITTER_TYPE &&
-                              eRec.meshIdx == shadowIts.meshIdx;
-            if (isLightHit) {
-                const float lightPdf = 1.0 / computeLightPdf(eRec);
+                Intersection shadowIts;
+                isShadowRay = true;
+                isSceneHit = rayIntersectScene(shadowRay, isShadowRay,
+                                               shadowIts);
+                bool isLightHit = isSceneHit &&
+                                  shadowIts.materialType == EMITTER_TYPE &&
+                                  eRec.meshIdx == shadowIts.meshIdx;
+                if (isLightHit) {
+                    const float lightPdf = 1.0 / computeLightPdf(eRec);
 
-                sampleBSDF(bRec, its);
-                const float bsdfPdf = evalBSDFPdf(its, bRec);
-                const float misWeight = powerHeuristic(1.0, lightPdf, 1.0,
-                                                        bsdfPdf);
+                    sampleBSDF(bRec, its);
+                    if (bRec.isValidSample) {
+                        const float bsdfPdf = evalBSDFPdf(its, bRec);
+                        const float misWeight = powerHeuristic(1.0, lightPdf,
+                                                               1.0, bsdfPdf);
 
-                L += throughput * evalBSDF(its, bRec) * evalEmitter(shadowIts)
-                   * absCosTheta * misWeight;
+                        L += throughput * evalBSDF(its, bRec)
+                           * evalEmitter(shadowIts) * absCosTheta * misWeight;
+                    }
+                }
             }
         }
 
@@ -722,27 +724,39 @@ vec3 LiMIS(Ray r) {
 
         isShadowRay = false;
         isSceneHit = rayIntersectScene(ray, isShadowRay, its);
-        if (isSceneHit) {
-            if (bRec.isSpecular && its.materialType == EMITTER_TYPE) {
-                // prior hit had a specular reflection and now we hit a light
+        if (!isSceneHit) {
+            if (depth >= sceneData.maxRayBounces) {
+                L /= rrProb;
+                rrProb = max(L.x, max(L.y, L.z));
+            }
+            break;
+        }
+
+        // scene was hit, check if the hit was an emitter or else
+        if (its.materialType == EMITTER_TYPE) {
+            if (bRec.isSpecular) {
+                // prior hit had a specular reflection and now we hit light
                 L += throughput * evalEmitter(its);
-                break;
-            } else if (!bRec.isSpecular && its.materialType == EMITTER_TYPE) {
-                // prior hit wasn't specular, thus we can apply MIS with light
+            } else {
+                // prior hit wasn't specular, thus we can apply MIS
                 EmitterRecord eRec;
                 eRec.pRef = its.p;
                 sampleEmitter(eRec);
-                const float lightPdf = computeLightPdf(eRec);
-                const float misWeight = powerHeuristic(1.0, bsdfPdf, 1.0,
-                                                       lightPdf);
-                throughput *= misWeight;
-                L += throughput * evalEmitter(its);
-                break;
-            } else {
-                // we didn't hit any light source
-                if (bsdfPdf > 1e-4) {
-                    throughput /= bsdfPdf;
+                if (eRec.pdf > 0.0) {
+                    const float lightPdf = 1.0 / computeLightPdf(eRec);
+                    const float misWeight = powerHeuristic(1.0, bsdfPdf,
+                                                           1.0, lightPdf);
+                    throughput *= misWeight;
+                    L += throughput * evalEmitter(its);
+                } else {
+                    L += throughput * evalEmitter(its);
                 }
+            }
+            break;
+        } else {
+            // we didn't hit any light source
+            if (bsdfPdf > 1e-4) {
+                throughput /= bsdfPdf;
             }
         }
 
@@ -1358,6 +1372,11 @@ void sampleBSDF(inout BSDFRecord bRec, Intersection its) {
             return;
         }
         bRec.wo = squareToCosineHemisphere(sample2D);
+        if (cosThetaInLocalFrame(bRec.wo) <= 0) {
+            bRec.isValidSample = false;
+            return;
+        }
+
         bRec.f = INV_PI * evalTexture(its) * abs(cosTheta);
     }  else if (its.materialType == SMOOTH_CONDUCTOR_TYPE) {
         bRec.isSpecular = true;
@@ -1647,6 +1666,10 @@ float cosPhi2InLocalFrame(vec3 v) {
 
 float evalBSDFPdf(Intersection its, BSDFRecord bRec) {
     if (its.materialType == DIFFUSE_TYPE) {
+        if (cosThetaInLocalFrame(bRec.wi) <= 0 ||
+            cosThetaInLocalFrame(bRec.wo) <= 0) {
+            return 0.0;
+        }
         return squareToCosineHemispherePdf(cosThetaInLocalFrame(bRec.wo));
     } else if (isPerfectlySpecular(its.materialType)) {
         return 0.0;
@@ -1687,6 +1710,7 @@ void sampleEmitter(inout EmitterRecord eRec) {
     sampleTriangleSurface(randTriangleIdx, eRec);
     eRec.area = randEmitter.properties.z;
     eRec.wo = normalize(eRec.p - eRec.pRef);
+    eRec.pdf = computeLightPdf(eRec);
 }
 
 void sampleTriangleSurface(int randTriangleIdx, inout EmitterRecord eRec) {
@@ -1705,8 +1729,8 @@ void sampleTriangleSurface(int randTriangleIdx, inout EmitterRecord eRec) {
 }
 
 float computeLightPdf(EmitterRecord eRec) {
-    float cosTheta = dot(eRec.n, eRec.wo);
-    if (abs(cosTheta) < 1e-4) {
+    float cosTheta = dot(eRec.n, -eRec.wo);
+    if (cosTheta <= 0.0) {
         return 0.0;
     }
 
