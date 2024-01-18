@@ -22,6 +22,7 @@
             "request": "launch",
             "program": "${workspaceFolder}/build/Release/RTR-W2023.exe",
             // "args": ["config.json"],
+            // "args": ["config_cornell-box_animated.json"],
             "args": ["final_config.json"],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",
