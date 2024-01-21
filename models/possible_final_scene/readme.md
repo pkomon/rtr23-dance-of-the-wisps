@@ -7,6 +7,8 @@
 - green-alginate-cescg.png
   - Belongs to authors.
 - khruangbin-binbin-secretTrack.wav
+  - Artist: Khruangbin
+  - Song: Bin Bin
   - Hidden track found at the end of Side A of the album "The Universe Smiles Upon You" by Khruangbin. 
   - Release Date: 2015
   - Genre Style: Psychedelic Rock/Funk

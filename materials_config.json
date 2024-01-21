@@ -1,0 +1,11 @@
+{
+  "width": 1024,
+  "height": 1024,
+  "samplesPerPixel": 1,
+  "maxRayBounces": 3,
+  "sceneFilePath": "models/materials/materials.glb",
+  "filterType": "Gaussian",
+  "isFullScreen": false,
+  "isMusicEnabled": false,
+  "musicFilePath": ""
+}
