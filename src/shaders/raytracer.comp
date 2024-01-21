@@ -720,7 +720,7 @@ vec3 LiMIS(Ray r) {
         if (its.materialType != DIELECTRIC_TYPE) {
             ray.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
         }
-        ray.direction = frameToWorld(its.geoFrame, bRec.wo);
+        ray.direction = frameToWorld(its.shadingFrame, bRec.wo);
 
         isShadowRay = false;
         isSceneHit = rayIntersectScene(ray, isShadowRay, its);
@@ -781,20 +781,24 @@ vec3 LiAmbientOcclusion(Ray ray) {
     }
 
     
-    vec3 wo = squareToCosineHemisphere(randomVec2f());
-    float cosTheta = max(0.0, cosThetaInLocalFrame(wo));
-    if (cosTheta < 1e-4f) {
+    BSDFRecord bRec;
+    bRec.wi = normalize(frameToLocal(its.shadingFrame, -ray.direction));
+    float cosTheta = max(0.0, cosThetaInLocalFrame(bRec.wi));
+    if (cosTheta <= 0.0) {
         return vec3(0.0);
     }
 
-    float pdf = squareToCosineHemispherePdf(cosTheta);
-    if (pdf < 1e-4f) {
+    bRec.wo = squareToCosineHemisphere(randomVec2f());
+    if (cosThetaInLocalFrame(bRec.wo) <= 0.0) {
         return vec3(0.0);
     }
+
+    // we checked wi and wo, thus pdf check not necessary
+    const float pdf = squareToCosineHemispherePdf(cosTheta);
 
     Ray shadowRay;
     shadowRay.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
-    shadowRay.direction = frameToWorld(its.shadingFrame, wo);
+    shadowRay.direction = frameToWorld(its.shadingFrame, bRec.wo);
     Intersection shadowIts; // not used
     isShadowRay = true;
     if (rayIntersectScene(shadowRay, isShadowRay, shadowIts)) {
@@ -821,23 +825,28 @@ vec3 LiDirectBSDFSampling(Ray ray) {
         return evalEmitter(its);
     }
 
-    vec3 localWi = frameToLocal(its.shadingFrame, -ray.direction);
-    float absCosTheta = abs(cosThetaInLocalFrame(localWi));
+    BSDFRecord bRec;
+    bRec.isSpecular = false;
+    bRec.wi = normalize(frameToLocal(its.shadingFrame, -ray.direction));;
+    const float absCosTheta = abs(cosThetaInLocalFrame(bRec.wi));
     if (absCosTheta < 1e-4f) {
         return vec3(0.0);
     }
 
-    BSDFRecord bRec;
-    bRec.wi = localWi;
+
     sampleBSDF(bRec, its);
-    float pdf = evalBSDFPdf(its, bRec);
-    if (pdf < 1e-4f) {
+    if (!bRec.isValidSample) {
+        return vec3(0.0);
+    }
+
+    const float pdf = evalBSDFPdf(its, bRec);
+    if (!bRec.isSpecular && pdf <= 0.0) {
         return vec3(0.0);
     }
 
     Ray shadowRay;
     shadowRay.origin = its.p;
-    if (its.materialType == DIFFUSE_TYPE) {
+    if (its.materialType != DIELECTRIC_TYPE) {
         shadowRay.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
     }
     shadowRay.direction = frameToWorld(its.shadingFrame, bRec.wo);
@@ -849,8 +858,11 @@ vec3 LiDirectBSDFSampling(Ray ray) {
         return vec3(0.0);
     }
 
-    vec3 f = evalBSDF(its, bRec) * evalEmitter(shadowIts) * absCosTheta;
-    return f / pdf;
+    vec3 f = bRec.f * evalEmitter(shadowIts);
+    if (!bRec.isSpecular) {
+        return f / pdf;
+    }
+    return f;
 }
 
 // direct light integrator (i.e. depth = 1) using only Emitter sampling
@@ -865,23 +877,22 @@ vec3 LiDirectLightSampling(Ray ray) {
         return evalEmitter(its);
     }
 
-    vec3 localWi = frameToLocal(its.shadingFrame, -ray.direction);
+    vec3 localWi = normalize(frameToLocal(its.shadingFrame, -ray.direction));
     float cosTheta = cosThetaInLocalFrame(localWi);
     float absCosTheta = abs(cosTheta);
-    if (its.materialType == DIFFUSE_TYPE && cosTheta < 1e-4f ||
-        its.materialType != DIFFUSE_TYPE && absCosTheta < 1e-4f) {
+    if (isPerfectlySpecular(its.materialType) || cosTheta < 1e-4) {
         return vec3(0.0);
     }
 
     EmitterRecord eRec;
     eRec.pRef = its.p;
     sampleEmitter(eRec);
+    if (eRec.pdf <= 0.0) {
+        return vec3(0.0);
+    }
 
     Ray shadowRay;
-    shadowRay.origin = its.p;
-    if (its.materialType == DIFFUSE_TYPE) {
-        shadowRay.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
-    }
+    shadowRay.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
     shadowRay.direction = eRec.wo;
     
     Intersection shadowIts;
@@ -893,16 +904,11 @@ vec3 LiDirectLightSampling(Ray ray) {
         return vec3(0.0);
     }
 
-    float lightPdf = computeLightPdf(eRec);
-    if (lightPdf < 1e-4f) {
-        return vec3(0.0);
-    }
-
     BSDFRecord bRec;
     bRec.wi = localWi;
     sampleBSDF(bRec, its);
     vec3 f = evalBSDF(its, bRec) * evalEmitter(shadowIts) * absCosTheta;
-    return f / lightPdf;
+    return f / eRec.pdf;
 }
 
 // implements a path tracer using next event estimation
@@ -927,16 +933,16 @@ vec3 LiNEE(Ray r) {
             break;
         }
 
-        if (bRec.isSpecular && its.materialType == EMITTER_TYPE) {
-            // previous material had a specular reflection and we hit a light
-            L += throughput * evalEmitter(its);
-            break;
-        }
-
         if (depth == 0 && its.materialType == EMITTER_TYPE) {
             L += throughput * evalEmitter(its);
             // breaking is not exactly correct, but it's effect
             // (indirect light on an emitter) is quite minimal
+            break;
+        }
+
+        if (bRec.isSpecular && its.materialType == EMITTER_TYPE) {
+            // previous material had a specular reflection and we hit a light
+            L += throughput * evalEmitter(its);
             break;
         }
 
@@ -952,33 +958,29 @@ vec3 LiNEE(Ray r) {
             EmitterRecord eRec;
             eRec.pRef = its.p;
             sampleEmitter(eRec);
-
-            Ray shadowRay;
-            shadowRay.origin = its.p;
-            if (its.materialType != DIELECTRIC_TYPE) {
-                shadowRay.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
-            }
-            shadowRay.direction = eRec.wo;
-            
-            Intersection shadowIts;
-            isShadowRay = true;
-            isSceneHit = rayIntersectScene(shadowRay, isShadowRay, shadowIts);
-            const bool isLightHit = isSceneHit &&
-                                    shadowIts.materialType == EMITTER_TYPE &&
-                                    eRec.meshIdx == shadowIts.meshIdx;
-            if (isLightHit) {
-                const float lightPdf = computeLightPdf(eRec);
-                if (lightPdf < 1e-4f) {
-                    break;
+            if (eRec.pdf > 0.0) {
+                Ray shadowRay;
+                shadowRay.origin = its.p;
+                if (its.materialType != DIELECTRIC_TYPE) {
+                    shadowRay.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
                 }
+                shadowRay.direction = eRec.wo;
+                
+                Intersection shadowIts;
+                isShadowRay = true;
+                isSceneHit = rayIntersectScene(shadowRay, isShadowRay, shadowIts);
+                const bool isLightHit = isSceneHit &&
+                                        shadowIts.materialType == EMITTER_TYPE
+                                        && eRec.meshIdx == shadowIts.meshIdx;
+                if (isLightHit) {
+                    L += throughput * evalEmitter(shadowIts) * absCosTheta /
+                         eRec.pdf;
 
-                L += throughput * evalEmitter(shadowIts) * absCosTheta /
-                     lightPdf;
-            }
-
-            if (depth >= sceneData.maxRayBounces) {
-                L /= rrProb;
-                rrProb = max(L.x, max(L.y, L.z));
+                    if (depth >= sceneData.maxRayBounces) {
+                        L /= rrProb;
+                        rrProb = max(L.x, max(L.y, L.z));
+                    }
+                }
             }
         }
 
@@ -994,7 +996,7 @@ vec3 LiNEE(Ray r) {
         }
 
         const float bsdfPdf = evalBSDFPdf(its, bRec);
-        if (bsdfPdf > 1e-4) {
+        if (!bRec.isSpecular && bsdfPdf > 1e-4) {
             throughput /= bsdfPdf;
         }
 
@@ -1043,7 +1045,9 @@ vec3 LiBSDFSampling(Ray r) {
     ray.origin = r.origin;
     ray.direction = r.direction;
     bool isShadowRay = false; // always false
-    
+    BSDFRecord bRec;
+    bRec.isSpecular = false;
+
     while (true) {
         Intersection its;
         bool isSceneHit = rayIntersectScene(ray, isShadowRay, its);
@@ -1056,23 +1060,30 @@ vec3 LiBSDFSampling(Ray r) {
             break;
         }
 
-        BSDFRecord bRec;
-        bRec.wi = frameToLocal(its.shadingFrame, -ray.direction);
-        float absCosTheta = abs(cosThetaInLocalFrame(bRec.wi));
-        if (absCosTheta < 1e-4f) {
+        bRec.wi = normalize(frameToLocal(its.shadingFrame, -ray.direction));
+        const float cosTheta = cosThetaInLocalFrame(bRec.wi);
+        const float absCosTheta = abs(cosTheta);
+        if (!isPerfectlySpecular(its.materialType) && cosTheta < 1e-4) {
             break;
         }
 
         sampleBSDF(bRec, its);
-
-        float pdf = evalBSDFPdf(its, bRec);
-        if (pdf < 1e-4f) {
+        if (!bRec.isValidSample) {
             break;
         }
-        throughput *= evalBSDF(its, bRec) * absCosTheta / pdf;
+
+        if (bRec.isSpecular) {
+            throughput *= bRec.f;
+        } else {
+            const float pdf = evalBSDFPdf(its, bRec);
+            if (pdf <= 0.0) {
+                break;
+            }
+            throughput *= bRec.f / pdf;
+        }
 
         ray.origin = its.p;
-        if (its.materialType == DIFFUSE_TYPE) {
+        if (its.materialType != DIELECTRIC_TYPE) {
             ray.origin = its.p + its.shadingFrame.n * RAY_EPSILON;
         }
         ray.direction = frameToWorld(its.shadingFrame, bRec.wo);
