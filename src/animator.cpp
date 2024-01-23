@@ -24,7 +24,7 @@ void Animator<glm::quat>::printInterpolationPoints() {
 
 template<>
 glm::quat lerp<glm::quat>(const glm::quat &x, const glm::quat &y, float t) {
-    return glm::mix(x, y, t);
+    return glm::slerp(x, y, t);
 }
 
 
