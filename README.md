@@ -1,3 +1,7 @@
+### Overview
+
+An overview of this project can be found on our [Miro Board](https://miro.com/app/board/uXjVNZ1w4tM=/?share_link_id=40258777259).
+
 ### Submission 4
 
 - To run the final demo scene just double click the `RTR-W2023.exe`.
